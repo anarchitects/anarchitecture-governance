@@ -1,5 +1,7 @@
 # Governance Core release readiness
 
+**Update after [#15](https://github.com/anarchitects/anarchitecture-governance/pull/15).** Johan accepted [#7 parity](core-parity.md). The [cutover record](core-cutover.md) gives the refreshed version checks and remaining #6 decisions. Publication stays disabled.
+
 ## Scope and preflight, 23 December 2026
 
 Private rehearsal for [#6](https://github.com/anarchitects/anarchitecture-governance/issues/6) starts at Governance `174292171fb45e52e2ca4243e942af0058d3930d` (172 tracked files, no local ADR). Both parents of #12 are reachable and the tree matches the reviewed extraction. The new scope covers version calculation, distribution documentation, local archive and registry checks, trust, licensing and recovery. Community, Modeling and Plugins supply read-only references. No runtime, consumer, workflow authorization or registry mutation is in scope.
@@ -16,7 +18,7 @@ The manual ADR-0027 transition review checked complete tracked inventories again
 
 | Outcome                        | Evidence and remaining decision                                                                                                                                                                                                                                                                                                        |
 | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Canonical ownership            | Meta registered placement. [#7](https://github.com/anarchitects/anarchitecture-governance/issues/7) must establish parity on the admitted source. Record Johan's cutover decision in [#8](https://github.com/anarchitects/anarchitecture-governance/issues/8), including the exact revision and release authority.                     |
+| Canonical ownership            | Meta registered placement. [#7](https://github.com/anarchitects/anarchitecture-governance/issues/7) established parity on the admitted source. Record Johan's cutover decision in [#8](https://github.com/anarchitects/anarchitecture-governance/issues/8), including the exact revision and release authority.                        |
 | Registry ownership and release | [#809](https://github.com/anarchitects/anarchitecture-community/issues/809) remains authoritative for published bytes. The destination has no publisher. Resolve the comparison point, rights, CI, identity and recovery controls below before activation. A future release needs its own real change and exact authorization.         |
 | Consumer adoption              | Preserve [#810 acceptance](https://github.com/anarchitects/anarchitecture-community/issues/810#issuecomment-7809227995) and [#840](https://github.com/anarchitects/anarchitecture-community/issues/840). A repository handoff requires no new package, namespace or installation source. Track future consumer upgrades independently. |
 
