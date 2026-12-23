@@ -14,7 +14,7 @@
       "cache": true
     },
     "test": {
-      "command": "node --test dist/workspace-checks/workspace.test.js tools/release/registry.test.mjs tools/release/review.test.mjs",
+      "command": "node --test dist/workspace-checks/workspace.test.js tools/release/registry.test.mjs tools/release/review.test.mjs tools/release/controls.test.mjs",
       "dependsOn": ["build", "typecheck", "lint", "lint-release"],
       "cache": false
     },
@@ -69,6 +69,10 @@
     },
     "test-invalidation": {
       "command": "python3 tools/parity/invalidation.py",
+      "cache": false
+    },
+    "verify-release-controls": {
+      "command": "node tools/release/controls.mjs",
       "cache": false
     },
     "verify-release-tags": {
