@@ -34,8 +34,9 @@ can safely restore outputs for external dependencies and build scripts.
 
 This repository selects no projects for release. No CI job tags or publishes.
 Keep independent npm and Cargo versions, existing public identities and reachable
-tags. For #6, verify the historical changes and a no-op against the effective #4
-baseline before enabling release selection. Nx Conventional Commits drive versions
+tags. Follow the [release rehearsal and recovery guide](docs/release-readiness.md).
+Verify the historical changes and a no-op against the current admitted baseline
+before enabling release selection. Nx Conventional Commits drive versions
 and changelogs. On 0.x, fixes and features bump patch and breaking changes bump minor.
 Only the owner can authorize stabilization.
 

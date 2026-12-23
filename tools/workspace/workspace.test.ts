@@ -33,6 +33,16 @@ test('workspace verification cannot succeed with missing tasks or split Nx runti
     const fromPlugin = createRequire(require.resolve(name + '/package.json'));
     assert.equal(fromPlugin.resolve('nx/package.json'), require.resolve('nx/package.json'));
   }
+  for (const name of [
+    'test-release',
+    'preview-release',
+    'verify-community-history',
+    'verify-registries',
+    'rehearse-release',
+  ])
+    assert.equal(targets?.[name]?.cache, false, name);
+  for (const project of Object.values(graph.nodes))
+    assert.equal(project.data.targets?.['nx-release-publish'], undefined, project.name);
   assert.deepEqual(config.release.projects, []);
   assert.equal(config.release.version.adjustSemverBumpsForZeroMajorVersion, true);
 });
@@ -82,6 +92,8 @@ test('Cargo membership agrees with the Nx graph and the Core package contract', 
     const member = metadata.packages.find((p: { name: string }) => p.name === name);
     assert.equal(member.version, version);
     assert.deepEqual(member.publish, []);
+    if (name === 'anarchitects-governance-core')
+      assert.equal(member.repository, 'https://github.com/anarchitects/anarchitecture-governance');
   }
   const owner = graph.nodes[core];
   assert.equal(owner.data.root, root);
@@ -133,6 +145,12 @@ test('Cargo membership agrees with the Nx graph and the Core package contract', 
   assert.equal(pkg.name, '@anarchitects/governance-core');
   assert.equal(pkg.version, '0.4.5');
   assert.equal(pkg.private, true);
+  assert.equal(
+    pkg.repository.url,
+    'git+https://github.com/anarchitects/anarchitecture-governance.git',
+  );
+  assert.equal(pkg.repository.directory, root);
+  assert.equal(pkg.bugs.url, 'https://github.com/anarchitects/anarchitecture-community/issues');
   assert.deepEqual(pkg.exports, {
     './package.json': './package.json',
     '.': { types: './dist/index.d.ts', import: './dist/index.js', default: './dist/index.js' },

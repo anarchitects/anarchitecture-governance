@@ -73,8 +73,14 @@ try {
     path.join(project, 'README.md'),
     path.join(scratch, 'README.md'),
   );
-  for (const file of ['LICENSE', 'NOTICE'])
-    copyFileSync(path.join(project, file), path.join(scratch, file));
+  copyFileSync(path.join(project, 'LICENSE'), path.join(scratch, 'LICENSE'));
+  const notices = execFileSync('python3', [
+    path.join(import.meta.dirname, 'notices.py'),
+  ]);
+  writeFileSync(
+    path.join(scratch, 'NOTICE'),
+    readFileSync(path.join(project, 'NOTICE'), 'utf8') + '\n' + notices,
+  );
   writeFileSync(
     path.join(scratch, 'package.json'),
     JSON.stringify(manifest, null, 2),

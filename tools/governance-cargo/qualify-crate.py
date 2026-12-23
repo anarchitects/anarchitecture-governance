@@ -19,6 +19,9 @@ with tempfile.TemporaryDirectory(prefix="core-consumer-") as directory:
     consumer = Path(directory)
     with tarfile.open(RUST / "dist/package" / f"{DIRECTORY}.crate") as archive:
         archive.extractall(consumer, filter="data")
+    for file in ("README.md", "LICENSE", "NOTICE"):
+        if (consumer / DIRECTORY / file).read_bytes() != (RUST / file).read_bytes():
+            raise ValueError(f"Stale packaged {file}")
     readme = (consumer / DIRECTORY / "README.md").read_text()
     example = readme.split("```rust\n", 1)[1].split("```", 1)[0]
     dependencies = readme.split("```toml\n", 1)[1].split("```", 1)[0]

@@ -9,6 +9,8 @@ The [Community baseline](docs/community-baseline.md) pins the source, published
 archives, extraction inventory and consumer checks for the move.
 The [extraction report](docs/core-extraction.md) maps the imported history,
 local differences and verification results.
+The [release readiness report](docs/release-readiness.md) covers registry history,
+private Nx and Cargo rehearsals, package documentation and pending cutover decisions.
 
 ## Verify the workspace
 
