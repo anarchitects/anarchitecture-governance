@@ -5,6 +5,9 @@ This private workspace prepares the extraction of Governance Core from
 Community remains the only development and release source until accepted cutover.
 Use the published npm package or crate for consumers.
 
+The [Community baseline](docs/community-baseline.md) pins the source, published
+archives, extraction inventory and consumer checks for the move.
+
 ## Verify the workspace
 
 Use Node 24.24.0, Corepack, Yarn 4.19.0 and Rust/Cargo 1.100.1 with Clippy and rustfmt.
