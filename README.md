@@ -13,6 +13,8 @@ The [release readiness report](docs/release-readiness.md) covers registry histor
 private Nx and Cargo rehearsals, package documentation and pending cutover decisions.
 The [cutover plan](docs/core-cutover.md) records the consumer rehearsal,
 remaining release checks and rollback procedure for the proposed handoff.
+The [Core roadmap](docs/core-backlog.md) records the validated ownership plan
+and dependencies for work after cutover.
 
 ## Verify the workspace
 
