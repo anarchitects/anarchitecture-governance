@@ -71,6 +71,10 @@
       "command": "python3 tools/parity/invalidation.py",
       "cache": false
     },
+    "verify-release-tags": {
+      "command": "node tools/release/tag-protection.mjs",
+      "cache": false
+    },
     "verify-release-ci": {
       "command": "node tools/release/ci.mjs",
       "cache": false

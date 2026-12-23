@@ -44,6 +44,7 @@ test('workspace verification cannot succeed with missing tasks or split Nx runti
     'review-release',
     'verify-release-review',
     'verify-release-ci',
+    'verify-release-tags',
   ])
     assert.equal(targets?.[name]?.cache, false, name);
   for (const project of Object.values(graph.nodes))
@@ -96,6 +97,7 @@ test('Cargo membership agrees with the Nx graph and the Core package contract', 
   ]) {
     const member = metadata.packages.find((p: { name: string }) => p.name === name);
     assert.equal(member.version, version);
+    assert.equal(member.license, 'Apache-2.0');
     assert.deepEqual(member.publish, []);
     if (name === 'anarchitects-governance-core')
       assert.equal(member.repository, 'https://github.com/anarchitects/anarchitecture-governance');
@@ -149,6 +151,8 @@ test('Cargo membership agrees with the Nx graph and the Core package contract', 
   const pkg = readJsonFile(root + '/package.json');
   assert.equal(pkg.name, '@anarchitects/governance-core');
   assert.equal(pkg.version, '0.4.5');
+  assert.equal(pkg.license, 'Apache-2.0');
+  assert.equal(readJsonFile('package.json').license, 'Apache-2.0');
   assert.equal(pkg.private, true);
   assert.equal(
     pkg.repository.url,

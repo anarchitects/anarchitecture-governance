@@ -75,3 +75,9 @@ probe and rollback. It includes the prerequisites for the manual
 
 See [workspace evidence](docs/workspace-review.md), [contributing](CONTRIBUTING.md),
 [ownership](OWNERSHIP.md) and [security](SECURITY.md).
+
+## License
+
+Governance Foundation uses the [Apache License, Version 2.0](LICENSE).
+See [NOTICE](NOTICE) for attribution. Third-party material retains its own
+licenses and notices.

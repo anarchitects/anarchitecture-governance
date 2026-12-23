@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { inspectCI, requireProtected } from './ci.mjs';
+import { verifyTagProtection } from './tag-protection.mjs';
 import { namespace, verifyReview } from './review.mjs';
 import { checkSource, comparison, repository } from './source.mjs';
 
@@ -164,4 +165,73 @@ test('detached rehearsal signature binds exact bytes, identity, public key and n
   trust('vrxj81', key);
   sign('another-operation');
   assert.throws(() => verifyReview(bytes, signers, signature));
+});
+
+test('Core tag freeze and immutable history require active rules, exact scope and visible zero bypasses', () => {
+  const rule = (id, name, types) => ({
+    id,
+    name,
+    source: repository,
+    source_type: 'Repository',
+    target: 'tag',
+    enforcement: 'active',
+    bypass_actors: [],
+    conditions: {
+      ref_name: {
+        include: ['refs/tags/governance-core@*', 'refs/tags/governance-core-rust@*'],
+        exclude: [],
+      },
+    },
+    rules: types.map((type) => ({ type })),
+  });
+  const fixture = [
+    rule(1, 'governance-core-tag-history', ['update', 'deletion']),
+    rule(2, 'governance-core-tag-creation-freeze', ['creation']),
+  ];
+  function check(rules, tag) {
+    return verifyTagProtection(
+      (route) =>
+        ({
+          'rulesets?includes_parents=false&per_page=100': rules,
+          'rulesets/1': rules[0],
+          'rulesets/2': rules[1],
+          'git/matching-refs/tags/governance-core@': [],
+          'git/matching-refs/tags/governance-core-rust@': [],
+          ...tag,
+        })[route],
+    );
+  }
+  assert.equal(check(fixture).verified.length, 2);
+  assert.throws(() => check(fixture.slice(0, 1)));
+  assert.throws(() => check([...fixture, fixture[0]]));
+  for (const change of [
+    (r) => {
+      r.enforcement = 'evaluate';
+    },
+    (r) => {
+      r.source = 'anarchitects/anarchitecture-community';
+    },
+    (r) => {
+      r.target = 'branch';
+    },
+    (r) => {
+      delete r.bypass_actors;
+    },
+    (r) => r.bypass_actors.push({ actor_type: 'RepositoryRole' }),
+    (r) => r.conditions.ref_name.include.pop(),
+    (r) => r.conditions.ref_name.include.push('~ALL'),
+    (r) => r.conditions.ref_name.exclude.push('refs/tags/governance-core@0.4.5'),
+    (r) => r.rules.pop(),
+  ]) {
+    for (const index of [0, 1]) {
+      const copy = structuredClone(fixture);
+      change(copy[index]);
+      assert.throws(() => check(copy));
+    }
+  }
+  for (const prefix of ['governance-core@', 'governance-core-rust@']) {
+    assert.throws(() =>
+      check(fixture, { ['git/matching-refs/tags/' + prefix]: [{ ref: prefix + '0.0.1' }] }),
+    );
+  }
 });
