@@ -1,14 +1,9 @@
 # @anarchitects/governance-core
 
-Version 0.4.5 uses the prebuilt addon on macOS ARM64 with Node 24.24.0
-when native addons and synchronous ESM loading are enabled. Other Node
-environments use JavaScript. Both paths expose the same named imports and
-declarations. To roll back, install `@anarchitects/governance-core@0.4.4`.
-
 ## Overview
 
-`@anarchitects/governance-core` defines the canonical Governance model for the
-community package set. The normalized workspace shape is
+`@anarchitects/governance-core` defines the canonical Governance model for
+adapters, hosts and extensions. The normalized workspace shape is
 `GovernanceWorkspace` with `nodes` and `relations`; adapters emit those facts,
 Core evaluates them, and hosts render the resulting artifacts.
 
@@ -19,12 +14,6 @@ Use this package when you are building:
 - an extension that contributes technology-specific interpretation
 - tooling that needs stable Governance contracts without depending on a
   concrete adapter or CLI
-
-Package boundaries follow
-[ADR 0001](https://github.com/anarchitects/anarchitecture-community/blob/9285dc5d9a8e96aa9554b7a58e82225b6163e37b/docs/adr/0001-governance-package-boundaries.md) and
-[ADR 0003](https://github.com/anarchitects/anarchitecture-community/blob/9285dc5d9a8e96aa9554b7a58e82225b6163e37b/docs/adr/0003-governance-core-adapter-extension-host-boundaries.md).
-Practical contributor guidance lives in
-[`docs/governance-boundary-contributor-guide.md`](https://github.com/anarchitects/anarchitecture-community/blob/9285dc5d9a8e96aa9554b7a58e82225b6163e37b/docs/governance-boundary-contributor-guide.md).
 
 ## Key Concepts
 
@@ -42,13 +31,27 @@ Practical contributor guidance lives in
 - `GovernanceProfile` is a canonical policy contract only. Adapter config,
   extension config, and host runtime config stay outside Core.
 
-## Installation
+## Installation and compatibility
+
+Use Node.js 24.24.0 for the example below. Install the exact version to
+select the portable package. The `next` channel currently carries 0.4.5.
+An unversioned install follows `latest`, currently 0.4.4 (JavaScript only).
+Channels can change.
 
 ```bash
 npm install @anarchitects/governance-core@0.4.5
 ```
 
+On macOS ARM64 with Node 24.24.0, Node-API 10 or later, addons enabled
+and synchronous ESM loading, the portable package can use the included
+native addon. Linux x64 uses JavaScript. Other Node configurations select
+JavaScript too, with no claim of testing every combination. Both paths use
+the same named exports. You need neither a compiler nor Nx. Extension
+callbacks always run in JavaScript.
+
 ## Quick Start
+
+Save this as `example.mts` in the directory where you installed the package.
 
 ```ts
 import {
@@ -88,6 +91,15 @@ const workspace = buildGovernanceWorkspace(adapterResult);
 console.log(workspace.nodes[0].id);
 console.log(workspace.relations[0].kind);
 ```
+
+Run `node example.mts`. The two lines of output are
+
+```text
+package:api
+dependency
+```
+
+The relation keeps its target ID even when the target node is absent.
 
 ## Public API
 
@@ -174,10 +186,6 @@ When technology-specific or source-specific facts still need to travel through
 Core contracts, they should remain opaque in versioned extension-owned
 expansion envelopes, capability payloads, or extension host `options` until a
 stable generic Core contract exists.
-
-Contributor rule:
-If a field is TypeScript-specific, dbt-specific, or otherwise technology-owned,
-do not place it in Core just because multiple packages need to carry it.
 
 ## Usage
 
@@ -275,6 +283,16 @@ assessment-level `extensions`.
 - `@anarchitects/governance-extension-typescript` contributes TypeScript
   interpretation over canonical Core contracts.
 
+## Troubleshooting
+
+If the module cannot be found, check the installed version with
+`npm ls @anarchitects/governance-core` in your application directory.
+Import by package name and avoid deep imports. Use Node 24.24.0 to run
+the TypeScript example directly. To isolate an addon problem, compare
+`node --no-addons example.mts` with the ordinary run. If results differ,
+include the Node version, OS, architecture and a minimal example in the
+[Core support tracker](https://github.com/anarchitects/anarchitecture-community/issues).
+
 ## FAQ
 
 ### Does Core discover workspaces?
@@ -295,4 +313,4 @@ adapters and extensions.
 
 Copyright © 2026 Optimalist BV and Anarchitects contributors.
 
-Licensed under the Apache License, Version 2.0. See the included [LICENSE](LICENSE) and [NOTICE](NOTICE) files.
+Licensed under the Apache License, Version 2.0. See the included `LICENSE` and `NOTICE` files.

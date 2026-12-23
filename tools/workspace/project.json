@@ -14,8 +14,8 @@
       "cache": true
     },
     "test": {
-      "command": "node --test dist/workspace-checks/workspace.test.js",
-      "dependsOn": ["build", "typecheck", "lint"],
+      "command": "node --test dist/workspace-checks/workspace.test.js tools/release/registry.test.mjs",
+      "dependsOn": ["build", "typecheck", "lint", "lint-release"],
       "cache": false
     },
     "format": {
@@ -24,6 +24,43 @@
     },
     "qualify-core": {
       "command": "node tools/workspace/qualify.mjs",
+      "cache": false
+    },
+    "test-release": {
+      "command": "node tools/release/continuity.mjs test",
+      "cache": false
+    },
+    "verify-community-history": {
+      "command": "node tools/release/continuity.mjs source",
+      "cache": false
+    },
+    "preview-release": {
+      "command": "node tools/release/continuity.mjs preview",
+      "cache": false
+    },
+    "verify-registries": {
+      "command": "node tools/release/registry.mjs",
+      "cache": false
+    },
+    "rehearse-release": {
+      "command": "python3 tools/release/rehearse.py",
+      "cache": false,
+      "dependsOn": [
+        {
+          "projects": ["governance-core"],
+          "target": "test-portable-candidate"
+        },
+        {
+          "projects": ["governance-core-rust"],
+          "target": "test-cargo-candidate"
+        }
+      ]
+    },
+    "lint-release": {
+      "executor": "@nx/oxlint:lint",
+      "options": {
+        "lintFilePatterns": ["tools/release", "tools/governance-cargo"]
+      },
       "cache": false
     }
   }

@@ -4,15 +4,21 @@ This crate normalizes adapter-supplied workspace data using the
 published Governance Core 0.4.4 contract. It evaluates the eight built-in rules
 and builds signals, measurements, health, assessments, snapshots and AI handoffs. The TypeScript package supplies the full Governance Core API.
 
-Use Rust and Cargo 1.100.1. In a Cargo application's manifest, add the
-published crate. The example uses
-`serde_json` to construct the adapter input.
+## Quick start
+
+Use Rust and Cargo 1.100.1 with edition 2024. The example was tested on
+macOS ARM64. This is a Rust library with no Node or Nx requirement.
+Run `cargo new governance-example`, then `cd governance-example`. Replace
+the empty dependencies section in `Cargo.toml` with this crates.io pin.
+The example uses `serde_json` to construct the adapter input.
 
 ```toml
 [dependencies]
 anarchitects-governance-core = "=0.0.1"
 serde_json = "1"
 ```
+
+Replace `src/main.rs` with the following code.
 
 ```rust
 use anarchitects_governance_core::{assessment::assessment_artifacts, normalize_workspace};
@@ -51,7 +57,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-`cargo run` prints `2 findings`. Normalization retains dangling references and
+Run `cargo run`. The program prints `2 findings`.
+
+## Using the API
+
+Normalization retains dangling references and
 preserves the first position of a repeated ID with its last value. Optional
 wire fields use `Option<Value>` to distinguish an omitted field from an explicit
 JSON null. Diagnostics carry the original reference data. To read a declared
@@ -69,7 +79,16 @@ measurement metadata when evaluating missing evidence. The `snapshot` module
 builds and compares metric snapshots. The `handoff` module scopes root-cause,
 drift and scorecard requests and packages caller-supplied analysis.
 
-The tested development lane is Apple Silicon macOS. For a local archive,
-replace the version with a path to the unpacked crate. Report issues through the
-[Community tracker](https://github.com/anarchitects/anarchitecture-community/issues).
-The archive includes the Apache-2.0 license and attribution in LICENSE and NOTICE.
+See the [crate API](https://docs.rs/anarchitects-governance-core/0.0.1/anarchitects_governance_core/).
+The library operates on supplied data. Your host discovers workspaces and
+runs extension callbacks.
+
+## Troubleshooting
+
+If Cargo rejects the edition, check `rustc --version` and `cargo --version`.
+Use the hyphenated package name in the manifest and underscores in Rust
+imports. If the example gives different findings, check the pinned version
+with `cargo tree` and report a minimal input in the
+[Core support tracker](https://github.com/anarchitects/anarchitecture-community/issues).
+
+The archive includes the Apache-2.0 license and attribution in `LICENSE` and `NOTICE`.

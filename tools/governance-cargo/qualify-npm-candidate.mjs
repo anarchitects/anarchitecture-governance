@@ -66,8 +66,29 @@ try {
     'node-addons',
     'default',
   ]);
-  for (const file of ['LICENSE', 'NOTICE'])
+  for (const file of ['LICENSE', 'README.md'])
     assert.equal(read(join(root, file)), read(join(source, file)));
+  const notice = read(join(root, 'NOTICE'));
+  assert.ok(notice.startsWith(read(join(source, 'NOTICE'))));
+  assert.match(notice, /napi 3\.17\.0 \(MIT\)/);
+  assert.match(notice, /UNICODE LICENSE V3/);
+
+  const readme = read(join(root, 'README.md'));
+  assert.ok(readme.includes(`npm install ${name}@${version}`));
+  const example = readme
+    .split('## Quick Start')[1]
+    .split('```ts\n')[1]
+    .split('```')[0];
+  writeFileSync(join(consumer, 'example.mts'), example);
+  for (const flags of [[], ['--no-addons']]) {
+    const printed = execFileSync(process.execPath, [...flags, 'example.mts'], {
+      cwd: consumer,
+      encoding: 'utf8',
+    });
+    assert.equal(printed, 'package:api\ndependency\n');
+    assert.ok(readme.includes(printed));
+  }
+  console.log('Packaged npm quick start passed with and without addons');
 
   // Exercise the same positive and negative contracts as source under NodeNext.
   const types = read(join(source, 'tests/public-api.types.ts'));
@@ -82,6 +103,7 @@ try {
     '--module',
     'nodenext',
     'consumer.ts',
+    'example.mts',
   ]);
 
   const trace = join(consumer, 'calls.jsonl');

@@ -74,6 +74,11 @@ def run(action, crate, env, scratch):
         CARGO_TARGET_DIR=str(scratch / "target"),
         CARGO_ENCODED_RUSTFLAGS=f"--remap-path-prefix={scratch}=/cargo-work",
     )
+    if crate == BINDING and action == "build":
+        # A random scratch path otherwise survives in the Mach-O install name.
+        env["CARGO_ENCODED_RUSTFLAGS"] += (
+            "\x1f-Clink-arg=-Wl,-install_name,@rpath/governance-core.node"
+        )
     command = ["cargo", action, "--frozen", "--manifest-path", str(ROOT / "Cargo.toml")]
     if action == "metadata":
         subprocess.run([*command, "--format-version", "1"], cwd="/", env=env, check=True)

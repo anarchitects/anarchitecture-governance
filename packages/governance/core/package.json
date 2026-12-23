@@ -2,18 +2,18 @@
   "name": "@anarchitects/governance-core",
   "version": "0.4.5",
   "private": true,
-  "description": "Platform-independent Governance Core contracts, deterministic logic, and portable extension APIs for the Community repository.",
+  "description": "Portable workspace contracts, policy evaluation, assessment and extension APIs for Governance Core.",
   "keywords": [
     "governance"
   ],
-  "homepage": "https://github.com/anarchitects/anarchitecture-community/tree/main/packages/governance/core#readme",
+  "homepage": "https://www.npmjs.com/package/@anarchitects/governance-core",
   "bugs": {
     "url": "https://github.com/anarchitects/anarchitecture-community/issues"
   },
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/anarchitects/anarchitecture-community.git",
+    "url": "git+https://github.com/anarchitects/anarchitecture-governance.git",
     "directory": "packages/governance/core"
   },
   "files": [
@@ -86,7 +86,9 @@
         ],
         "inputs": [
           "default",
-          "{workspaceRoot}/tools/governance-cargo/pack-npm-candidate.mjs"
+          "{workspaceRoot}/tools/governance-cargo/pack-npm-candidate.mjs",
+          "{workspaceRoot}/tools/governance-cargo/notices.py",
+          "{workspaceRoot}/tools/governance-cargo/napi-rs.LICENSE"
         ]
       },
       "pack-portable-candidate": {
@@ -102,7 +104,9 @@
         "inputs": [
           "default",
           "{workspaceRoot}/tools/governance-cargo/pack-npm-candidate.mjs",
-          "{workspaceRoot}/tools/governance-cargo/portable-entry.mjs"
+          "{workspaceRoot}/tools/governance-cargo/portable-entry.mjs",
+          "{workspaceRoot}/tools/governance-cargo/notices.py",
+          "{workspaceRoot}/tools/governance-cargo/napi-rs.LICENSE"
         ]
       },
       "test-portable-candidate": {
