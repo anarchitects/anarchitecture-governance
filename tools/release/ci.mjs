@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { checkSource, repository } from './source.mjs';
 
-function github(path) {
+export function github(path) {
   return JSON.parse(
     execFileSync('gh', ['api', '--hostname', 'github.com', 'repos/' + repository + '/' + path]),
   );

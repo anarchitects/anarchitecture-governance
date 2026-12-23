@@ -1,6 +1,6 @@
 # Governance Core release readiness
 
-**[Post-#17 review](#review-after-17-23-december-2026).** Johan accepted [#7 parity](core-parity.md) and the first comparison point. [Main branch protection](https://github.com/anarchitects/anarchitecture-governance/issues/6#issuecomment-8008003270) is verified. Community remains the sole publisher pending [cutover](core-cutover.md).
+**[Post-#18 review](#protected-source-and-release-tags-after-18).** Johan accepted [#7 parity](core-parity.md) and the first comparison point. [Main branch protection](https://github.com/anarchitects/anarchitecture-governance/issues/6#issuecomment-8008003270) is verified. Community remains the sole publisher pending [cutover](core-cutover.md).
 
 ## Scope and preflight, 23 December 2026
 
@@ -84,7 +84,7 @@ The [npm example](../packages/governance/core/README.md) printed `package:api` a
 
 - Both local packs preserve Apache-2.0 and Optimalist BV and contributor attribution. Published 0.4.4 lacks separate LICENSE and NOTICE files. Published 0.4.5 and 0.0.1 include both with the original 474-byte NOTICE. Preserve all originals and refer historical notice questions to the rights holder.
 - The npm tarball contains JS, declarations and maps, three host modules and one addon. There are no npm runtime dependencies. The crate contains its ten Rust source files, manifests, lock, VCS metadata and documentation. No Node bridge ships in the crate. The [notice collector](../tools/governance-cargo/notices.py) walks the frozen macOS normal and build graph and checks all 87 external crate archives against Cargo.lock. It includes the available license and notice texts, including MIT, Apache-2.0, Unicode-3.0, ISC and Zlib material, in the npm NOTICE. Five pinned napi-rs crates omit their license files. The [supplement](../tools/governance-cargo/napi-rs.LICENSE) matched the repository LICENSE at [3aec61f](https://github.com/napi-rs/napi-rs/blob/3aec61ffbbb72d9da45dbd2a7b84dfb8aef3836b/LICENSE), [7c3a649](https://github.com/napi-rs/napi-rs/blob/7c3a64925749715400e29d51c36395a9d4ed3783/LICENSE) and [d9cb526](https://github.com/napi-rs/napi-rs/blob/d9cb526c15e63ba30e06b4d169068c9854180595/LICENSE). Review changes in dependencies, targets and generated code before reuse.
-- A limited pattern scan of working files and local Git log patches found no common npm, GitHub, AWS key or private-key markers. The five inspected archives had no such markers or local home and temporary path prefixes. This does not certify secrets or redistribution rights. Before disclosure review all reachable objects, personal author data, messages, fixtures, private references, agent/tool files, security findings, generated JS, linked Rust/toolchain material, transitive notices and rights to imported contributions. The private root still declares MIT without a root license file. Resolve its scope separately from Apache-2.0 Core with the rights holder. Record the approved visibility, revision and exclusions with Johan and the applicable owners. Keep the repository private meanwhile.
+- A limited pattern scan of working files and local Git log patches found no common npm, GitHub, AWS key or private-key markers. The five inspected archives had no such markers or local home and temporary path prefixes. This does not certify secrets or redistribution rights. Before disclosure review all reachable objects, personal author data, messages, fixtures, private references, agent/tool files, security findings, generated JS, linked Rust/toolchain material, transitive notices and rights to imported contributions. Record the approved visibility, revision and exclusions with Johan and the applicable owners. Keep the repository private meanwhile.
 
 ## Review after #17, 23 December 2026
 
@@ -125,9 +125,40 @@ These files are local evidence. Retain the reviewed record, signature, independe
 
 The merged base had 191 tracked files, including 26 under `.agents`, `.codex` and `.nx`. A limited pattern scan covered all 1,243 Git objects reachable from local refs (84 commits, 560 trees, 599 blobs), the three retained downloads and the two private input archives. It found no matching common token, private key, embedded HTTP credential or home-directory patterns. Git history included five distinct author or committer addresses. Twelve blobs matched email patterns and 26 linked to Governance, Meta, Modeling or Plugins. Both new packs reference Governance. Review those references and author data before disclosure. Repeat against the proposed visibility revision and all hosted refs, including material absent locally. The scan does not establish confidentiality or permission.
 
-1. With the rights holder, decide what the private root's MIT field covers and document the applicable grant or correct the metadata. Preserve the Apache-2.0 Core notices. Check imported contributions, the agent and tool files, fixtures, linked native code and the [third-party review](#artifact-and-disclosure-review). Record public support URLs, exclusions and the approved source revision separately.
+Johan confirmed that the root MIT field came from Nx workspace creation and selected Apache-2.0 as the Anarchitects default. The root manifest and [license](../LICENSE) now match Core. The [workspace notice](../NOTICE) preserves attribution. The package notices, third-party terms and published archives are unchanged.
+
+1. Check imported contributions, the agent and tool files, fixtures, linked native code and the [third-party review](#artifact-and-disclosure-review). Record public support URLs, exclusions and the approved source revision separately.
 2. Address the [dependency alerts](https://github.com/anarchitects/anarchitecture-governance/security/dependabot) in the build and test environment. All 13 involved development entries in `yarn.lock` for Vite, Vitest, @vitest/mocker and minimatch. The two critical alerts concerned Vite and Vitest, the high alert Vite. None of the three npm manifests declared runtime dependencies. The only name match in the five packs was the Nx Vitest executor in 0.4.4 metadata. This check cannot exclude bundled code or build-time exposure.
-3. Obtain scoped authorization for the remaining [hosted controls](#from-rehearsal-to-an-authorized-release). Establish tag rules, trusted controller revision, protected environments, durable records and release signer. Verify the two package bindings and recovery access under a handoff that excludes concurrent publication. Rehearse the protected path within the approved CI budget. Then record Johan's readiness decision for #6. Cutover, public disclosure and an actual release remain separate decisions.
+3. Obtain scoped authorization for the remaining [hosted controls](#from-rehearsal-to-an-authorized-release). Verify the trusted controller revision, protected environments, durable records and release signer. Recheck the [active tag rules](#core-tag-rules) before any release. Verify the two package bindings and recovery access under a handoff that excludes concurrent publication. Rehearse the protected path within the approved CI budget. Then record Johan's readiness decision for #6. Cutover, public disclosure and an actual release remain separate decisions.
+
+## Protected source and release tags after #18
+
+On 23 December 2026 the required [GitHub Actions `main` check](https://github.com/anarchitects/anarchitecture-governance/actions/runs/51435472218/job/158938998448) from app 15368 passed on `3cdb67f`. Johan merged [#18](https://github.com/anarchitects/anarchitecture-governance/pull/18). GitHub verified the signature on `c6e147de8436c935872dca047f28990ef63f3d9a`. Its tree `deb4755ec42639ca1ac6930868e0af129276d925` matched the PR head. The [integrated job](https://github.com/anarchitects/anarchitecture-governance/actions/runs/51440444909/job/158956099132) passed, and the branch controls still matched the [protection record](https://github.com/anarchitects/anarchitecture-governance/issues/6#issuecomment-8008003270).
+
+On that clean protected revision, `verify-release-ci` and an uncached `review-release` with `CORE_REVIEW_MAIN=1` passed. The unsigned private record had SHA-256 `d59e41295cca4a8c7722100d799056d2e7a939c350acf543b3c2e0c4daad9cb5`. It bound both unchanged package lines to the accepted comparison point, the merged source and CI attempt 1. No release or mutation was selected.
+
+### Core tag rules
+
+The initial readback found no destination rulesets and no tags under either Core prefix. The [read-only verifier](../tools/release/tag-protection.mjs) stopped on the missing history rule. On 23 December 2026, Johan authorized both rulesets. After activation, GitHub API readback and the uncached verifier confirmed both protections and found no matching tags. No test tag was created.
+
+| Repository ruleset                                                                                                           | Required protection                                                                                         |
+| ---------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| [`governance-core-tag-history` (30365437)](https://github.com/anarchitects/anarchitecture-governance/rules/30365437)         | Block updates and deletions continuously, including during creation of a new release.                       |
+| [`governance-core-tag-creation-freeze` (30365442)](https://github.com/anarchitects/anarchitecture-governance/rules/30365442) | Block creation during the handoff. Keep the freeze until an exact release and its tag have been authorized. |
+
+Both are active on exactly `refs/tags/governance-core@*` and `refs/tags/governance-core-rust@*`, with no exclusions or bypass actors. Leave unrelated tags and Community's historical tags alone. Use the existing maintainer CLI session for this check. [GitHub omits bypass information without ruleset write access](https://docs.github.com/en/rest/repos/rules#get-a-repository-ruleset). An omitted list fails verification. Keep the manual CI workflow read-only.
+
+```sh
+NX_NO_CLOUD=true yarn nx run workspace-checks:verify-release-tags
+```
+
+This uncached check covers the period before the first Governance release. It reads both repository rules and queries GitHub for matching refs independently of local tags. Before the first authorized tag, resolve the exact creator and tag, limit any exception to creation of that tag, retain immutable history protection and restore the freeze immediately. Reconcile the new tag object and peeled commit with the signed record before replacing the empty-history check. Never test protection by pushing a dummy tag.
+
+### Private publisher environments
+
+Governance had no GitHub environments. Modeling's public `npm-release` and `cargo-release` environments allow only the `main` branch, require Johan's review, allow his own dispatch to be reviewed by him and disable administrator bypass. [GitHub's environment API documentation](https://docs.github.com/en/rest/deployments/environments) limits required reviewers on the current Team plan to public repositories. A main-only environment would omit that approval.
+
+Keep publishing disabled. To retain this approval model while private, verify support on a plan that provides private environment reviewers. If a separate rights and disclosure decision later makes the repository public, recheck branch and tag protections, then verify both environments and their reviewers before binding any publisher. A different authorization mechanism needs explicit reconciliation with the existing release controls. No visibility change follows from this limitation.
 
 ## From rehearsal to an authorized release
 
