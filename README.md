@@ -11,6 +11,8 @@ The [extraction report](docs/core-extraction.md) maps the imported history,
 local differences and verification results.
 The [release readiness report](docs/release-readiness.md) covers registry history,
 private Nx and Cargo rehearsals, package documentation and pending cutover decisions.
+The [cutover plan](docs/core-cutover.md) records the consumer rehearsal,
+remaining release checks and rollback procedure for the proposed handoff.
 
 ## Verify the workspace
 

@@ -8,3 +8,5 @@ The [central register](https://github.com/anarchitects/anarchitecture-meta/blob/
 records these assignments. [ADR-0023](https://github.com/anarchitects/anarchitecture-meta/blob/main/adr/0023-independent-modeling-foundation.md#governance-core-placement-amendment)
 keeps Community authoritative until parity, release continuity and owner cutover
 acceptance. Plugins retains Nx integration and Community retains its CLI and non-Nx integrations.
+The [cutover plan](docs/core-cutover.md) tracks what Johan still needs to verify
+before transferring Core development and release authority.
