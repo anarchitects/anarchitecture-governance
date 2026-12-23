@@ -1,0 +1,32 @@
+name: Review release source
+
+on: workflow_dispatch
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: governance-core-release
+  cancel-in-progress: false
+
+jobs:
+  source:
+    if: github.repository == 'anarchitects/anarchitecture-governance' && github.ref == 'refs/heads/main' && github.ref_protected
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - name: Check protected main and the integrated CI attempt
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          node tools/release/ci.mjs

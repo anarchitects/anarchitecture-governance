@@ -56,6 +56,11 @@ export function checkStatement(statement, version, bytes) {
 }
 
 export function checkVersions(packument, crate, index) {
+  checkNpm(packument);
+  checkCargo(crate, index);
+}
+
+function checkNpm(packument) {
   assert.equal(packument.name, npm.name);
   assert.deepEqual(packument['dist-tags'], npm.distTags);
   assert.deepEqual(
@@ -66,6 +71,9 @@ export function checkVersions(packument, crate, index) {
       .filter((t) => t.startsWith('governance-core@'))
       .sort(),
   );
+}
+
+function checkCargo(crate, index) {
   assert.equal(crate.crate.name, cargo.name);
   assert.equal(crate.crate.max_version, cargo.maxVersion);
   assert.deepEqual(
@@ -95,57 +103,89 @@ export function reconcile(expected, observations) {
   return { completed, pending };
 }
 
-async function verify() {
-  const metadata = JSON.parse(
-    await download('https://registry.npmjs.org/@anarchitects%2fgovernance-core'),
-  );
+// Keep successful observations even when another registry or verifier fails.
+// A missing result never demonstrates absence or authorizes a retry.
+export async function collectReadbacks(units) {
+  const observations = [];
+  const failures = [];
+  for (const { name, sha256, read } of units) {
+    try {
+      const digest = await read();
+      assert.equal(digest, sha256, 'Archive digest mismatch');
+      observations.push({ name, sha256: digest });
+    } catch (error) {
+      failures.push({ name, reason: error.message.split('\n')[0] });
+    }
+  }
+  const expected = units.map(({ name, sha256 }) => ({ name, sha256 }));
+  return { observations, failures, ...reconcile(expected, observations) };
+}
+
+async function readCargo() {
   const crate = JSON.parse(await download('https://crates.io/api/v1/crates/' + cargo.name));
   const index = (await download('https://index.crates.io/an/ar/' + cargo.name))
     .toString()
     .trim()
     .split('\n')
     .map((line) => JSON.parse(line));
-  checkVersions(metadata, crate, index);
+  checkCargo(crate, index);
+  return hash(await download(cargo.url));
+}
+
+async function readNpm(metadata, version, pin) {
   const cli = realpathSync(execFileSync('which', ['npm'], { encoding: 'utf8' }).trim());
   const sigstore = createRequire(cli)('sigstore');
-  const expected = [{ name: cargo.name, sha256: cargo.sha256 }];
-  const observations = [{ name: cargo.name, sha256: hash(await download(cargo.url)) }];
-  for (const [version, pin] of Object.entries(npm.archives)) {
-    const dist = metadata.versions[version].dist;
-    assert.equal(dist.tarball, pin.url);
-    assert.equal(dist.integrity, pin.integrity);
-    assert.equal(dist.attestations.url, pin.attestations);
-    const bytes = await download(pin.url);
-    assert.equal('sha512-' + hash(bytes, 'sha512', 'base64'), pin.integrity);
-    const { attestations } = JSON.parse(await download(pin.attestations));
-    const matches = attestations.filter((a) => a.predicateType === slsa);
-    assert.equal(matches.length, 1);
-    const { bundle } = matches[0];
-    const identity = checkStatement(
-      JSON.parse(Buffer.from(bundle.dsseEnvelope.payload, 'base64')),
-      version,
-      bytes,
-    );
-    await sigstore.verify(bundle, {
-      certificateIssuer: 'https://token.actions.githubusercontent.com',
-      certificateIdentityURI: identity,
-    });
-    const name = npm.name + '@' + version;
-    expected.push({ name, sha256: pin.sha256 });
-    observations.push({ name, sha256: hash(bytes) });
-  }
+  const dist = metadata.versions[version].dist;
+  assert.equal(dist.tarball, pin.url);
+  assert.equal(dist.integrity, pin.integrity);
+  assert.equal(dist.attestations.url, pin.attestations);
+  const bytes = await download(pin.url);
+  assert.equal('sha512-' + hash(bytes, 'sha512', 'base64'), pin.integrity);
+  const { attestations } = JSON.parse(await download(pin.attestations));
+  const matches = attestations.filter((a) => a.predicateType === slsa);
+  assert.equal(matches.length, 1);
+  const { bundle } = matches[0];
+  const identity = checkStatement(
+    JSON.parse(Buffer.from(bundle.dsseEnvelope.payload, 'base64')),
+    version,
+    bytes,
+  );
+  await sigstore.verify(bundle, {
+    certificateIssuer: 'https://token.actions.githubusercontent.com',
+    certificateIdentityURI: identity,
+  });
+  return hash(bytes);
+}
+
+async function verify() {
+  let metadata;
+  const results = await collectReadbacks([
+    { name: cargo.name, sha256: cargo.sha256, read: readCargo },
+    ...Object.entries(npm.archives).map(([version, pin]) => ({
+      name: npm.name + '@' + version,
+      sha256: pin.sha256,
+      async read() {
+        metadata ??= download('https://registry.npmjs.org/@anarchitects%2fgovernance-core').then(
+          (bytes) => JSON.parse(bytes),
+        );
+        const packument = await metadata;
+        checkNpm(packument);
+        return readNpm(packument, version, pin);
+      },
+    })),
+  ]);
   console.log(
     JSON.stringify(
       {
         source: baseline.source.commit,
         checkedAt: new Date(),
-        distTags: metadata['dist-tags'],
-        observations,
-        ...reconcile(expected, observations),
+        distTags: (await metadata.catch(() => null))?.['dist-tags'] ?? null,
+        ...results,
       },
       null,
       2,
     ),
   );
+  if (results.pending.length) process.exitCode = 1;
 }
 if (import.meta.main) await verify();
