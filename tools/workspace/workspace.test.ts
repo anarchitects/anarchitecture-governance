@@ -35,6 +35,8 @@ test('workspace verification cannot succeed with missing tasks or split Nx runti
   }
   for (const name of [
     'test-release',
+    'qualify-parity',
+    'test-invalidation',
     'preview-release',
     'verify-community-history',
     'verify-registries',
