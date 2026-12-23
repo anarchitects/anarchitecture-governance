@@ -1,3 +1,15 @@
 {
-  "singleQuote": true
+  "singleQuote": true,
+  "ignorePatterns": ["packages/governance/core/tests/conformance/v1/*.json"],
+  "overrides": [
+    {
+      "files": [
+        "packages/governance/core/**/*",
+        "tools/governance-cargo/**/*",
+        "tools/fixtures/**/*",
+        "docs/governance/**/*"
+      ],
+      "options": { "printWidth": 80 }
+    }
+  ]
 }
