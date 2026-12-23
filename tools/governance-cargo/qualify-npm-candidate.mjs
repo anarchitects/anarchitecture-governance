@@ -1,0 +1,135 @@
+// Exercise the portable tarball without workspace linking or registry access.
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import {
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { verifyCoreSurface } from '../fixtures/verify-core-surface.mjs';
+import { verifyCallbackBoundary } from '../../packages/governance/core/tests/conformance/callbacks.mjs';
+
+const read = (file) => readFileSync(file, 'utf8');
+const source = resolve(import.meta.dirname, '../../packages/governance/core');
+const { name, version } = JSON.parse(read(join(source, 'package.json')));
+const archive = resolve(
+  source,
+  '../../../dist/governance-core-portable',
+  `anarchitects-governance-core-${version}.tgz`,
+);
+const consumer = realpathSync(mkdtempSync(join(tmpdir(), 'core-npm-')));
+const root = join(consumer, 'node_modules', name);
+const entry = join(consumer, 'consumer.mjs');
+const run = (command, args) =>
+  execFileSync(command, args, { cwd: consumer, stdio: 'inherit' });
+
+try {
+  writeFileSync(
+    join(consumer, 'package.json'),
+    '{"type":"module","private":true}',
+  );
+  run('npm', [
+    'install',
+    '--offline',
+    '--ignore-scripts',
+    '--no-audit',
+    '--no-fund',
+    '--no-package-lock',
+    '--cache',
+    join(consumer, '.npm'),
+    archive,
+  ]);
+  writeFileSync(entry, `export * from '${name}';\n`);
+  const require = createRequire(entry);
+  const manifest = require(name + '/package.json');
+  assert.equal(manifest.name, name);
+  assert.equal(manifest.version, version);
+  assert.equal(manifest.private, true);
+  for (const key of ['nx', 'publishConfig', 'dependencies', 'scripts'])
+    assert.ok(!(key in manifest), key);
+  assert.deepEqual(manifest.exports, {
+    './package.json': './package.json',
+    '.': {
+      types: './dist/index.d.ts',
+      'node-addons': './host/portable-entry.mjs',
+      default: './dist/index.js',
+    },
+  });
+  assert.deepEqual(Object.keys(manifest.exports['.']), [
+    'types',
+    'node-addons',
+    'default',
+  ]);
+  for (const file of ['LICENSE', 'NOTICE'])
+    assert.equal(read(join(root, file)), read(join(source, file)));
+
+  // Exercise the same positive and negative contracts as source under NodeNext.
+  const types = read(join(source, 'tests/public-api.types.ts'));
+  writeFileSync(
+    join(consumer, 'consumer.ts'),
+    types.replaceAll('../src/index.js', name),
+  );
+  run(process.execPath, [
+    createRequire(import.meta.url).resolve('typescript/bin/tsc'),
+    '--noEmit',
+    '--strict',
+    '--module',
+    'nodenext',
+    'consumer.ts',
+  ]);
+
+  const trace = join(consumer, 'calls.jsonl');
+  process.env.GOVERNANCE_NATIVE_TRACE = trace;
+  await import('./trace-candidate.cjs');
+  const installed = await import(pathToFileURL(entry));
+  const verified = await verifyCoreSurface(root, manifest, installed);
+  const js = await import(pathToFileURL(join(root, 'dist/index.js')));
+  await verifyCallbackBoundary(
+    js,
+    installed,
+    installed.buildGovernanceAssessmentArtifacts,
+  );
+  assert.equal(
+    require(name).buildGovernanceWorkspace,
+    installed.buildGovernanceWorkspace,
+  );
+  const calls = read(trace)
+    .trim()
+    .split('\n')
+    .map((line) => JSON.parse(line));
+  for (const call of calls)
+    assert.equal(
+      call.filename,
+      join(root, 'bindings/napi/dist/native/governance-core.node'),
+    );
+  assert.deepEqual(calls.map((call) => call.name).sort(), [
+    'assessPolicy',
+    'assessmentMeasurements',
+    'assessmentSignals',
+    'assessmentWorkspace',
+    'evaluatePolicies',
+    'finishAssessment',
+    'mergeAssessmentSignals',
+  ]);
+  console.log(
+    `Native passed ${verified.exports} exports, ${verified.cases} cases and ${calls.length} traced operations`,
+  );
+
+  const verify = join(import.meta.dirname, 'verify-portable-entry.mjs');
+  run(process.execPath, ['--no-addons', verify, consumer]);
+  for (const code of [
+    'ERR_DLOPEN_FAILED',
+    'ERR_DLOPEN_DISABLED',
+    'ERR_UNEXPECTED',
+  ])
+    run(process.execPath, [verify, consumer, '--reject-addon', code]);
+  run(process.execPath, [verify, consumer, 'linux', 'x64', process.version]);
+} finally {
+  rmSync(consumer, { recursive: true, force: true });
+}

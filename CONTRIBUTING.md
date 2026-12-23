@@ -10,13 +10,15 @@ Use a Conventional Commit PR title. For repository-wide changes use an unscoped
 header such as `build: align the workspace toolchain`. Any scope must match a name
 from `yarn nx show projects`. The allowed types and bumps live in `nx.json`.
 Both Core packages have shipped, so `init` does not apply. CI checks the title
-and the resulting main commit. Run `yarn nx format:write --all` for Oxfmt,
-`yarn nx run workspace-checks:lint` for Oxlint and the full checks before review.
+and the resulting main commit. For a history-preserving GitHub merge, keep
+the Conventional Commit title in the first paragraph below the generated
+merge subject. Run `yarn nx format:write --all` for Oxfmt,
+`yarn nx run workspace-checks:lint` for workspace Oxlint checks and the full checks before review.
 
 ## CI and caching
 
 CI verifies the checked-out SHA before Nx starts. The workspace checks and
-format check always run. After extraction, PRs also check affected projects
+format check always run. PRs also check affected projects
 against their base. Main and uncertain comparisons run the full set. Prepare
 locked Cargo dependencies before discovery. Keep macOS native production and
 packaging on the qualified host. Review actual PR and main attribution, remote

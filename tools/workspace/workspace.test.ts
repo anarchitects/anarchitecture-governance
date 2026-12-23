@@ -3,7 +3,7 @@ import { readFileMapCache } from '@nx/devkit/internal';
 import { findNpmDependencies } from '@nx/js/internal';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { test } from 'node:test';
 
@@ -37,8 +37,12 @@ test('workspace verification cannot succeed with missing tasks or split Nx runti
   assert.equal(config.release.version.adjustSemverBumpsForZeroMajorVersion, true);
 });
 
-function checkCommit(message: string) {
-  const parsed = /^([a-z]+)(?:\(([^()\n]+)\))?(!)?: \S/.exec(message);
+function checkCommit(message: string, push = false) {
+  // GitHub's default merge commit puts the PR title below a generated subject.
+  const header = push
+    ? message.replace(/^Merge pull request #\d+ from \S+\r?\n\r?\n/, '')
+    : message;
+  const parsed = /^([a-z]+)(?:\(([^()\n]+)\))?(!)?: \S/.exec(header);
   assert.ok(parsed, 'Expected a Conventional Commit header');
   const [, type, scope] = parsed;
   assert.ok(Object.hasOwn(config.release.conventionalCommits.types, type), 'Unknown commit type');
@@ -53,7 +57,12 @@ test('Conventional Commit scopes use the resolved graph', () => {
   for (const header of ['fix(core-directory): bad scope', 'other: unknown', 'init: reset Core']) {
     assert.throws(() => checkCommit(header));
   }
-  if (process.env.PR_TITLE !== undefined) checkCommit(process.env.PR_TITLE);
+  const merge = 'Merge pull request #11 from anarchitects:docs/4-community-baseline\n\n';
+  checkCommit(merge + 'docs: pin Community baseline', true);
+  assert.throws(() => checkCommit(merge + 'missing type', true));
+  assert.throws(() => checkCommit(merge + 'docs: pin Community baseline'));
+  if (process.env.PR_TITLE !== undefined)
+    checkCommit(process.env.PR_TITLE, process.env.GITHUB_EVENT_NAME === 'push');
 });
 
 test('Cargo membership agrees with the Nx graph and the Core package contract', () => {
@@ -62,15 +71,18 @@ test('Cargo membership agrees with the Nx graph and the Core package contract', 
       encoding: 'utf8',
     }),
   );
-  if (!existsSync(root)) {
-    assert.deepEqual(metadata.workspace_members, []);
-    for (const name of [core, rust, napi]) assert.equal(graph.nodes[name], undefined);
-    return;
-  }
   assert.equal(metadata.workspace_members.length, 2);
   assert.deepEqual(metadata.workspace_default_members, [
     metadata.packages.find((p: { name: string }) => p.name === 'anarchitects-governance-core').id,
   ]);
+  for (const [name, version] of [
+    ['anarchitects-governance-core', '0.0.1'],
+    ['anarchitects-governance-core-napi', '0.0.0'],
+  ]) {
+    const member = metadata.packages.find((p: { name: string }) => p.name === name);
+    assert.equal(member.version, version);
+    assert.deepEqual(member.publish, []);
+  }
   const owner = graph.nodes[core];
   assert.equal(owner.data.root, root);
   assert.ok(owner.data.metadata?.js?.isInPackageManagerWorkspaces);
@@ -80,10 +92,18 @@ test('Cargo membership agrees with the Nx graph and the Core package contract', 
     'test',
     'test-native-binding',
     'pack-native-candidate',
+    'pack-portable-candidate',
+    'test-portable-candidate',
   ]) {
     assert.ok(owner.data.targets?.[name], name);
   }
   assert.equal(owner.data.targets?.lint.executor, '@nx/oxlint:lint');
+  assert.deepEqual(owner.data.targets?.build.outputs, ['{projectRoot}/dist']);
+  for (const output of owner.data.targets?.typecheck.outputs ?? [])
+    assert.ok(
+      !output.startsWith('{projectRoot}/dist/'),
+      'Only build may write the npm distribution',
+    );
   for (const [name, path] of [
     [rust, 'rust'],
     [napi, 'bindings/napi'],
@@ -94,10 +114,13 @@ test('Cargo membership agrees with the Nx graph and the Core package contract', 
       const target = project.targets?.['cargo-' + action];
       assert.ok(target, name + ' cargo-' + action);
       if (target.executor === '@anarchitects/nx-rust:cargo') assert.equal(target.cache, false);
-      else assert.ok(['build', 'test'].includes(action));
+      else assert.equal(action, 'build');
     }
     assert.deepEqual(project.targets?.['cargo-build'].outputs, ['{projectRoot}/dist/native']);
   }
+  assert.deepEqual(graph.nodes[rust].data.targets?.['test-cargo-candidate'].dependsOn, [
+    'cargo-package',
+  ]);
   const local = (name: string) =>
     graph.dependencies[name].map((edge) => edge.target).filter((dep) => graph.nodes[dep]);
   assert.deepEqual(local(core), [napi]);
@@ -108,6 +131,12 @@ test('Cargo membership agrees with the Nx graph and the Core package contract', 
   // Core currently has no npm runtime dependencies, declared or inferred.
   const pkg = readJsonFile(root + '/package.json');
   assert.equal(pkg.name, '@anarchitects/governance-core');
+  assert.equal(pkg.version, '0.4.5');
+  assert.equal(pkg.private, true);
+  assert.deepEqual(pkg.exports, {
+    './package.json': './package.json',
+    '.': { types: './dist/index.d.ts', import: './dist/index.js', default: './dist/index.js' },
+  });
   assert.deepEqual(
     { ...pkg.dependencies, ...pkg.optionalDependencies, ...pkg.peerDependencies },
     {},
@@ -120,4 +149,24 @@ test('Cargo membership agrees with the Nx graph and the Core package contract', 
     }),
     {},
   );
+});
+
+// Preserve the Core-only rules from Community's family validator.
+test('Core keeps the canonical model independent of integrations and workspace configuration', () => {
+  const sources = readFileMapCache()?.fileMap.projectFileMap[core].filter(
+    ({ file }) =>
+      file.startsWith(root + '/src/') && file.endsWith('.ts') && !file.endsWith('.spec.ts'),
+  );
+  assert.ok(sources?.length);
+  for (const { file } of sources) {
+    const source = readFileSync(file, 'utf8');
+    for (const forbidden of [
+      /['"](?:@anarchitects\/governance-|@nx\/|nx['"])/,
+      /anarchitecture-plugins|tsconfig(?:\.base)?\.json/,
+      /GovernanceProject|GovernanceDependency|GovernanceCompatibilityWorkspace/,
+      /workspace\.(?:projects|dependencies)|Violation\.project/,
+      /\b(?:projectId|targetProjectId|relatedProjectIds|affectedProjects|projectOverrides|ProjectNameConventionOptions|ProjectRootConventionOptions)\b/,
+    ])
+      assert.doesNotMatch(source, forbidden, file);
+  }
 });

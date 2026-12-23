@@ -1,12 +1,14 @@
 # Governance Foundation
 
-This private workspace prepares the extraction of Governance Core from
+This private workspace contains Governance Core extracted from
 [Community](https://github.com/anarchitects/anarchitecture-community).
 Community remains the only development and release source until accepted cutover.
 Use the published npm package or crate for consumers.
 
 The [Community baseline](docs/community-baseline.md) pins the source, published
 archives, extraction inventory and consumer checks for the move.
+The [extraction report](docs/core-extraction.md) maps the imported history,
+local differences and verification results.
 
 ## Verify the workspace
 
@@ -16,36 +18,49 @@ The repository pins Nx 24.1.1 and TypeScript 6.0.3. From the repository root run
 ```sh
 export NX_NO_CLOUD=true
 yarn install --immutable
+cargo fetch --locked
 yarn nx sync:check
 yarn nx format:check --all
 yarn nx run workspace-checks:test
 ```
 
 The test builds, typechecks and lints the verification tools, then checks the
-resolved Nx graph, Cargo membership and commit conventions. The root Cargo
-workspace is virtual. Its member list stays empty until [#5](https://github.com/anarchitects/anarchitecture-governance/issues/5)
-brings the two crates and their lockfile across together. The normal checks
-need no other checkout.
-
-## Exercise Core before extraction
-
-On macOS ARM64, provide the Apple SDK, Python 3.11+, npm 11 and a local
-Community Git repository containing `9285dc5d9a8e96aa9554b7a58e82225b6163e37b`.
-Preload the locked Cargo registry dependencies from a clean checkout of that revision.
-Set `COMMUNITY_REPO` if the checkout is elsewhere.
+resolved Nx graph, Cargo membership, import boundaries and commit conventions.
+Run the TypeScript checks and the independent Rust suite with
 
 ```sh
-export COMMUNITY_REPO=../anarchitecture-community
-cargo fetch --locked --manifest-path "$COMMUNITY_REPO/Cargo.toml"
+yarn nx run-many -p governance-core -t build lint test typecheck
+yarn nx run governance-core-rust:cargo-test
+```
+
+[Core](packages/governance/core/README.md) exposes the JS implementation
+through its built entry. The [semantic crate](packages/governance/core/rust/README.md)
+is the default Cargo member. Rust-only consumers can use `cargo test --frozen`
+after fetching the locked dependencies, without installing Node or Nx.
+
+## Qualify local packages
+
+On macOS ARM64 with the Apple SDK, Python 3.11.4+ and npm 11, run
+
+```sh
 NX_NO_CLOUD=true yarn nx run workspace-checks:qualify-core
 ```
 
-The target reads committed files into a temporary directory, omits the former
-ESLint config and installs the workspace toolchain offline. It activates the
-original Cargo members, checks affected selection and build order, runs the
-TypeScript and Rust suites, exercises the native facade and packs a local
-candidate. It removes its temporary directory on exit. No Core code is written
-to this checkout. The development archive is specific to macOS ARM64.
+The check uses this checkout and preloaded dependencies offline. It verifies
+affected selection, build order, the native facade, JS fallback, callbacks,
+the public types and both packed artifacts in temporary consumers. No sibling
+checkout is required. To repeat just the archive checks, run
+
+```sh
+yarn nx run governance-core:test-portable-candidate
+yarn nx run governance-core-rust:test-cargo-candidate
+```
+
+The portable package is `dist/governance-core-portable/anarchitects-governance-core-0.4.5.tgz`.
+The original macOS-only development pack remains under `dist/governance-core-candidate`.
+Cargo writes `packages/governance/core/rust/dist/package/anarchitects-governance-core-0.0.1.crate`.
+All three are private verification artifacts. See the [0.4.4 reference](docs/governance/core-0.4.4-reference.md)
+for independent replay against the rollback version.
 
 See [workspace evidence](docs/workspace-review.md), [contributing](CONTRIBUTING.md),
 [ownership](OWNERSHIP.md) and [security](SECURITY.md).
