@@ -2,6 +2,8 @@
 
 **Local result on 23 December 2026 — passed.** Johan accepted the local parity result for #7 before PR submission. Community main resolved to `9285dc5` immediately before and after the final run. All five configurations passed on both macOS ARM64 and Linux x64. The candidate matched the published implementation on each lane, including the six consumer paths, Python handoff and Nx probe. No baseline reset was necessary.
 
+See the [#6 toolchain requalification](#toolchain-requalification-for-6) for the later Vite build and its separate package comparison.
+
 ## Scope and preflight, 23 December 2026
 
 [Issue #7](https://github.com/anarchitects/anarchitecture-governance/issues/7) qualifies the extraction from Community. Only private verification code, test fixtures and evidence change here. Community retains the source, six Node consumers, dbt host and fixtures under [#842](https://github.com/anarchitects/anarchitecture-community/issues/842). Plugins packages are external, published inputs to a compatibility probe. No changes to either upstream, production overrides, disclosure, publisher activation or hosted CI spend.
@@ -88,3 +90,17 @@ For workspace rollback, a separate disposable snapshot restored `.yarnrc.yml`, `
 | `1670ff9966f4dd2d8df3f701bfcf5e937ab85567e2f180e8332aedab38886bea` | Private crate from the #14 merge base. Cargo records the Git revision. |
 
 These results cover the local qualification lanes above. Linux used an x64 userspace under Docker Desktop emulation. There was no Linux native build, hosted CI run, external application deployment, Plugins adoption, dbt warehouse run or direct Python, WASM or JVM binding. Johan's bounded parity acceptance is separate from [release readiness](release-readiness.md) and [#8 cutover](https://github.com/anarchitects/anarchitecture-governance/issues/8). Community remains canonical.
+
+## Toolchain requalification for #6
+
+The [development dependency update](release-readiness.md#development-dependencies-and-disclosure-after-19) was tested locally on the #19 base, `22692c1`, on 23 December 2026. The candidate `yarn.lock` SHA-256 was `f46f1a1496d4f87d48845ff3fa786882e61e002a013bfb0f3c46375d1cd9c7b9`. The original evidence and Johan's acceptance above refer to the earlier toolchain. Community remained at `9285dc5` before and after the new run.
+
+**Bundle comparison.** Vite 8.1.7 and Rolldown 1.1.8 changed the portable archive SHA-256 to `18419157fba3e3ed40059d2f903d2b728a59db08b23193f3176b2dbca175c4c5` in two uncached builds. Compared with the preceding private archive, 90 of 93 files matched exactly, including all 41 declarations, the native addon, host modules and notices. No Core source or package manifest changed.
+
+- The shared assessment chunk changed from `assessment-artifacts-DBvOfvGe.js` to `assessment-artifacts-f0qG7Ri6.js`. Its three boolean expressions now use short-circuit evaluation in place of conditional expressions.
+- Both entry points reference the renamed chunk. The shared chunk and index gained six pure annotations in total.
+- The [archive checker](../tools/parity/prepare.py) still verifies the original registry bytes. It requires the exact new filename and SHA-256 of each of the three rebuilt outputs. The other comparisons remain in force. Local negative controls rejected a one-byte change to each of the 47 JavaScript and declaration files, a renamed or extra file, lost attribution and a stale addon.
+
+**Installed results.** All five configurations in the matrix above passed on macOS ARM64 and emulated Linux x64, including rollback to 0.4.4. Both produced the same result digest as the original run, `ad46447213aaf3b9c15ed16b3e81747283e1cc76deda24c98add8ec969d3e8b2`. The checks covered 330 exports, 43 cases, the six Community consumers, Python handoff and Plugins probe. Both npm attestations, all three registry downloads, mapped tag history and the historical npm changelog were rechecked. The private semantic crate passed all 17 file comparisons under the existing rules.
+
+A disposable checkout with the proposed manifest and lock passed the independent version probes and cache invalidation test. Neither package advanced. The Rust probe changed the installed native result, a failed compilation blocked packaging, and restoring the input recovered all five expected digests.

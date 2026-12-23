@@ -16,14 +16,17 @@
     "@nx/vitest": "24.1.1",
     "@swc/helpers": "~0.5.18",
     "@types/node": "20.19.9",
-    "@vitest/coverage-v8": "4.0.18",
+    "@vitest/coverage-v8": "4.1.12",
     "nx": "24.1.1",
     "oxfmt": "0.72.0",
     "oxlint": "1.99.0",
     "tslib": "^2.3.0",
     "typescript": "6.0.3",
-    "vite": "8.0.9",
-    "vitest": "4.0.18"
+    "vite": "8.1.7",
+    "vitest": "4.1.12"
+  },
+  "resolutions": {
+    "minimatch@npm:11.0.8": "11.0.21"
   },
   "packageManager": "yarn@4.19.0"
 }
