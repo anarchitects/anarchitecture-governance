@@ -1,0 +1,147 @@
+{
+  "observedOn": "2026-12-23",
+  "source": {
+    "repository": "https://github.com/anarchitects/anarchitecture-community",
+    "commit": "9285dc5d9a8e96aa9554b7a58e82225b6163e37b",
+    "tree": "3c74f81fa99f6787c37e21d297f62a87724773c1",
+    "paths": {
+      "packages/governance/core": "fd9823012f9c3d2cc6b365b6b2fdcf3e71f163fe",
+      "tools/governance-cargo": "085c523bdf855194f9e267d846567a1d55f06922",
+      "tools/fixtures/verify-governance-core-reference.mjs": "0bdd3cf287a4df4a2d4f2009ca64429579360be8",
+      ".release/governance-809": "df77c7d1336f990898f1509f4770c5ef295588df",
+      "Cargo.toml": "51f0543e81a5feb79ad3924d4bcf67194d2f5f17",
+      "Cargo.lock": "0e9c1743b6c3c09a4590166096355c4629f4465b",
+      "rust-toolchain.toml": "9c4234038e1a31878e10f59bf4eecaf3b0e1fbc7",
+      "LICENSE": "61ad67a266f13a36d779ee76c76dba922835d31c",
+      "NOTICE": "502aaea6681fb28fc2f173665f17e8014cd304aa",
+      "yarn.lock": "01976b0460c537c2021d069c21f30e953d7dea77"
+    }
+  },
+  "tags": {
+    "governance-core-rust@0.0.1": {
+      "object": "22b4edff6bb3707cd7df2f5ea0f54d12fc85426d",
+      "commit": "e7c81fe195cdbbb227379e06fc5581461c3083d0"
+    },
+    "governance-core@0.0.1": {
+      "object": "2c5bae6439cc2c690ce63561e50b4ec1d3bc0450",
+      "commit": "7696412cd2eaadb2a4c544bb2d990bf531ee136e"
+    },
+    "governance-core@0.0.2": {
+      "object": "07c6c787474e36e8d42577fb5feab78f402a2196",
+      "commit": "b3c6974387b44dc0af492a6892ebfccad071f476"
+    },
+    "governance-core@0.0.3": {
+      "object": "6c6536c6f6c327f63710770f7940a256f1f4c00f",
+      "commit": "29a0eb3f839e52a105a2a3c9eae87c50cd8dbdf4"
+    },
+    "governance-core@0.0.4": {
+      "object": "35ce7be04f87df2be9c1254b2c9caf194d1acf73",
+      "commit": "cd69a4bad5aea4e542e1d22200caae9b7dea81f4"
+    },
+    "governance-core@0.1.0": {
+      "object": "5d732ea223a895153f18507e2494eabb59638245",
+      "commit": "e7e4f6828502901bdcca3733d72e84b0831e27bd"
+    },
+    "governance-core@0.1.1": {
+      "object": "91a8353dec03b7b0dfe94549c165e67e4fe4466b",
+      "commit": "d1d08546e2361c4ac5c679f56388d4d6a801bee8"
+    },
+    "governance-core@0.1.2": {
+      "object": "2ecde6c0dbc52109c956e8d4c8e18e974ff4fa87",
+      "commit": "3e80a6577cc137a1fea9503c3d787045852e6d3e"
+    },
+    "governance-core@0.2.0": {
+      "object": "30d0b8a0a1d788225dc99165c93fe35df4acb0b7",
+      "commit": "17abeb177f6f74a77ac7e60f63e891fa37c66883"
+    },
+    "governance-core@0.2.1": {
+      "object": "5cb05f76c21465c1d9f5c2ed3c5503e7401925d0",
+      "commit": "3dc9458fe6e288ce38716359b68bf4c85535e4a4"
+    },
+    "governance-core@0.3.0": {
+      "object": "e350f2288dfce14f7a141dda39da94973ffa7e37",
+      "commit": "117219c20e1a832a8a55a602f024665b5d0794cf"
+    },
+    "governance-core@0.4.0": {
+      "object": "fdfb99b4af23852ad71fc0b45b773e351fb3f3c6",
+      "commit": "f659d30f2aa2cfa6feea90b1657ec39d4d264275"
+    },
+    "governance-core@0.4.1": {
+      "object": "ea24508bb1c49388f3714cf0159b820fd32fa1e5",
+      "commit": "6383cd98cd2556188ee421e6ee6f5c2e49ef464e"
+    },
+    "governance-core@0.4.2": {
+      "object": "23082c3ba73d70243c0e6a0439679515ef2210a6",
+      "commit": "bdee2baae606f224ed0e76c431dde118db73f866"
+    },
+    "governance-core@0.4.3": {
+      "object": "86d5f60eb494cee6bfebdea089b158780fbafe64",
+      "commit": "1d90f772ed92fa19e2ad46980e285d7a2270ae6a"
+    },
+    "governance-core@0.4.4": {
+      "object": "13edc92439ab80f8a5d26737423fc55a6cfafdf4",
+      "commit": "e73a7b4cbb0dadc1df99de1178656fde2539784a"
+    },
+    "governance-core@0.4.5": {
+      "object": "b7743ace999e2e6dd0aaf41cbb44d47d1f9c6c2e",
+      "commit": "e7c81fe195cdbbb227379e06fc5581461c3083d0"
+    }
+  },
+  "npm": {
+    "name": "@anarchitects/governance-core",
+    "manifestVersion": "0.4.5",
+    "distTags": {
+      "latest": "0.4.4",
+      "next": "0.4.5"
+    },
+    "archives": {
+      "0.4.4": {
+        "url": "https://registry.npmjs.org/@anarchitects/governance-core/-/governance-core-0.4.4.tgz",
+        "sha256": "d450874a5181a4c039d734ab23605b801c471727a9c72de92930888720786b6b",
+        "integrity": "sha512-XNyEvCRgOiSXbLZgpvxPMxCWVy9BEo1B7RvfxIRghOVs5dUofALyU/tcGh21LXzApgQkO5Wihln7ncLjtMtfEA==",
+        "attestations": "https://registry.npmjs.org/-/npm/v1/attestations/@anarchitects%2fgovernance-core@0.4.4",
+        "workflowRun": "https://github.com/anarchitects/anarchitecture-community/actions/runs/28283687143/attempts/1"
+      },
+      "0.4.5": {
+        "url": "https://registry.npmjs.org/@anarchitects/governance-core/-/governance-core-0.4.5.tgz",
+        "sha256": "336c145c007f7b6f1dd274f3f749ee6a750c94818d686a789dadc8d551a8dd0d",
+        "integrity": "sha512-FuZwNYZpLtKCfAjun6w6dqCWdbNQEKvVbEgrz1axB3zViwNgfCluu1IJBFCAkpm8Juz5NEUUP+ltxDKzzeUVeA==",
+        "attestations": "https://registry.npmjs.org/-/npm/v1/attestations/@anarchitects%2fgovernance-core@0.4.5",
+        "workflowRun": "https://github.com/anarchitects/anarchitecture-community/actions/runs/50059108802/attempts/1"
+      }
+    }
+  },
+  "cargo": {
+    "name": "anarchitects-governance-core",
+    "manifestVersion": "0.0.1",
+    "maxVersion": "0.0.1",
+    "yanked": false,
+    "url": "https://static.crates.io/crates/anarchitects-governance-core/anarchitects-governance-core-0.0.1.crate",
+    "sha256": "1faefd60e4a4345c0f12bbfc79e795f36dff535b35130c827b01276ccb9b213c"
+  },
+  "evidence": {
+    "producerCommit": "38ff78504c96c4f3eb377e4929ba48ae80c28ada",
+    "producerTree": "d9b84ae1728c07ba1440fccd0a62917c17840d92",
+    "receipt": ".release/governance-809/receipt.json",
+    "receiptSha256": "ac44e63b4a6beb03583bfb404e4bc67550fce1a24ea7f115e2c5e259c8dbba4c",
+    "preparedRecordSha256": "6b839aaf5199bdcf2f9e92bb975d385a757abaf5fbf5c843c1e6820f5f99e1ba",
+    "preparedRecord": "https://github.com/anarchitects/anarchitecture-community/actions/runs/50044154818/artifacts/17111056404",
+    "crateReceipt": "https://github.com/anarchitects/anarchitecture-community/actions/runs/50056849046/artifacts/17117038673",
+    "npmReceipt": "https://github.com/anarchitects/anarchitecture-community/actions/runs/50059108802/artifacts/17118119175",
+    "consumerAcceptance": "https://github.com/anarchitects/anarchitecture-community/issues/810#issuecomment-7809227995",
+    "conformanceSha256": {
+      "cases.json": "cf83fe44ee3322a7eff7bb665119c9fa34a573b3ced42e7e740cfba49d53740b",
+      "exports.json": "220cff5f87912a5748c86ed31e84a6088008c2cb6fb8b81a5c37d8f03af3fbde",
+      "release.json": "8d7b80008c7fd1874ef99f5f26bf77875d23ecbada1a215b4d15ce666b2374d4"
+    }
+  },
+  "history": [
+    {
+      "date": "2026-12-23",
+      "commit": "9285dc5d9a8e96aa9554b7a58e82225b6163e37b",
+      "npm": "0.4.5",
+      "cargo": "0.0.1",
+      "reason": "Initial extraction baseline after Community #840 under the Core freeze in #842."
+    }
+  ]
+}
