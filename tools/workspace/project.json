@@ -59,8 +59,16 @@
     "lint-release": {
       "executor": "@nx/oxlint:lint",
       "options": {
-        "lintFilePatterns": ["tools/release", "tools/governance-cargo"]
+        "lintFilePatterns": ["tools/release", "tools/governance-cargo", "tools/parity"]
       },
+      "cache": false
+    },
+    "qualify-parity": {
+      "command": "python3 tools/parity/run.py",
+      "cache": false
+    },
+    "test-invalidation": {
+      "command": "python3 tools/parity/invalidation.py",
       "cache": false
     }
   }

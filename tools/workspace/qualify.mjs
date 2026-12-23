@@ -25,6 +25,7 @@ Object.assign(env, {
   npm_config_offline: 'true',
   CARGO_NET_OFFLINE: 'true',
 });
+if (process.env.CORE_PARITY_FRESH === '1') env.NX_SKIP_NX_CACHE = 'true';
 delete env.PR_TITLE;
 const run = (...args) => execFileSync('yarn', args, { env, stdio: 'inherit' });
 const affected = (file) =>

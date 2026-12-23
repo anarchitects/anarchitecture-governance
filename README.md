@@ -64,5 +64,10 @@ Cargo writes `packages/governance/core/rust/dist/package/anarchitects-governance
 All three are private verification artifacts. See the [0.4.4 reference](docs/governance/core-0.4.4-reference.md)
 for independent replay against the rollback version.
 
+The [parity report](docs/core-parity.md) covers the macOS ARM64 native path,
+Linux x64 JavaScript fallback, Community consumers, Python/dbt handoff, Nx
+probe and rollback. It includes the prerequisites for the manual
+`workspace-checks:qualify-parity` and `workspace-checks:test-invalidation` tasks.
+
 See [workspace evidence](docs/workspace-review.md), [contributing](CONTRIBUTING.md),
 [ownership](OWNERSHIP.md) and [security](SECURITY.md).
