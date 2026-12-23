@@ -41,6 +41,9 @@ test('workspace verification cannot succeed with missing tasks or split Nx runti
     'verify-community-history',
     'verify-registries',
     'rehearse-release',
+    'review-release',
+    'verify-release-review',
+    'verify-release-ci',
   ])
     assert.equal(targets?.[name]?.cache, false, name);
   for (const project of Object.values(graph.nodes))

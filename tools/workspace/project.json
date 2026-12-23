@@ -14,7 +14,7 @@
       "cache": true
     },
     "test": {
-      "command": "node --test dist/workspace-checks/workspace.test.js tools/release/registry.test.mjs",
+      "command": "node --test dist/workspace-checks/workspace.test.js tools/release/registry.test.mjs tools/release/review.test.mjs",
       "dependsOn": ["build", "typecheck", "lint", "lint-release"],
       "cache": false
     },
@@ -70,6 +70,38 @@
     "test-invalidation": {
       "command": "python3 tools/parity/invalidation.py",
       "cache": false
+    },
+    "verify-release-ci": {
+      "command": "node tools/release/ci.mjs",
+      "cache": false
+    },
+    "review-release": {
+      "command": "node tools/release/review.mjs prepare",
+      "cache": false,
+      "dependsOn": [
+        {
+          "projects": ["governance-core"],
+          "target": "test-portable-candidate"
+        },
+        {
+          "projects": ["governance-core-rust"],
+          "target": "test-cargo-candidate"
+        }
+      ]
+    },
+    "verify-release-review": {
+      "command": "node tools/release/review.mjs verify",
+      "cache": false,
+      "dependsOn": [
+        {
+          "projects": ["governance-core"],
+          "target": "test-portable-candidate"
+        },
+        {
+          "projects": ["governance-core-rust"],
+          "target": "test-cargo-candidate"
+        }
+      ]
     }
   }
 }

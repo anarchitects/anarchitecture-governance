@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { checkStatement, checkVersions, reconcile } from './registry.mjs';
+import { checkStatement, checkVersions, collectReadbacks, reconcile } from './registry.mjs';
 
 const { source, tags, npm, cargo } = JSON.parse(
   readFileSync(new URL('../../docs/community-baseline.json', import.meta.url)),
@@ -119,4 +119,26 @@ test('partial completion never queues a confirmed upload and rejects conflicting
   ])
     assert.throws(() => reconcile(units, invalid));
   assert.throws(() => reconcile([crate, crate], []));
+});
+
+test('readback retains independently verified units after failure and never retries', async () => {
+  const calls = [];
+  const units = ['unavailable', 'verified', 'conflicting'].map((name) => ({
+    name,
+    sha256: 'expected',
+    async read() {
+      calls.push(name);
+      if (name === 'unavailable') throw new Error('inconclusive');
+      return name === 'verified' ? 'expected' : 'different';
+    },
+  }));
+  const result = await collectReadbacks(units);
+  assert.deepEqual(calls, ['unavailable', 'verified', 'conflicting']);
+  assert.deepEqual(result.observations, [{ name: 'verified', sha256: 'expected' }]);
+  assert.deepEqual(result.completed, ['verified']);
+  assert.deepEqual(result.pending, ['unavailable', 'conflicting']);
+  assert.deepEqual(
+    result.failures.map((entry) => entry.name),
+    result.pending,
+  );
 });

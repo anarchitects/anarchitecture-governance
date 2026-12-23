@@ -2,7 +2,6 @@
 // All writable refs, synthetic commits and release files live in disposable clones.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
 import {
   appendFileSync,
   cpSync,
@@ -15,6 +14,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { checkSource, comparison, sha256 as sha } from './source.mjs';
 
 const core = 'governance-core';
 const rust = core + '-rust';
@@ -33,8 +33,7 @@ commits.set(
   '7696412cd2eaadb2a4c544bb2d990bf531ee136e',
   commits.get('772a07cad31533affeacd9c4d74bf13e3ddb1c55'),
 );
-const sha = (text) => createHash('sha256').update(text).digest('hex');
-const anchor = '174292171fb45e52e2ca4243e942af0058d3930d';
+const anchor = comparison.commit;
 const expected = { [core]: baseline.npm.manifestVersion, [rust]: baseline.cargo.manifestVersion };
 const notesHash = 'e0e28163b77b1a777a23f95bb7c3e0dd0e25356044a43e5044e5e417c20b8e60';
 
@@ -161,17 +160,11 @@ function verifySources({ git, work, preview }) {
 }
 
 function checkDestination({ work, git, preview }, scenario) {
-  const head = git('rev-parse', 'HEAD');
+  const { commit: head } = checkSource(git);
   console.log('Governance', head, scenario?.message ?? 'current history');
   const tip = commits.get(baseline.tags[core + '@' + expected[core]].commit);
   git('merge-base', '--is-ancestor', tip, anchor);
-  git('merge-base', '--is-ancestor', anchor, head);
   assert.equal(git('rev-parse', tip + ':' + root), baseline.source.paths[root]);
-  assert.equal(
-    git('tag', '--list', core + '@*', rust + '@*'),
-    '',
-    'Reconcile destination release refs before continuing',
-  );
   git('switch', '--detach', '--quiet', scenario ? anchor : head);
   installTools(work);
   for (const [project, version] of Object.entries(expected)) {
@@ -206,7 +199,7 @@ function checkDestination({ work, git, preview }, scenario) {
         assert.ok(result.changelog.includes('version probe'), result.changelog);
     } else {
       console.log(result.changelog);
-      if (process.argv[2] === 'test')
+      if (process.argv[2] !== 'preview')
         assert.equal(result.newVersion, null, 'Extraction should not release');
     }
     if (result.newVersion) assert.ok(!baseline.tags[project + '@' + result.newVersion]);
@@ -232,9 +225,10 @@ switch (process.argv[2]) {
     ])
       isolated('.', (copy) => checkDestination(copy, scenario));
     break;
+  case 'unchanged':
   case 'preview':
     isolated('.', checkDestination);
     break;
   default:
-    throw new Error('Expected source, test or preview');
+    throw new Error('Expected source, test, unchanged or preview');
 }

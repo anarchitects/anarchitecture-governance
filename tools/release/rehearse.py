@@ -1,5 +1,6 @@
 """Rehearse the two publisher clients using private, non-release artifacts."""
 
+import base64
 import hashlib
 import json
 import os
@@ -17,6 +18,30 @@ REPO = "https://github.com/anarchitects/anarchitecture-governance"
 
 def sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def inventory(archive):
+    with tarfile.open(archive) as files:
+        return {member.name.split("/", 1)[1]: hashlib.sha256(files.extractfile(member).read()).hexdigest()
+                for member in sorted(files.getmembers(), key=lambda item: item.name)}
+
+
+def evidence(name, version, archive, repacked, paths):
+    result = {"name": name, "version": version, "privateInput": sha(archive),
+              "rehearsalPack": sha(repacked), "filesInPrivateInput": len(paths)}
+    if sys.argv[1:] == ["--inventory"]:
+        before, after = inventory(archive), inventory(repacked)
+        changed = {path for path in before.keys() | after.keys() if before.get(path) != after.get(path)}
+        if archive.suffix == ".tgz":
+            if changed != {"package.json"}:
+                raise ValueError("Unexpected npm staging delta")
+            for label, file in (("inputIntegrity", archive), ("repackIntegrity", repacked)):
+                digest = hashlib.sha512(file.read_bytes()).digest()
+                result[label] = "sha512-" + base64.b64encode(digest).decode()
+        elif changed != {".cargo_vcs_info.json", "Cargo.toml", "Cargo.toml.orig"}:
+            raise ValueError("Unexpected Cargo staging delta")
+        result.update(files=before, staging={path: after.get(path) for path in sorted(changed)})
+    return result
 
 
 def unpack(archive, destination, prefix):
@@ -68,7 +93,7 @@ def npm(work, env):
     # Nx uses packageRoot. Check what npm actually packs from that directory.
     subprocess.run(["npm", "pack", "--offline", "--ignore-scripts", "--silent",
                     "--pack-destination", str(work)],
-                   cwd=manifest.parent, env={**env, "npm_config_dry_run": "false"}, check=True)
+                   stdout=subprocess.DEVNULL, cwd=manifest.parent, env={**env, "npm_config_dry_run": "false"}, check=True)
     repacked = work / archive.name
     if paths != unpack(repacked, work / "check", "package"):
         raise ValueError("Staging changed npm contents")
@@ -78,9 +103,8 @@ def npm(work, env):
             raise ValueError(f"Staging changed {path}")
     if json.loads(manifest.read_text()) != pkg:
         raise ValueError("Staging changed npm metadata")
-    print("Nx npm dry run passed on an isolated next channel")
-    return {"name": pkg["name"], "version": version, "privateInput": sha(archive),
-            "rehearsalPack": sha(repacked), "filesInPrivateInput": len(paths)}
+    print("Nx npm dry run passed on an isolated next channel", file=sys.stderr)
+    return evidence(pkg["name"], version, archive, repacked, paths)
 
 
 def cargo(work, env):
@@ -89,6 +113,10 @@ def cargo(work, env):
     archive = CORE / f"rust/dist/package/{name}-{version}.crate"
     crate = work / f"{name}-{version}"
     paths = unpack(archive, work, crate.name)
+    if sys.argv[1:] == ["--inventory"]:
+        vcs = json.loads((crate / ".cargo_vcs_info.json").read_text())
+        if vcs != {"git": {"sha1": git("rev-parse", "HEAD")}, "path_in_vcs": "packages/governance/core/rust"}:
+            raise ValueError("Expected clean Cargo source at HEAD")
     manifest = crate / "Cargo.toml"
     original = manifest.read_text()
     meta = tomllib.loads(original)["package"]
@@ -119,8 +147,7 @@ def cargo(work, env):
         )]:
             if files.extractfile(f"{crate.name}/{path}").read() != (crate / path).read_bytes():
                 raise ValueError(f"Staging changed {path}")
-    record = {"name": name, "version": version, "privateInput": sha(archive),
-              "rehearsalPack": sha(repacked), "filesInPrivateInput": len(paths)}
+    record = evidence(name, version, archive, repacked, paths)
     # The publish client needs the index and can discard its scratch archive.
     if sys.argv[1:] == ["--check-crates-io"]:
         env.pop("CARGO_NET_OFFLINE")
@@ -133,8 +160,8 @@ def git(*args):
     return subprocess.check_output(["git", *args], cwd=ROOT, text=True).strip()
 
 
-if sys.argv[1:] not in ([], ["--check-crates-io"]):
-    raise ValueError("Only --check-crates-io is supported")
+if sys.argv[1:] not in ([], ["--check-crates-io"], ["--inventory"]):
+    raise ValueError("Expected --check-crates-io or --inventory")
 
 with tempfile.TemporaryDirectory(prefix="core-dry-run-") as directory:
     scratch = Path(directory).resolve()
@@ -146,5 +173,5 @@ with tempfile.TemporaryDirectory(prefix="core-dry-run-") as directory:
     print(json.dumps({
         "operation": "rehearsal", "publishable": False, "inputs": units,
         "checkout": git("rev-parse", "HEAD"), "dirty": bool(git("status", "--porcelain")),
-        "cargoPublishDryRun": bool(sys.argv[1:])
+        "cargoPublishDryRun": sys.argv[1:] == ["--check-crates-io"]
     }, indent=2))
