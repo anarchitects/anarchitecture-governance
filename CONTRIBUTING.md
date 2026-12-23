@@ -1,0 +1,47 @@
+# Contributing to Governance Foundation
+
+Start with the [extraction plan](https://github.com/anarchitects/anarchitecture-governance/issues/2)
+and [local checks](README.md#verify-the-workspace). Keep changes limited to
+movement and verification. Necessary Core fixes go through Community first.
+Record the superseded and replacement baselines in #4, import the delta and rerun
+affected checks and final parity. Keep formatting changes separate from source movement.
+
+Use a Conventional Commit PR title. For repository-wide changes use an unscoped
+header such as `build: align the workspace toolchain`. Any scope must match a name
+from `yarn nx show projects`. The allowed types and bumps live in `nx.json`.
+Both Core packages have shipped, so `init` does not apply. CI checks the title
+and the resulting main commit. Run `yarn nx format:write --all` for Oxfmt,
+`yarn nx run workspace-checks:lint` for Oxlint and the full checks before review.
+
+## CI and caching
+
+CI verifies the checked-out SHA before Nx starts. The workspace checks and
+format check always run. After extraction, PRs also check affected projects
+against their base. Main and uncertain comparisons run the full set. Prepare
+locked Cargo dependencies before discovery. Keep macOS native production and
+packaging on the qualified host. Review actual PR and main attribution, remote
+cache access and runner cost with Johan before accepting hosted rollout.
+Distribution stays off for this small graph pending measured benefit.
+
+Nx may cache deterministic compilation, typechecking, lint and tests with
+declared inputs. Graph and commit checks, live packaging and isolated qualification
+run fresh. Keep inferred Cargo tasks uncached. Revisit with Johan when the plugin
+can safely restore outputs for external dependencies and build scripts.
+
+## Release boundary
+
+This repository selects no projects for release. No CI job tags or publishes.
+Keep independent npm and Cargo versions, existing public identities and reachable
+tags. For #6, verify the historical changes and a no-op against the effective #4
+baseline before enabling release selection. Nx Conventional Commits drive versions
+and changelogs. On 0.x, fixes and features bump patch and breaking changes bump minor.
+Only the owner can authorize stabilization.
+
+For the independent package profile, preserve existing approvals. Bind checks,
+documentation, license and provenance evidence to exact source and artifact digests.
+Record Johan's authorization for the candidate, versions, tags and channels before
+any mutation. Use isolated trusted publishing, Nx Release for npm and Cargo for
+crate packaging. Verify installed artifacts and public documentation afterward.
+Retain the record and receipt for the support and recovery period. Stop on
+conflicting history or partial publication and obtain a bounded recovery decision.
+Never overwrite a version, move a tag or infer authorization from a successful build.

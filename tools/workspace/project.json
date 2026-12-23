@@ -1,0 +1,30 @@
+{
+  "name": "workspace-checks",
+  "projectType": "library",
+  "targets": {
+    "build": {
+      "command": "tsc -p tools/workspace/tsconfig.json",
+      "inputs": ["default"],
+      "outputs": ["{workspaceRoot}/dist/workspace-checks"],
+      "cache": true
+    },
+    "typecheck": {
+      "command": "tsc -p tools/workspace/tsconfig.json --noEmit",
+      "inputs": ["default"],
+      "cache": true
+    },
+    "test": {
+      "command": "node --test dist/workspace-checks/workspace.test.js",
+      "dependsOn": ["build", "typecheck", "lint"],
+      "cache": false
+    },
+    "format": {
+      "command": "yarn nx format:check --all",
+      "cache": false
+    },
+    "qualify-core": {
+      "command": "node tools/workspace/qualify.mjs",
+      "cache": false
+    }
+  }
+}

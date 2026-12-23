@@ -2,40 +2,47 @@ name: CI
 
 on:
   push:
-    branches:
-      - main
+    branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, edited, ready_for_review]
 
 permissions:
-  actions: read
   contents: read
 
 jobs:
   main:
     runs-on: ubuntu-latest
+    env:
+      NX_COMMIT_SHA: ${{ github.sha }}
+      NX_NO_CLOUD: ${{ github.event_name == 'pull_request' }}
     steps:
       - uses: actions/checkout@v7
         with:
-          filter: tree:0
           fetch-depth: 0
-
-      - run: corepack enable
-
-      # This enables task distribution via Nx Cloud
-      # Run this command as early as possible, before dependencies are installed
-      # Configure workers and task distribution in .nx/pipelines/ci.yaml
-      # Learn more at https://nx.dev/docs/reference/nx-cloud-cli#nx-cloud-start-workers
-      # Connect your workspace by running "nx connect" and uncomment this line to enable task distribution
-      # - run: yarn dlx nx-cloud start-workers
-
-      # Cache node_modules
+          persist-credentials: false
+      - run: test "$(git rev-parse HEAD)" = "$NX_COMMIT_SHA"
       - uses: actions/setup-node@v6
         with:
-          node-version: 24
-          cache: 'yarn'
-
+          node-version-file: .node-version
+          package-manager-cache: false
+      - run: corepack enable
+      - run: rustup toolchain install 1.100.1 --profile minimal --component clippy --component rustfmt
       - run: yarn install --immutable
-
-      # Prepend any command with "nx record --" to record its logs to Nx Cloud
-      # - run: yarn nx record -- echo Hello World
-      - run: yarn nx run-many -t lint test build typecheck
+      - if: hashFiles('packages/governance/core/rust/Cargo.toml') != ''
+        run: cargo fetch --locked
+      - run: yarn nx sync:check
+      - run: yarn nx format:check --all
+      # Always check the resolved graph. A missing project must fail the job.
+      - run: yarn nx run workspace-checks:test
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title || github.event.head_commit.message }}
+      - name: Verify the affected projects or the full workspace
+        if: hashFiles('packages/governance/core/package.json') != ''
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [[ -n "$BASE" ]] && git merge-base --is-ancestor "$BASE" HEAD; then
+            yarn nx affected -t lint test build typecheck --base="$BASE" --head=HEAD --exclude=workspace-checks
+          else
+            yarn nx run-many -t lint test build typecheck --exclude=workspace-checks
+          fi
