@@ -5,6 +5,8 @@ Johan accepted [parity](core-parity.md) for [#7](https://github.com/anarchitects
 [Release readiness #6](https://github.com/anarchitects/anarchitecture-governance/issues/6)
 and Johan's [cutover decision #8](https://github.com/anarchitects/anarchitecture-governance/issues/8)
 remain open. The handoff needs no release or consumer upgrade.
+Johan validated the [backlog roadmap](core-backlog.md) for #9.
+Transfers and new Core development follow accepted cutover.
 
 ## Evidence for the decision
 
