@@ -134,16 +134,24 @@ def contents(path, prefix):
         return files
 
 
-def compare_archives():
-    core = ROOT / "packages/governance/core"
-    before = contents(PACKS / "0.4.5.tgz", "package")
-    after = contents(PACKS / "candidate.tgz", "package")
+def compare_npm_files(before, after, core):
+    # #6: Vite 8.1.7 changed three outputs, including one content-addressed name.
+    # stage() verifies the entire published tarball. Pin the new bytes separately.
+    chunk = "dist/assessment-artifacts-DBvOfvGe.js"
+    rebuilt = {
+        "dist/assessment-artifacts-f0qG7Ri6.js": "0281ee753f490c95214aee0eb4839c05e97aa07b051d389ab562ac054f14cd08",
+        "dist/assessment-runtime.js": "48d8c94c30ae036178762954a47dab2ea2eeb460944dc5ff645f6f0fa0450708",
+        "dist/index.js": "9be9634467f48e89ca7e88043814a73a542c7c9c2863d0536c42d81c7f63d101",
+    }
+    check(chunk in before and len(before) == len(after) == 93, "npm contents")
+    check(after.keys() == (before.keys() - {chunk}) | rebuilt.keys(), "npm paths")
+    for path, digest in rebuilt.items():
+        check(hashlib.sha256(after[path]).hexdigest() == digest, f"Unexpected build output: {path}")
     addon = "bindings/napi/dist/native/governance-core.node"
-    check(before.keys() == after.keys() and len(after) == 93, "npm contents")
     check(after[addon] == (core / addon).read_bytes(), "Stale native addon")
     check(after["NOTICE"].startswith(before["NOTICE"]), "Lost attribution")
     allowed = {"README.md", "NOTICE", addon, "package.json"}
-    for name in before:
+    for name in after.keys() - rebuilt.keys():
         if name.startswith("dist/extensions/") and name.endswith(".d.ts.map"):
             maps = [json.loads(data[name]) for data in [before, after]]
             for entry in maps:
@@ -151,6 +159,13 @@ def compare_archives():
             check(maps[0] == maps[1], name)
         elif name not in allowed:
             check(before[name] == after[name], name)
+
+
+def compare_archives():
+    core = ROOT / "packages/governance/core"
+    before = contents(PACKS / "0.4.5.tgz", "package")
+    after = contents(PACKS / "candidate.tgz", "package")
+    compare_npm_files(before, after, core)
     manifests = [json.loads(data["package.json"]) for data in [before, after]]
     check(manifests[1].get("private") is True, "Expected private npm candidate")
     for manifest in manifests:

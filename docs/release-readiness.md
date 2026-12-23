@@ -1,6 +1,6 @@
 # Governance Core release readiness
 
-**[Post-#18 review](#protected-source-and-release-tags-after-18).** Johan accepted [#7 parity](core-parity.md) and the first comparison point. [Main branch protection](https://github.com/anarchitects/anarchitecture-governance/issues/6#issuecomment-8008003270) is verified. Community remains the sole publisher pending [cutover](core-cutover.md).
+**[Post-#19 review](#development-dependencies-and-disclosure-after-19).** Johan accepted [#7 parity](core-parity.md) and the first comparison point. [Main branch protection](https://github.com/anarchitects/anarchitecture-governance/issues/6#issuecomment-8008003270) is verified. Community remains the sole publisher pending [cutover](core-cutover.md).
 
 ## Scope and preflight, 23 December 2026
 
@@ -128,7 +128,7 @@ The merged base had 191 tracked files, including 26 under `.agents`, `.codex` an
 Johan confirmed that the root MIT field came from Nx workspace creation and selected Apache-2.0 as the Anarchitects default. The root manifest and [license](../LICENSE) now match Core. The [workspace notice](../NOTICE) preserves attribution. The package notices, third-party terms and published archives are unchanged.
 
 1. Check imported contributions, the agent and tool files, fixtures, linked native code and the [third-party review](#artifact-and-disclosure-review). Record public support URLs, exclusions and the approved source revision separately.
-2. Address the [dependency alerts](https://github.com/anarchitects/anarchitecture-governance/security/dependabot) in the build and test environment. All 13 involved development entries in `yarn.lock` for Vite, Vitest, @vitest/mocker and minimatch. The two critical alerts concerned Vite and Vitest, the high alert Vite. None of the three npm manifests declared runtime dependencies. The only name match in the five packs was the Nx Vitest executor in 0.4.4 metadata. This check cannot exclude bundled code or build-time exposure.
+2. Confirm the [toolchain update and disclosure review](#development-dependencies-and-disclosure-after-19) against the final revision. Recheck the GitHub alerts after integration.
 3. Obtain scoped authorization for the remaining [hosted controls](#from-rehearsal-to-an-authorized-release). Verify the trusted controller revision, protected environments, durable records and release signer. Recheck the [active tag rules](#core-tag-rules) before any release. Verify the two package bindings and recovery access under a handoff that excludes concurrent publication. Rehearse the protected path within the approved CI budget. Then record Johan's readiness decision for #6. Cutover, public disclosure and an actual release remain separate decisions.
 
 ## Protected source and release tags after #18
@@ -159,6 +159,30 @@ This uncached check covers the period before the first Governance release. It re
 Governance had no GitHub environments. Modeling's public `npm-release` and `cargo-release` environments allow only the `main` branch, require Johan's review, allow his own dispatch to be reviewed by him and disable administrator bypass. [GitHub's environment API documentation](https://docs.github.com/en/rest/deployments/environments) limits required reviewers on the current Team plan to public repositories. A main-only environment would omit that approval.
 
 Keep publishing disabled. To retain this approval model while private, verify support on a plan that provides private environment reviewers. If a separate rights and disclosure decision later makes the repository public, recheck branch and tag protections, then verify both environments and their reviewers before binding any publisher. A different authorization mechanism needs explicit reconciliation with the existing release controls. No visibility change follows from this limitation.
+
+## Development dependencies and disclosure after #19
+
+[PR #19](https://github.com/anarchitects/anarchitecture-governance/pull/19) merged at `22692c118597f3233f4d54c7f3e3b125ce8485df`. The [integrated CI run](https://github.com/anarchitects/anarchitecture-governance/actions/runs/51443298592), protected source check and both tag rules passed. The manual preflight found the same 41 Meta and Community ADRs and unchanged preflight bundle. This follow-up applies ADR-0014's security and evidence requirements to the destination workspace. Core source, Community's frozen inputs and published versions remain unchanged.
+
+### Dependency review
+
+The 23 December 2026 [Dependabot snapshot](https://github.com/anarchitects/anarchitecture-governance/security/dependabot) covered 13 development alerts, including two critical and one high. Comparing every resolved version against the 13 GitHub ranges with the locked semver library reproduced all 13 matches on the merged lock and zero on the proposed lock. This comparison covers those ranges only. Recheck the live alerts after merge.
+
+| Tool                                                                                                                        | Alerts         | Proposed resolution                                                                                                     |
+| --------------------------------------------------------------------------------------------------------------------------- | -------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| [Vite](https://github.com/advisories/GHSA-p4f5-76q4-ffq7)                                                                   | 3, 4, 7–11, 16 | 8.1.7 for both the workspace and Vitest, replacing 8.0.9 and the separate 7.3.8 test dependency                         |
+| [Vitest](https://github.com/advisories/GHSA-5xrq-8626-4rwp) and [mocker](https://github.com/advisories/GHSA-qxg6-89mg-rqv8) | 2, 5, 6, 12    | 4.1.12 with the matching V8 coverage plugin                                                                             |
+| [minimatch](https://github.com/advisories/GHSA-3924-r96c-gp9w)                                                              | 1              | Redirect only the exact 11.0.8 request from Nx and Devkit 24.1.1 to the existing 11.0.21 resolution. Leave 3.1.5 alone. |
+
+The Vite change incorporates [Dependabot #13](https://github.com/anarchitects/anarchitecture-governance/pull/13). Its [failed job](https://github.com/anarchitects/anarchitecture-governance/actions/runs/51389402219/job/158779723258) rejected the `deps-dev` PR title scope before Core tests. Reconcile #13 after this update lands. When upgrading Nx, remove the temporary minimatch resolution once the upstream pins no longer need it. Verify with `yarn why minimatch`, immutable installation and the workspace tests.
+
+These tools run during development and packaging. None is a declared Core runtime dependency. Vite changed three generated JavaScript files, so the [updated package comparison](core-parity.md#toolchain-requalification-for-6) matters even though no runtime source changed. No update to a published archive or channel is requested.
+
+### Repository material
+
+- The [initial checkout](https://github.com/anarchitects/anarchitecture-governance/commit/2f6774663b36927bb267dcc3c00a948791544c95) supplied 26 files under `.agents`, `.codex` and `.nx`. Against the [upstream generated files](https://github.com/nrwl/nx-ai-agents-config/tree/48863b4cd9216e2afe876eca49253c1d11647c45/generated), 18 skill files matched directly and five after Oxfmt. The Codex agent file matched. Its server configuration uses the workspace Nx command. The pipeline matches the Nx 24.1.1 template with `build` selected. The [Nx notice](../tools/nx.LICENSE) matches both the [upstream license](https://github.com/nrwl/nx-ai-agents-config/blob/48863b4cd9216e2afe876eca49253c1d11647c45/LICENSE) and installed Nx license. Core package notices are unchanged.
+- The private review fetched both advertised branches and 12 PR refs into an isolated repository. The limited scan covered 93 commits, 572 trees and 622 blobs, including nine commits outside main. It also checked the three historical packages and both local inputs. No common token, private key, embedded HTTP credential or home-path pattern matched. Five author or committer addresses and 33 blobs linking to Anarchitects repositories warrant review. The current tree includes the security contact and synthetic fixture addresses.
+- Before disclosure, review author and contributor permissions, private references, CI metadata, support routes and native redistribution evidence with the applicable owners. Repeat the checks against the actual visibility revision and then-current refs. This scan excludes issue and PR conversations, Actions logs and artifacts. No disclosure approval follows.
 
 ## From rehearsal to an authorized release
 
