@@ -1,6 +1,6 @@
 # Governance Core release readiness
 
-**[Post-#19 review](#development-dependencies-and-disclosure-after-19).** Johan accepted [#7 parity](core-parity.md) and the first comparison point. [Main branch protection](https://github.com/anarchitects/anarchitecture-governance/issues/6#issuecomment-8008003270) is verified. Community remains the sole publisher pending [cutover](core-cutover.md).
+**[Post-#20 review](#private-release-controls-after-20).** The merged toolchain cleared all 13 open development alerts. Protected main, integrated CI and both tag rules passed. Both publisher environments are absent. Community remains the sole publisher pending [cutover](core-cutover.md).
 
 ## Scope and preflight, 23 December 2026
 
@@ -128,7 +128,7 @@ The merged base had 191 tracked files, including 26 under `.agents`, `.codex` an
 Johan confirmed that the root MIT field came from Nx workspace creation and selected Apache-2.0 as the Anarchitects default. The root manifest and [license](../LICENSE) now match Core. The [workspace notice](../NOTICE) preserves attribution. The package notices, third-party terms and published archives are unchanged.
 
 1. Check imported contributions, the agent and tool files, fixtures, linked native code and the [third-party review](#artifact-and-disclosure-review). Record public support URLs, exclusions and the approved source revision separately.
-2. Confirm the [toolchain update and disclosure review](#development-dependencies-and-disclosure-after-19) against the final revision. Recheck the GitHub alerts after integration.
+2. Repeat the [disclosure review](#development-dependencies-and-disclosure-after-19) against the final revision and check for new GitHub alerts. The [#20 readback](#private-release-controls-after-20) covers the earlier development findings.
 3. Obtain scoped authorization for the remaining [hosted controls](#from-rehearsal-to-an-authorized-release). Verify the trusted controller revision, protected environments, durable records and release signer. Recheck the [active tag rules](#core-tag-rules) before any release. Verify the two package bindings and recovery access under a handoff that excludes concurrent publication. Rehearse the protected path within the approved CI budget. Then record Johan's readiness decision for #6. Cutover, public disclosure and an actual release remain separate decisions.
 
 ## Protected source and release tags after #18
@@ -166,7 +166,7 @@ Keep publishing disabled. To retain this approval model while private, verify su
 
 ### Dependency review
 
-The 23 December 2026 [Dependabot snapshot](https://github.com/anarchitects/anarchitecture-governance/security/dependabot) covered 13 development alerts, including two critical and one high. Comparing every resolved version against the 13 GitHub ranges with the locked semver library reproduced all 13 matches on the merged lock and zero on the proposed lock. This comparison covers those ranges only. Recheck the live alerts after merge.
+The 23 December 2026 [Dependabot snapshot](https://github.com/anarchitects/anarchitecture-governance/security/dependabot) covered 13 development alerts, including two critical and one high. Comparing every resolved version against the 13 GitHub ranges with the locked semver library reproduced all 13 matches on the merged lock and zero on the proposed lock. This comparison covers those ranges only.
 
 | Tool                                                                                                                        | Alerts         | Proposed resolution                                                                                                     |
 | --------------------------------------------------------------------------------------------------------------------------- | -------------- | ----------------------------------------------------------------------------------------------------------------------- |
@@ -174,7 +174,7 @@ The 23 December 2026 [Dependabot snapshot](https://github.com/anarchitects/anarc
 | [Vitest](https://github.com/advisories/GHSA-5xrq-8626-4rwp) and [mocker](https://github.com/advisories/GHSA-qxg6-89mg-rqv8) | 2, 5, 6, 12    | 4.1.12 with the matching V8 coverage plugin                                                                             |
 | [minimatch](https://github.com/advisories/GHSA-3924-r96c-gp9w)                                                              | 1              | Redirect only the exact 11.0.8 request from Nx and Devkit 24.1.1 to the existing 11.0.21 resolution. Leave 3.1.5 alone. |
 
-The Vite change incorporates [Dependabot #13](https://github.com/anarchitects/anarchitecture-governance/pull/13). Its [failed job](https://github.com/anarchitects/anarchitecture-governance/actions/runs/51389402219/job/158779723258) rejected the `deps-dev` PR title scope before Core tests. Reconcile #13 after this update lands. When upgrading Nx, remove the temporary minimatch resolution once the upstream pins no longer need it. Verify with `yarn why minimatch`, immutable installation and the workspace tests.
+The Vite change incorporates [Dependabot #13](https://github.com/anarchitects/anarchitecture-governance/pull/13). Its [failed job](https://github.com/anarchitects/anarchitecture-governance/actions/runs/51389402219/job/158779723258) rejected the `deps-dev` PR title scope before Core tests. See the [integration result](#private-release-controls-after-20). When upgrading Nx, remove the temporary minimatch resolution once the upstream pins no longer need it. Verify with `yarn why minimatch`, immutable installation and the workspace tests.
 
 These tools run during development and packaging. None is a declared Core runtime dependency. Vite changed three generated JavaScript files, so the [updated package comparison](core-parity.md#toolchain-requalification-for-6) matters even though no runtime source changed. No update to a published archive or channel is requested.
 
@@ -183,6 +183,31 @@ These tools run during development and packaging. None is a declared Core runtim
 - The [initial checkout](https://github.com/anarchitects/anarchitecture-governance/commit/2f6774663b36927bb267dcc3c00a948791544c95) supplied 26 files under `.agents`, `.codex` and `.nx`. Against the [upstream generated files](https://github.com/nrwl/nx-ai-agents-config/tree/48863b4cd9216e2afe876eca49253c1d11647c45/generated), 18 skill files matched directly and five after Oxfmt. The Codex agent file matched. Its server configuration uses the workspace Nx command. The pipeline matches the Nx 24.1.1 template with `build` selected. The [Nx notice](../tools/nx.LICENSE) matches both the [upstream license](https://github.com/nrwl/nx-ai-agents-config/blob/48863b4cd9216e2afe876eca49253c1d11647c45/LICENSE) and installed Nx license. Core package notices are unchanged.
 - The private review fetched both advertised branches and 12 PR refs into an isolated repository. The limited scan covered 93 commits, 572 trees and 622 blobs, including nine commits outside main. It also checked the three historical packages and both local inputs. No common token, private key, embedded HTTP credential or home-path pattern matched. Five author or committer addresses and 33 blobs linking to Anarchitects repositories warrant review. The current tree includes the security contact and synthetic fixture addresses.
 - Before disclosure, review author and contributor permissions, private references, CI metadata, support routes and native redistribution evidence with the applicable owners. Repeat the checks against the actual visibility revision and then-current refs. This scan excludes issue and PR conversations, Actions logs and artifacts. No disclosure approval follows.
+
+## Private release controls after #20
+
+On 23 December 2026 [PR #20](https://github.com/anarchitects/anarchitecture-governance/pull/20) merged at `e575cfd0be414cd5950d1b018f5334a5038594f3`. Its tree `ad9a134d8dd213dec3d1e398a2d3addec497fc68` matched the reviewed head. [Integrated CI, attempt 1](https://github.com/anarchitects/anarchitecture-governance/actions/runs/51446262988/job/158976077500) passed. GitHub marked all 13 [development alerts](https://github.com/anarchitects/anarchitecture-governance/security/dependabot) fixed, with none open or dismissed. [#13](https://github.com/anarchitects/anarchitecture-governance/pull/13) closed without a separate merge.
+
+Two uncached `review-release` runs with `CORE_REVIEW_MAIN=1` on clean main produced the same unsigned record, SHA-256 `618c38851e039c1f4dbde69a5dea0dd25594418c30baecdf7f3ab4aa46d86aa6`. Both release and mutation lists were empty. The private npm archive matched the [requalified bundle](core-parity.md#toolchain-requalification-for-6). The original tag mapping, changelog, registry versions, channels, three downloads and both npm attestations verified again.
+
+### Check GitHub before handoff
+
+The [preflight inventory](#scope-and-preflight-23-december-2026) still matches Meta `30854c1` and Community `9285dc5`. The 200-file Governance tree adds no local ADR. Under Meta ADR-0015 and ADR-0028, use an uncached [maintainer check](../tools/release/controls.mjs) for the private repository before the first release. Run it from a trusted checkout at the current integrated revision with the existing authenticated GitHub CLI. Only offline fixtures run in ordinary CI.
+
+```sh
+NX_NO_CLOUD=true yarn nx run workspace-checks:verify-release-controls --output-style=static
+```
+
+The command reports independent results and exits unsuccessfully on any missing or mismatched control. Keep the report with the revision under review. Repeat it after changes. A visibility change, controller exception or first release requires reconciliation with this private profile.
+
+| Readback      | Result at `e575cfd`                                                                                                                                                                                                                                                                          |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Source and CI | The integrated job succeeded at the exact commit and tree. The final branch query still pointed at that commit.                                                                                                                                                                              |
+| Main          | The private repository required PRs, strict `main` from GitHub Actions (15368), signatures and resolved discussions. Stale reviews were dismissed and administrators were covered. Only Johan could update main. No PR or force-push bypass, auto-merge, force push or deletion was enabled. |
+| Tags          | Both [rules](#core-tag-rules) passed. Neither package had a destination tag.                                                                                                                                                                                                                 |
+| Environments  | **Blocked.** Governance returned zero environments. The same environment checks passed against Modeling's `npm-release` and `cargo-release`. Each selects only branch `main`, names Johan as the sole required reviewer, allows his own dispatch and forbids administrator bypass.           |
+
+The organization still uses GitHub Team. [GitHub limits required reviewers on that plan to public repositories](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments#required-reviewers). Keep the [private environment decision](#private-publisher-environments) open. A passing configuration check alone cannot show that a reviewer actually approved a job, a controller is trusted, a registry binding works or Community publication has stopped. Those checks need separately authorized evidence.
 
 ## From rehearsal to an authorized release
 
