@@ -1,0 +1,19 @@
+[workspace]
+members = []
+resolver = "3"
+
+[workspace.package]
+edition = "2024"
+rust-version = "1.100.1"
+license = "Apache-2.0"
+repository = "https://github.com/anarchitects/anarchitecture-community"
+
+[profile.dev]
+incremental = false
+
+[profile.test]
+inherits = "dev"
+
+[profile.release]
+opt-level = 3
+incremental = false

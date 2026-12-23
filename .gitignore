@@ -45,3 +45,6 @@ Thumbs.db
 .claude/settings.local.json
 
 .nx/polygraph
+/target/
+**/test-output/
+.yarn/install-state.gz

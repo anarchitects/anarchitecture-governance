@@ -3,10 +3,40 @@
   "analytics": true,
   "namedInputs": {
     "default": ["{projectRoot}/**/*", "sharedGlobals"],
-    "production": ["default"],
-    "sharedGlobals": ["{workspaceRoot}/.github/workflows/ci.yml"]
+    "production": [
+      "default",
+      "!{projectRoot}/**/*.spec.ts",
+      "!{projectRoot}/tests/**/*",
+      "!{projectRoot}/tsconfig.spec.json"
+    ],
+    "sharedGlobals": [
+      "{workspaceRoot}/.github/workflows/ci.yml",
+      "{workspaceRoot}/yarn.lock",
+      "{workspaceRoot}/.node-version",
+      "{workspaceRoot}/.yarnrc.yml",
+      "{workspaceRoot}/nx.json",
+      "{workspaceRoot}/tsconfig.base.json",
+      "{workspaceRoot}/Cargo.lock",
+      "{workspaceRoot}/Cargo.toml",
+      "{workspaceRoot}/rust-toolchain.toml",
+      {
+        "runtime": "node -p \"[process.version, process.platform, process.arch].join('-')\""
+      }
+    ],
+    "governanceCargo": [
+      "{workspaceRoot}/Cargo.toml",
+      "{workspaceRoot}/Cargo.lock",
+      "{workspaceRoot}/rust-toolchain.toml",
+      "{workspaceRoot}/tools/governance-cargo/run.py",
+      "{workspaceRoot}/packages/governance/core/rust/Cargo.toml",
+      "{workspaceRoot}/packages/governance/core/bindings/napi/Cargo.toml"
+    ]
   },
   "plugins": [
+    {
+      "plugin": "@anarchitects/nx-rust",
+      "include": ["packages/governance/core/**/Cargo.toml"]
+    },
     {
       "plugin": "@nx/js/typescript",
       "options": {
@@ -20,7 +50,85 @@
           "watchDepsName": "watch-deps"
         }
       }
+    },
+    {
+      "plugin": "@nx/oxlint",
+      "options": {
+        "targetName": "lint"
+      }
+    },
+    {
+      "plugin": "@nx/vite/plugin",
+      "options": {
+        "buildTargetName": "build",
+        "typecheckTargetName": "vite:typecheck",
+        "buildDepsTargetName": "vite:build-deps",
+        "watchDepsTargetName": "vite:watch-deps"
+      }
+    },
+    {
+      "plugin": "@nx/vitest",
+      "options": {
+        "testTargetName": "test"
+      }
     }
   ],
-  "nxCloudId": "6b27a7b3c066753a9c907d62"
+  "nxCloudId": "6b27a7b3c066753a9c907d62",
+  "release": {
+    "projects": [],
+    "projectsRelationship": "independent",
+    "version": {
+      "conventionalCommits": true,
+      "adjustSemverBumpsForZeroMajorVersion": true
+    },
+    "conventionalCommits": {
+      "types": {
+        "feat": {
+          "semverBump": "minor"
+        },
+        "fix": {
+          "semverBump": "patch"
+        },
+        "perf": {
+          "semverBump": "patch"
+        },
+        "revert": {
+          "semverBump": "patch"
+        },
+        "build": {
+          "semverBump": "none"
+        },
+        "init": {
+          "semverBump": "none",
+          "message": "init: initial commit"
+        },
+        "docs": {
+          "semverBump": "none"
+        },
+        "chore": {
+          "semverBump": "none"
+        },
+        "style": {
+          "semverBump": "none"
+        },
+        "refactor": {
+          "semverBump": "patch"
+        },
+        "ci": {
+          "semverBump": "none"
+        },
+        "test": {
+          "semverBump": "none"
+        },
+        "e2e": {
+          "semverBump": "none"
+        }
+      }
+    }
+  },
+  "targetDefaults": {
+    "test": {
+      "dependsOn": ["^build"]
+    }
+  }
 }

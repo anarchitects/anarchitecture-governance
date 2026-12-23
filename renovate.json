@@ -1,0 +1,29 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "enabledManagers": ["npm", "cargo", "github-actions"],
+  "dependencyDashboard": { "enabled": true },
+  "timezone": "Europe/Brussels",
+  "schedule": ["* 0-5 * * 1"],
+  "prHourlyLimit": 1,
+  "prConcurrentLimit": 3,
+  "automerge": false,
+  "platformAutomerge": false,
+  "vulnerabilityAlerts": { "enabled": false },
+  "osvVulnerabilityAlerts": false,
+  "semanticCommits": "enabled",
+  "semanticCommitType": "chore",
+  "semanticCommitScope": null,
+  "separateMajorMinor": true,
+  "lockFileMaintenance": { "enabled": true },
+  "packageRules": [
+    {
+      "matchPackageNames": ["nx", "@nx/**"],
+      "groupName": "Nx toolchain",
+      "rangeStrategy": "pin"
+    },
+    {
+      "matchPackageNames": ["node", "actions/node-versions"],
+      "allowedVersions": ">=24 <25"
+    }
+  ]
+}

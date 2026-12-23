@@ -1,0 +1,62 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "unicorn", "oxc"],
+  "categories": {
+    "correctness": "error"
+  },
+  "rules": {
+    "@nx/enforce-module-boundaries": [
+      "error",
+      {
+        "enforceBuildableLibDependency": true,
+        "depConstraints": [
+          {
+            "sourceTag": "*",
+            "onlyDependOnLibsWithTags": ["*"]
+          }
+        ]
+      }
+    ],
+    "typescript/adjacent-overload-signatures": "error",
+    "typescript/no-inferrable-types": "error",
+    "typescript/no-empty-interface": "error",
+    "typescript/no-non-null-assertion": "warn",
+    "typescript/no-explicit-any": "warn",
+    "no-empty-function": "error",
+    "no-case-declarations": "error",
+    "no-empty": "error",
+    "no-fallthrough": "error",
+    "no-prototype-builtins": "error",
+    "no-regex-spaces": "error",
+    "no-var": "error",
+    "prefer-const": "error",
+    "prefer-rest-params": "error",
+    "prefer-spread": "error",
+    "typescript/ban-ts-comment": "error",
+    "no-array-constructor": "error",
+    "typescript/no-empty-object-type": "error",
+    "typescript/no-namespace": "error",
+    "typescript/no-unnecessary-type-constraint": "error",
+    "typescript/no-unsafe-function-type": "error"
+  },
+  "env": {
+    "builtin": true
+  },
+  "jsPlugins": ["@nx/oxlint/boundaries-plugin"],
+  "ignorePatterns": ["**/dist/**", "**/out-tsc/**", "**/test-output/**", ".agents/**"],
+  "overrides": [
+    {
+      "files": ["packages/governance/core/src/**/*.ts"],
+      "rules": {
+        "unicorn/no-useless-spread": "warn",
+        "unicorn/no-useless-fallback-in-spread": "warn"
+      }
+    },
+    {
+      "files": ["packages/governance/core/tests/public-api.types.ts"],
+      "rules": {
+        "no-unused-vars": "warn"
+      }
+    }
+  ]
+}
