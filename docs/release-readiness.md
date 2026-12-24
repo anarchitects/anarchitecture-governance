@@ -1,6 +1,6 @@
 # Governance Core release readiness
 
-**[Post-#20 review](#private-release-controls-after-20).** The merged toolchain cleared all 13 open development alerts. Protected main, integrated CI and both tag rules passed. Both publisher environments are absent. Community remains the sole publisher pending [cutover](core-cutover.md).
+**[Public visibility before cutover](#public-transition-before-cutover).** Governance remains private pending [final disclosure clearance](core-disclosure.md). Protected main, integrated CI and both tag rules passed at #21. Both publisher environments were absent. Community remains the sole publisher pending [cutover](core-cutover.md).
 
 ## Scope and preflight, 23 December 2026
 
@@ -158,7 +158,7 @@ This uncached check covers the period before the first Governance release. It re
 
 Governance had no GitHub environments. Modeling's public `npm-release` and `cargo-release` environments allow only the `main` branch, require Johan's review, allow his own dispatch to be reviewed by him and disable administrator bypass. [GitHub's environment API documentation](https://docs.github.com/en/rest/deployments/environments) limits required reviewers on the current Team plan to public repositories. A main-only environment would omit that approval.
 
-Keep publishing disabled. To retain this approval model while private, verify support on a plan that provides private environment reviewers. If a separate rights and disclosure decision later makes the repository public, recheck branch and tag protections, then verify both environments and their reviewers before binding any publisher. A different authorization mechanism needs explicit reconciliation with the existing release controls. No visibility change follows from this limitation.
+Johan chose to make Governance public before cutover. Keep publishing disabled and use the [public transition sequence](#public-transition-before-cutover) after final disclosure clearance.
 
 ## Development dependencies and disclosure after #19
 
@@ -207,7 +207,23 @@ The command reports independent results and exits unsuccessfully on any missing 
 | Tags          | Both [rules](#core-tag-rules) passed. Neither package had a destination tag.                                                                                                                                                                                                                 |
 | Environments  | **Blocked.** Governance returned zero environments. The same environment checks passed against Modeling's `npm-release` and `cargo-release`. Each selects only branch `main`, names Johan as the sole required reviewer, allows his own dispatch and forbids administrator bypass.           |
 
-The organization still uses GitHub Team. [GitHub limits required reviewers on that plan to public repositories](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments#required-reviewers). Keep the [private environment decision](#private-publisher-environments) open. A passing configuration check alone cannot show that a reviewer actually approved a job, a controller is trusted, a registry binding works or Community publication has stopped. Those checks need separately authorized evidence.
+The organization still uses GitHub Team. [GitHub limits required reviewers on that plan to public repositories](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments#required-reviewers). A passing configuration check alone cannot show that a reviewer actually approved a job, a controller is trusted, a registry binding works or Community publication has stopped. Those checks need separately authorized evidence.
+
+## Public transition before cutover
+
+1. **Prepare privately.** Merge the transition work, refresh the [disclosure inventory](core-disclosure.md#record-the-decision) and obtain final clearance for the exact revision. Retain the protected source and tag evidence. The default verifier expects private visibility and reports missing publisher environments as failures. Keep both package manifests private and Nx release selection empty.
+2. **Make Governance public after clearance.** Immediately check main protection, GitHub Actions access, security settings and both tag rules. Check public support and repository links without authentication. Stop the handoff on unexpected drift. Community still owns Core and is the only publisher.
+3. **Require environment reviews.** Configure `npm-release` and `cargo-release` on Governance with exactly the `main` branch, Johan (`vrxj81`) as the sole required reviewer, self-review allowed and administrator bypass disabled. Verify each branch selector and reviewer against GitHub. Under separate authorization, exercise approval with no registry write. Keep publisher credentials and OIDC off the rehearsal job.
+4. **Prepare provenance.** Bind the exact public npm package to the approved Governance workflow and `npm-release` only under the [serialized publisher handoff](#from-rehearsal-to-an-authorized-release). Require the correct public source, matching repository metadata, GitHub-hosted runner and [trusted publishing with provenance](https://docs.npmjs.com/trusted-publishers/). Request `NPM_CONFIG_PROVENANCE=true` on the protected Nx npm publish step. Limit OIDC to the authorized publisher. Keep Cargo's binding separate.
+5. **Accept readiness before #8.** Record the public readback, controller, signer, binding and recovery evidence under #6. Preserve one publisher throughout the switch. On the first genuine authorized npm release, verify the registry attestation against the expected workflow, source revision and downloaded bytes. Never publish a version just to obtain this evidence.
+
+Run the public check immediately after conversion and again after configuring both environments. It makes read-only requests and reports missing controls independently. A passing result requires public visibility and all the same protections as the private check.
+
+```sh
+NX_NO_CLOUD=true yarn nx run workspace-checks:verify-release-controls:public --output-style=static
+```
+
+The [local rehearsal](../tools/release/rehearse.py) checks npm's provenance setting in its isolated environment and passes it to Nx with an invalid registry and forced dry run. This produces no new attestation. The [registry check](../tools/release/registry.mjs) verifies only the two historical Community attestations.
 
 ## From rehearsal to an authorized release
 

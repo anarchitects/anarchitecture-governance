@@ -83,11 +83,17 @@ def npm(work, env):
                NX_NO_CLOUD="true", NX_DRY_RUN="true", NX_WORKSPACE_ROOT_PATH=str(work),
                npm_config_offline="true", npm_config_ignore_scripts="true",
                npm_config_registry="https://registry.invalid/", npm_config_dry_run="true")
+    # Exercise the intended npm configuration without a publishing identity.
+    # npm dry-run skips attestation generation. Verify the real bundle after release.
+    publish_env = {**env, "npm_config_provenance": "true"}
+    if subprocess.check_output(["npm", "config", "get", "provenance"], env=publish_env,
+                               cwd=manifest.parent, text=True).strip() != "true":
+        raise ValueError("Expected npm provenance to be requested")
     output = subprocess.check_output([
         "npm", "exec", "--offline", "--", "nx", "release", "publish", "-p", project,
         "--dry-run", "--registry=https://registry.invalid/", "--tag=next", "--access=public",
         "--outputStyle=static"
-    ], env=env, cwd=work, text=True)
+    ], env=publish_env, cwd=work, text=True)
     if "Would publish" not in output or "next" not in output:
         raise ValueError(output)
     # Nx uses packageRoot. Check what npm actually packs from that directory.
@@ -103,7 +109,7 @@ def npm(work, env):
             raise ValueError(f"Staging changed {path}")
     if json.loads(manifest.read_text()) != pkg:
         raise ValueError("Staging changed npm metadata")
-    print("Nx npm dry run passed on an isolated next channel", file=sys.stderr)
+    print("Nx npm dry run passed on an isolated next channel (provenance requested, no attestation)", file=sys.stderr)
     return evidence(pkg["name"], version, archive, repacked, paths)
 
 
