@@ -1,6 +1,6 @@
 # Governance Core release readiness
 
-**[Public transition verified](#public-transition-before-cutover).** Both reviewer environments are configured. The [approval rehearsal](#rehearse-both-environment-approvals) still needs an authorized dispatch and a human review. Community remains the sole publisher pending [cutover](core-cutover.md).
+**Both environment approvals and the signed rehearsal passed at [#23](#verified-rehearsal-at-23).** The [candidate controller](#inspect-a-candidate-with-publication-disabled) is read-only. Community remains the sole publisher pending [cutover](core-cutover.md).
 
 ## Scope and preflight, 23 December 2026
 
@@ -240,6 +240,34 @@ NX_NO_CLOUD=true CORE_REVIEW_RUN_ID="${CORE_REVIEW_RUN_ID:?Set the Actions run I
 The check revalidates public controls, all three jobs and their steps, the dispatcher and the [review history](https://docs.github.com/en/rest/actions/workflow-runs#get-the-review-history-for-a-workflow-run). Each current environment ID must appear exactly once in Johan's approvals. GitHub reports reviews per run, so a rerun cannot establish which attempt was approved. Stop on failure or missing evidence. Use a fresh authorized dispatch if needed. Retain the successful output, run link and observation of the waiting jobs with the restricted #6 evidence.
 
 This proves only the rehearsal. Keep the workflow out of trusted publisher bindings. The [local dry run](../tools/release/rehearse.py) requests npm provenance without producing an attestation. Under an authorized handoff, verify the release controller, signer, exact bindings and recovery access while excluding concurrent publication. Require `NPM_CONFIG_PROVENANCE=true` on the protected Nx npm publish step. Check actual distributed provenance at the next genuine release.
+
+### Verified rehearsal at #23
+
+On 24 December 2026 [integrated CI](https://github.com/anarchitects/anarchitecture-governance/actions/runs/51529129809/job/159250969230) passed on `58c12fc603adf380286c54b15ae89762e6b39900`. In [run 51529394539](https://github.com/anarchitects/anarchitecture-governance/actions/runs/51529394539), both environment jobs waited for Johan's review and succeeded on the first attempt. The approval receipt matched the protected source and CI job. GitHub reported zero deployments.
+
+Johan validated the separate signed packaging rehearsal. The uncached verifier reproduced both archives and the signed record byte for byte with the original build umask `022`. A build under `077` changed 89 npm archive permissions and correctly failed signature verification despite identical file contents. Match the build settings when reproducing a record. Protect signer files separately. The rehearsal selected no release and established no production signing authority.
+
+### Inspect a candidate with publication disabled
+
+The [controller](../tools/release/controller.mjs) covers the first proposed release after the Community baseline. It cannot tag, publish, request OIDC or retry an upload. No workflow invokes it with a real candidate. The existing [workspace suite](../tools/release/controller.test.mjs) uses disposable signing keys, synthetic packages and offline readbacks. Run `yarn nx run workspace-checks:test --skipNxCache` to exercise it. No actual version change is needed.
+
+The [architecture review](#scope-and-preflight-23-december-2026) still applies to local preparation. Meta and Community remained at the same revisions. The implementation follows [Community's separation of approval and artifact checks](https://github.com/anarchitects/anarchitecture-community/blob/9285dc5d9a8e96aa9554b7a58e82225b6163e37b/tools/release/execution.mjs) and [Modeling's separation of candidate and publisher](https://github.com/anarchitects/anarchitecture-modeling/blob/95d83d26d8b492f246beb1044d8bd7c1cbc6e07a/.github/workflows/publish.yml). Exact archive verification is needed because an environment approval alone does not identify the bytes.
+
+For a future authorized inspection, use a clean, trusted integrated checkout. Keep the candidate in a separate directory. Supply an independently approved OpenSSH allowed-signers file outside both trees. The inspection reads public registry history and GitHub controls via the existing checks. Never provide publishing credentials or run candidate code. The current unchanged private inputs and rehearsal signature cannot pass.
+
+```sh
+NX_NO_CLOUD=true CORE_INTAKE_DIR="${CORE_INTAKE_DIR:?absolute candidate directory}" \
+  CORE_INTAKE_SIGNERS="${CORE_INTAKE_SIGNERS:?absolute allowed-signers file}" \
+  yarn nx run workspace-checks:inspect-release --output-style=static
+```
+
+The directory contains only `record.json`, `record.json.sig` and the selected archives (`npm.tgz`, `cargo.crate` or both). The detached signature covers the exact UTF-8 bytes of `JSON.stringify(record, null, 2)` plus one newline for principal `vrxj81` in the separate `anarchitecture-governance-intake` namespace. Use the [fixture](../tools/release/controller.test.mjs) for the complete field layout.
+
+- Set `schema` to 1, `operation` to `inspect-core-candidate` and `mutations` to an empty array. Bind `source` and `ci` to the exact protected revision, tree, comparison point, run, attempt and job. Pin `distTags` to both pre-release channels.
+- Select only `npm` and/or `cargo` in `packages`. Each entry binds name, previous and proposed versions, tag, environment and archive SHA-256. npm also binds SHA-512 integrity and the intended channel. Nx remains the version authority. The controller checks the committed version and guards against reuse of the admitted versions.
+- The [archive reader](../tools/release/inspect-archive.py) checks identities, required files, portable npm staging, Cargo source metadata and exact VCS revision without extracting files. The result always has `publishable: false` and no mutations. A future production path still needs verified preparation, transport equivalence, provenance, immutable retention, release and publication decisions and the protected registry bindings below.
+
+After a partial result, keep the original candidate digest. The initial comparison intentionally stops once registry history changes. Use `recoveryReport` with the retained inspection result and independently verified observations. Each observation carries the original record digest and exact package fields. Missing evidence remains pending. Duplicate or conflicting evidence stops that unit while preserving confirmed results on the other line. The report never schedules a retry. Live post-release observation collection and authorized recovery remain outside this inspection.
 
 ## From rehearsal to an authorized release
 

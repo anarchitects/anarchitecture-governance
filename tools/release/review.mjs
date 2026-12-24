@@ -9,9 +9,13 @@ import { checkSource, git, sha256 } from './source.mjs';
 
 export const namespace = 'anarchitecture-governance-rehearsal';
 export function verifyReview(bytes, signers, signature) {
+  verifyDetached(bytes, signers, signature, namespace);
+}
+
+export function verifyDetached(bytes, signers, signature, scope) {
   assert.ok(
     signers && signature && isAbsolute(signers) && isAbsolute(signature),
-    'Supply absolute CORE_REVIEW_SIGNERS and CORE_REVIEW_SIGNATURE paths',
+    'Supply absolute allowed-signers and signature paths',
   );
   const trust = realpathSync(signers);
   assert.ok(
@@ -20,7 +24,7 @@ export function verifyReview(bytes, signers, signature) {
   );
   execFileSync(
     'ssh-keygen',
-    ['-Y', 'verify', '-f', trust, '-I', 'vrxj81', '-n', namespace, '-s', signature],
+    ['-Y', 'verify', '-f', trust, '-I', 'vrxj81', '-n', scope, '-s', signature],
     { input: bytes, stdio: ['pipe', 'pipe', 'pipe'] },
   );
 }

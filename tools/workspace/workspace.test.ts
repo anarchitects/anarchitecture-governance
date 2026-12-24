@@ -40,6 +40,7 @@ test('workspace verification cannot succeed with missing tasks or split Nx runti
     'preview-release',
     'verify-community-history',
     'verify-registries',
+    'inspect-release',
     'rehearse-release',
     'review-release',
     'verify-release-review',

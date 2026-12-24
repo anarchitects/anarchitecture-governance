@@ -18,8 +18,8 @@ Transfers and new Core development follow accepted cutover.
 ## What remains for #6
 
 1. Johan accepted the [first comparison point](release-readiness.md#release-history-and-independent-versions) at integrated import `174292171fb45e52e2ca4243e942af0058d3930d` for npm 0.4.5 and Cargo 0.0.1. Preserve Community's original tags and receipts. The [protected #18 rehearsal](release-readiness.md#protected-source-and-release-tags-after-18) verified the mapping. Keep simulated tags local.
-2. Johan validated the [public transition](core-disclosure.md) at `f2dad36`. Main, integrated CI, tag protections and both reviewer environments passed readback. Community stays canonical. The next hosted check is the [approval rehearsal](release-readiness.md#rehearse-both-environment-approvals) under separate authorization.
-3. Confirm the trusted controller, signed record, recovery access and package-specific bindings under a single publication lock. Keep Governance publishing disabled until a separately authorized operation. Record #6 readiness before #8. Carry provenance readback and [Community #839](https://github.com/anarchitects/anarchitecture-community/issues/839) to the next genuine release.
+2. Johan validated the [public transition](core-disclosure.md) at `f2dad36` and the [approval and signed packaging rehearsals](release-readiness.md#verified-rehearsal-at-23) at `58c12fc`. Community stays canonical.
+3. Keep the [candidate controller](release-readiness.md#inspect-a-candidate-with-publication-disabled) read-only. Before activation, confirm the production signer, protected transport, recovery access and package-specific bindings under a single publication lock. Record #6 readiness before #8. Carry provenance readback and [Community #839](https://github.com/anarchitects/anarchitecture-community/issues/839) to the next genuine release.
 
 ## Community rehearsal
 

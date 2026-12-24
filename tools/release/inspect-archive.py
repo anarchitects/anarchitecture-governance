@@ -1,0 +1,71 @@
+"""Inspect signed archive bytes in memory. Never unpack or execute a candidate."""
+import json
+from pathlib import PurePosixPath
+import sys
+import tarfile
+import tomllib
+
+
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def inspect(line, name, version, commit, repository, source):
+    npm = line == "npm"
+    prefix = "package" if npm else f"{name}-{version}"
+    metadata = {"package.json"} if npm else {"Cargo.toml", "Cargo.toml.orig", ".cargo_vcs_info.json"}
+    required = metadata | {"LICENSE", "NOTICE", "README.md"}
+    addon = "bindings/napi/dist/native/governance-core.node"
+    required.update({"dist/index.js", "dist/index.d.ts", "host/portable-entry.mjs", addon}
+                    if npm else {"Cargo.lock", "src/lib.rs"})
+    files, seen = {}, set()
+    with tarfile.open(fileobj=sys.stdin.buffer, mode="r|gz") as archive:
+        for member in archive:
+            root, _, path = member.name.partition("/")
+            require(root == prefix and member.isfile() and path and path not in seen
+                    and "\\" not in path and not path.startswith("/")
+                    and path == str(PurePosixPath(path)) and ".." not in path.split("/"),
+                    "Unexpected or duplicate archive entry")
+            seen.add(path)
+            if path in required:
+                require(member.size > 0, "Empty required file")
+            if path in metadata:
+                files[path] = archive.extractfile(member).read().decode("utf-8")
+    require(required <= seen, "Missing package files or Cargo VCS evidence")
+    if npm:
+        package = json.loads(files["package.json"])
+        original = json.loads(source)
+        require(original.pop("private") is True and "private" not in package
+                and "scripts" not in package and "publishConfig" not in package,
+                "Unexpected npm staging")
+        # Compare the portable packer's exact changes against the committed manifest.
+        original.pop("nx")
+        original["files"].extend(["host/*.mjs", addon, "NOTICE"])
+        original["exports"]["."] = {
+            "types": original["types"], "node-addons": "./host/portable-entry.mjs",
+            "default": original["main"],
+        }
+        require(original == package, "Unexpected portable manifest change")
+        require(package.get("repository") == {
+            "url": f"git+{repository}.git", "type": "git", "directory": "packages/governance/core"
+        }, "Wrong npm repository")
+    else:
+        staged = tomllib.loads(source)
+        original = staged["package"]
+        package = tomllib.loads(files["Cargo.toml"])["package"]
+        require(original["publish"] is False and package["publish"] == ["crates-io"]
+                and package["repository"] == repository, "Wrong Cargo destination")
+        require(json.loads(files[".cargo_vcs_info.json"]) == {
+            "git": {"sha1": commit}, "path_in_vcs": "packages/governance/core/rust"
+        }, "Wrong or dirty Cargo revision")
+        original["publish"] = ["crates-io"]
+        require(tomllib.loads(files["Cargo.toml.orig"]) == staged, "Unexpected Cargo staging")
+    for manifest in (original, package):
+        require((manifest["name"], manifest["version"]) == (name, version),
+                "Manifest differs from selected package")
+    require(package["license"] == "Apache-2.0", "Unexpected license")
+
+
+if __name__ == "__main__":
+    inspect(*sys.argv[1:])

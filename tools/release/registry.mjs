@@ -157,7 +157,7 @@ async function readNpm(metadata, version, pin) {
   return hash(bytes);
 }
 
-async function verify() {
+export async function inspectBaseline() {
   let metadata;
   const results = await collectReadbacks([
     { name: cargo.name, sha256: cargo.sha256, read: readCargo },
@@ -174,18 +174,15 @@ async function verify() {
       },
     })),
   ]);
-  console.log(
-    JSON.stringify(
-      {
-        source: baseline.source.commit,
-        checkedAt: new Date(),
-        distTags: (await metadata.catch(() => null))?.['dist-tags'] ?? null,
-        ...results,
-      },
-      null,
-      2,
-    ),
-  );
+  return {
+    source: baseline.source.commit,
+    checkedAt: new Date(),
+    distTags: (await metadata.catch(() => null))?.['dist-tags'] ?? null,
+    ...results,
+  };
+}
+if (import.meta.main) {
+  const results = await inspectBaseline();
+  console.log(JSON.stringify(results, null, 2));
   if (results.pending.length) process.exitCode = 1;
 }
-if (import.meta.main) await verify();
