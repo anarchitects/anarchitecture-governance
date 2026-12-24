@@ -14,7 +14,7 @@
       "cache": true
     },
     "test": {
-      "command": "node --test dist/workspace-checks/workspace.test.js tools/release/registry.test.mjs tools/release/review.test.mjs tools/release/controls.test.mjs",
+      "command": "node --test dist/workspace-checks/workspace.test.js tools/release/registry.test.mjs tools/release/review.test.mjs tools/release/controls.test.mjs tools/release/controller.test.mjs",
       "dependsOn": ["build", "typecheck", "lint", "lint-release"],
       "cache": false
     },
@@ -40,6 +40,10 @@
     },
     "verify-registries": {
       "command": "node tools/release/registry.mjs",
+      "cache": false
+    },
+    "inspect-release": {
+      "command": "node tools/release/controller.mjs",
       "cache": false
     },
     "rehearse-release": {
