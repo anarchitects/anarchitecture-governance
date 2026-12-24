@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { verifyApprovals } from './approvals.mjs';
 import { inspectControls, verifyEnvironment, verifyMain } from './controls.mjs';
 import { repository } from './source.mjs';
 
@@ -86,6 +87,7 @@ test('public readback requires the visibility change and retains all handoff che
 
 function environment(name) {
   return {
+    id: 101,
     name,
     can_admins_bypass: false,
     deployment_branch_policy: { custom_branch_policies: true, protected_branches: false },
@@ -117,6 +119,7 @@ test('each publisher needs a visible reviewer and exactly the main branch, inclu
       );
     assert.equal(check(environment(name)).branch, 'main');
     for (const change of [
+      (env) => delete env.id,
       (env) => delete env.can_admins_bypass,
       (env) => {
         env.can_admins_bypass = true;
@@ -166,5 +169,102 @@ test('readback keeps independent evidence when another control is absent or unre
   ]) {
     const { failures } = inspect(listing);
     for (const name of ['npm-release', 'cargo-release']) assert.ok(failures[name]);
+  }
+});
+
+test('rehearsal binds both reviews to the owner, current environments and successful main dispatch', () => {
+  const user = { login: 'vrxj81', id: 5003361 };
+  const passed = { status: 'completed', conclusion: 'success' };
+  const run = {
+    ...passed,
+    id: 43,
+    run_attempt: 1,
+    path: '.github/workflows/release-review.yml',
+    event: 'workflow_dispatch',
+    head_branch: 'main',
+    head_sha: 'head',
+    repository: { full_name: repository },
+    head_repository: { full_name: repository },
+    actor: { ...user },
+    triggering_actor: { ...user },
+  };
+  const jobs = [
+    ['source', 'Check protected main and the integrated CI attempt'],
+    ['npm-review', 'Confirm npm review'],
+    ['cargo-review', 'Confirm cargo review'],
+  ].map(([name, step], i) => ({
+    ...passed,
+    name,
+    id: 100 + i,
+    run_id: 43,
+    run_attempt: 1,
+    head_sha: 'head',
+    steps: [{ ...passed, name: step }],
+  }));
+  const environments = [
+    { name: 'npm-release', id: 1 },
+    { name: 'cargo-release', id: 2 },
+  ];
+  const fixture = {
+    run,
+    current: structuredClone(run),
+    jobs,
+    head: 'head',
+    controls: {
+      source: { commit: 'head' },
+      failures: {},
+      verified: {
+        main: { visibility: 'PUBLIC', commit: 'head' },
+        'npm-release': { id: 1 },
+        'cargo-release': { id: 2 },
+      },
+    },
+    reviews: [{ state: 'approved', user, environments }],
+  };
+  function inspect(input, id = '43') {
+    let reads = 0;
+    return verifyApprovals(id, input.controls, (path) => {
+      if (path === 'actions/runs/43') return reads++ ? input.current : input.run;
+      if (path === 'actions/runs/43/attempts/1/jobs')
+        return { total_count: input.jobs.length, jobs: input.jobs };
+      if (path === 'actions/runs/43/approvals') return input.reviews;
+      if (path === 'branches/main') return { commit: { sha: input.head } };
+      assert.fail(path);
+    });
+  }
+  const result = inspect(fixture);
+  assert.deepEqual(result.approvals, ['cargo-release', 'npm-release']);
+  assert.deepEqual(result.mutations, []);
+  const separate = environments.map((env) => ({ state: 'approved', user, environments: [env] }));
+  assert.deepEqual(inspect({ ...fixture, reviews: separate }), result);
+  for (const id of ['', '0', '43/approvals', '9007199254740993'])
+    assert.throws(() => inspect(fixture, id));
+  for (const change of [
+    (f) => (f.controls.failures.tags = 'blocked'),
+    (f) => (f.controls.verified.main.visibility = 'PRIVATE'),
+    (f) => (f.run.head_repository.full_name = 'fork'),
+    (f) => (f.run.path = '.github/workflows/ci.yml'),
+    (f) => (f.run.event = 'push'),
+    (f) => f.run.actor.id++,
+    (f) => (f.run.triggering_actor.login = 'other'),
+    (f) => (f.run.head_sha = 'old'),
+    (f) => f.run.run_attempt++,
+    (f) => f.current.run_attempt++,
+    (f) => (f.head = 'moved'),
+    (f) => f.jobs.pop(),
+    (f) => (f.jobs[0].conclusion = 'skipped'),
+    (f) => (f.jobs[1].conclusion = 'skipped'),
+    (f) => (f.jobs[2].steps[0].conclusion = 'failure'),
+    (f) => (f.jobs[1].head_sha = 'other'),
+    (f) => f.reviews.pop(),
+    (f) => (f.reviews[0].state = 'rejected'),
+    (f) => f.reviews[0].user.id++,
+    (f) => f.reviews[0].environments.pop(),
+    (f) => f.reviews[0].environments[0].id++,
+    (f) => f.reviews[0].environments.push({ name: 'npm-release', id: 1 }),
+  ]) {
+    const copy = structuredClone(fixture);
+    change(copy);
+    assert.throws(() => inspect(copy), String(change));
   }
 });

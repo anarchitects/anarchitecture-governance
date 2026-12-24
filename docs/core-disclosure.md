@@ -1,15 +1,12 @@
 # Governance disclosure review
 
-**Public visibility comes before cutover.** Johan selected this sequence and kept Governance private pending final clearance. This review covers the [#21 merge](https://github.com/anarchitects/anarchitecture-governance/commit/64d5548960deece34b8894fc5b5697f9d5f94c4a) on 23 December 2026. Community remains the sole publisher until accepted handoff. Neither package needs a release for the move.
+**Governance became public on 24 December 2026.** Johan validated the refreshed clearance at the [#22 merge](https://github.com/anarchitects/anarchitecture-governance/commit/f2dad36284ee893d3f0f8a1012be2a359c24b121), authorized removal of the old dependency cache, public visibility and configuration of both reviewer environments, then validated the [configuration evidence](release-readiness.md#public-transition-before-cutover). Community remains the sole development and release source pending [cutover](core-cutover.md).
 
 ## Decision for #6
 
-The existing release route depends on two separate capabilities.
+The final review covered 15 advertised refs, 98 commits, 586 trees, 643 blobs, eight issues, 14 PRs, five comments and 44 Actions attempts. The named cache was removed before disclosure. GitHub returned zero caches afterward. Restricted evidence remains outside the repository. Native binary redistribution, release authorization and the [approval rehearsal](release-readiness.md#rehearse-both-environment-approvals) remain separate.
 
-- **Human approval.** The organization is on GitHub Team. [Required environment reviewers](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments#required-reviewers) are available on this plan only for public repositories. A branch selector alone cannot require Johan's approval.
-- **npm provenance.** [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/) does not generate provenance from a private repository, even for public packages. A GitHub plan change alone would leave this gap. Preserve the existing [workflow and source evidence](release-readiness.md#readback-on-23-december-2026).
-
-First merge the transition work privately and clear disclosure for the final revision. After the authorized visibility change, verify protections and [configure the public release controls](release-readiness.md#public-transition-before-cutover). Complete #6 before the [#8 cutover](core-cutover.md). Public visibility alone leaves Community authoritative and Governance publishing disabled.
+The following inventory records the earlier [#21 snapshot](https://github.com/anarchitects/anarchitecture-governance/commit/64d5548960deece34b8894fc5b5697f9d5f94c4a) from 23 December. Its counts and checklist describe preparation for disclosure.
 
 ## What would become visible
 
