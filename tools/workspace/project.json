@@ -71,6 +71,10 @@
       "command": "python3 tools/parity/invalidation.py",
       "cache": false
     },
+    "verify-release-approvals": {
+      "command": "node tools/release/approvals.mjs",
+      "cache": false
+    },
     "verify-release-controls": {
       "command": "node tools/release/controls.mjs",
       "configurations": {

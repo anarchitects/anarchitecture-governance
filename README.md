@@ -1,6 +1,6 @@
 # Governance Foundation
 
-This private workspace contains Governance Core extracted from
+This public repository contains Governance Core extracted from
 [Community](https://github.com/anarchitects/anarchitecture-community).
 Community remains the only development and release source until accepted cutover.
 Use the published npm package or crate for consumers.

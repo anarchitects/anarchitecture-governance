@@ -5,7 +5,7 @@ import { github, inspectCI, requireProtected } from './ci.mjs';
 import { checkSource, repository } from './source.mjs';
 import { verifyTagProtection } from './tag-protection.mjs';
 
-const owner = { login: 'vrxj81', databaseId: 5003361 };
+export const owner = { login: 'vrxj81', databaseId: 5003361 };
 const query = `query {
   repository(owner: "anarchitects", name: "anarchitecture-governance") {
     nameWithOwner databaseId visibility autoMergeAllowed
@@ -83,6 +83,7 @@ export function verifyEnvironment(name, listing, read) {
   const matches = listing.environments.filter((entry) => entry.name === name);
   assert.equal(matches.length, 1, 'Expected one environment named ' + name);
   const [env] = matches;
+  assert.ok(Number.isSafeInteger(env.id) && env.id > 0, 'Missing environment ID');
   assert.equal(env.can_admins_bypass, false, 'Require administrator enforcement');
   assert.deepEqual(
     env.deployment_branch_policy,
@@ -111,7 +112,7 @@ export function verifyEnvironment(name, listing, read) {
   const [policy] = policies.branch_policies;
   assert.equal(policy.type, 'branch', 'Require a branch selector');
   assert.equal(policy.name, 'main', 'Require main only');
-  return { reviewer: owner.login, branch: policy.name };
+  return { id: env.id, reviewer: owner.login, branch: policy.name };
 }
 
 export function inspectControls(

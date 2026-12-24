@@ -13,13 +13,29 @@ import { checkSource, comparison, repository } from './source.mjs';
 test('release source review is manual, read-only and restricted to protected main', () => {
   const { parse } = createRequire(import.meta.resolve('nx/package.json'))('yaml');
   const workflow = parse(readFileSync('.github/workflows/release-review.yml', 'utf8'));
-  assert.equal(workflow.on, 'workflow_dispatch');
+  const { rehearse_approvals: option } = workflow.on.workflow_dispatch.inputs;
+  assert.deepEqual(Object.keys(workflow.on), ['workflow_dispatch']);
+  assert.equal(option.type, 'boolean');
+  assert.equal(option.default, false);
   assert.deepEqual(workflow.permissions, { actions: 'read', contents: 'read' });
   assert.deepEqual(workflow.concurrency, {
     group: 'governance-core-release',
     'cancel-in-progress': false,
   });
-  assert.deepEqual(Object.keys(workflow.jobs), ['source']);
+  assert.deepEqual(Object.keys(workflow.jobs).sort(), ['cargo-review', 'npm-review', 'source']);
+  for (const line of ['npm', 'cargo']) {
+    assert.deepEqual(workflow.jobs[line + '-review'], {
+      needs: 'source',
+      if: "inputs.rehearse_approvals && github.actor_id == '5003361' && github.run_attempt == '1'",
+      'runs-on': 'ubuntu-latest',
+      'timeout-minutes': 2,
+      permissions: {},
+      environment: { name: line + '-release', deployment: false },
+      steps: [
+        { name: 'Confirm ' + line + ' review', run: 'echo "Rehearsal only for $GITHUB_SHA"' },
+      ],
+    });
+  }
   const { source } = workflow.jobs;
   assert.equal(
     source.if,

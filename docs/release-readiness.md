@@ -1,6 +1,6 @@
 # Governance Core release readiness
 
-**[Public visibility before cutover](#public-transition-before-cutover).** Governance remains private pending [final disclosure clearance](core-disclosure.md). Protected main, integrated CI and both tag rules passed at #21. Both publisher environments were absent. Community remains the sole publisher pending [cutover](core-cutover.md).
+**[Public transition verified](#public-transition-before-cutover).** Both reviewer environments are configured. The [approval rehearsal](#rehearse-both-environment-approvals) still needs an authorized dispatch and a human review. Community remains the sole publisher pending [cutover](core-cutover.md).
 
 ## Scope and preflight, 23 December 2026
 
@@ -44,7 +44,7 @@ yarn nx run workspace-checks:qualify-core
 yarn nx run workspace-checks:rehearse-release --skipNxCache
 ```
 
-The history target alone requires a full local Community checkout at the pinned main with all release tags. It reads committed Git objects. The preview uses Governance HEAD and excludes uncommitted changes. Synthetic commits, markers, manifests and changelogs exist only in detached disposable copies without remotes. The private workspace retains `release.projects: []`, npm `private: true`, both Cargo `publish = false` flags and no publication target.
+The history target alone requires a full local Community checkout at the pinned main with all release tags. It reads committed Git objects. The preview uses Governance HEAD and excludes uncommitted changes. Synthetic commits, markers, manifests and changelogs exist only in detached disposable copies without remotes. The workspace retains `release.projects: []`, npm `private: true`, both Cargo `publish = false` flags and no publication target.
 
 Optional public readbacks are `yarn nx run workspace-checks:verify-registries` (npm 11.21.3 with bundled Sigstore and network access) and, after qualification, `python3 tools/release/rehearse.py --check-crates-io`. Cargo requires index access even in publish dry-run mode. It detected the existing version and aborted upload as expected. Neither command needs registry credentials. Treat unavailable metadata, a missing verifier or inconsistent history as inconclusive and stop. Refresh [#4](community-baseline.md#history-and-reset-procedure) and repeat affected checks after any admitted source or registry change.
 
@@ -211,19 +211,35 @@ The organization still uses GitHub Team. [GitHub limits required reviewers on th
 
 ## Public transition before cutover
 
-1. **Prepare privately.** Merge the transition work, refresh the [disclosure inventory](core-disclosure.md#record-the-decision) and obtain final clearance for the exact revision. Retain the protected source and tag evidence. The default verifier expects private visibility and reports missing publisher environments as failures. Keep both package manifests private and Nx release selection empty.
-2. **Make Governance public after clearance.** Immediately check main protection, GitHub Actions access, security settings and both tag rules. Check public support and repository links without authentication. Stop the handoff on unexpected drift. Community still owns Core and is the only publisher.
-3. **Require environment reviews.** Configure `npm-release` and `cargo-release` on Governance with exactly the `main` branch, Johan (`vrxj81`) as the sole required reviewer, self-review allowed and administrator bypass disabled. Verify each branch selector and reviewer against GitHub. Under separate authorization, exercise approval with no registry write. Keep publisher credentials and OIDC off the rehearsal job.
-4. **Prepare provenance.** Bind the exact public npm package to the approved Governance workflow and `npm-release` only under the [serialized publisher handoff](#from-rehearsal-to-an-authorized-release). Require the correct public source, matching repository metadata, GitHub-hosted runner and [trusted publishing with provenance](https://docs.npmjs.com/trusted-publishers/). Request `NPM_CONFIG_PROVENANCE=true` on the protected Nx npm publish step. Limit OIDC to the authorized publisher. Keep Cargo's binding separate.
-5. **Accept readiness before #8.** Record the public readback, controller, signer, binding and recovery evidence under #6. Preserve one publisher throughout the switch. On the first genuine authorized npm release, verify the registry attestation against the expected workflow, source revision and downloaded bytes. Never publish a version just to obtain this evidence.
+On 24 December 2026 Johan validated the [clearance and public readback](core-disclosure.md) for [#22](https://github.com/anarchitects/anarchitecture-governance/pull/22) at `f2dad36284ee893d3f0f8a1012be2a359c24b121`. The [integrated job](https://github.com/anarchitects/anarchitecture-governance/actions/runs/51525908082/job/159240476198), main protection and both tag rules passed after conversion. The repository, Core directory and support links were accessible without authentication. Both package manifests still prevent publication. Nx release selection remains empty.
 
-Run the public check immediately after conversion and again after configuring both environments. It makes read-only requests and reports missing controls independently. A passing result requires public visibility and all the same protections as the private check.
+| Environment   | GitHub ID   | Only deployment branch | Required reviewer |
+| ------------- | ----------- | ---------------------- | ----------------- |
+| npm-release   | 31982897252 | main                   | vrxj81            |
+| cargo-release | 31982912694 | main                   | vrxj81            |
+
+Both environments allow Johan to review his own dispatch and disallow administrator bypass. The public verifier checks these settings and the exact integrated source. Use the explicit public configuration. The original default still expects private visibility.
 
 ```sh
 NX_NO_CLOUD=true yarn nx run workspace-checks:verify-release-controls:public --output-style=static
 ```
 
-The [local rehearsal](../tools/release/rehearse.py) checks npm's provenance setting in its isolated environment and passes it to Nx with an invalid registry and forced dry run. This produces no new attestation. The [registry check](../tools/release/registry.mjs) verifies only the two historical Community attestations.
+### Rehearse both environment approvals
+
+The [manual workflow](../.github/workflows/release-review.yml) defaults to source review only. The optional rehearsal adds two jobs after the source check. Each has empty token permissions and only prints the revision. Neither checks out source, invokes an action, references secrets or requests OIDC. [GitHub still requires reviewers with deployment creation disabled](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/control-deployments).
+
+1. After merge, check out the current protected main revision, confirm integrated CI and run the public verifier. Obtain authorization for one manual run with three jobs. Do not start during a conflicting release operation.
+2. Johan dispatches **Review release source** on `main` with `rehearse_approvals` selected. Confirm the run SHA and successful source job. Check that both jobs wait for review. In GitHub, review both environments for this rehearsal only. Never bypass a gate. Cancel on unexpected code, missing protection or a moved branch.
+3. After success, set `CORE_REVIEW_RUN_ID` to the numeric Actions run ID and run the uncached [receipt check](../tools/release/approvals.mjs) from the same revision.
+
+```sh
+NX_NO_CLOUD=true CORE_REVIEW_RUN_ID="${CORE_REVIEW_RUN_ID:?Set the Actions run ID}" \
+  yarn nx run workspace-checks:verify-release-approvals --output-style=static
+```
+
+The check revalidates public controls, all three jobs and their steps, the dispatcher and the [review history](https://docs.github.com/en/rest/actions/workflow-runs#get-the-review-history-for-a-workflow-run). Each current environment ID must appear exactly once in Johan's approvals. GitHub reports reviews per run, so a rerun cannot establish which attempt was approved. Stop on failure or missing evidence. Use a fresh authorized dispatch if needed. Retain the successful output, run link and observation of the waiting jobs with the restricted #6 evidence.
+
+This proves only the rehearsal. Keep the workflow out of trusted publisher bindings. The [local dry run](../tools/release/rehearse.py) requests npm provenance without producing an attestation. Under an authorized handoff, verify the release controller, signer, exact bindings and recovery access while excluding concurrent publication. Require `NPM_CONFIG_PROVENANCE=true` on the protected Nx npm publish step. Check actual distributed provenance at the next genuine release.
 
 ## From rehearsal to an authorized release
 

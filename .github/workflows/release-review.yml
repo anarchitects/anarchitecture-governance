@@ -1,6 +1,12 @@
 name: Review release source
 
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      rehearse_approvals:
+        description: Request both environment reviews without publishing or deploying
+        type: boolean
+        default: false
 
 permissions:
   actions: read
@@ -30,3 +36,29 @@ jobs:
         run: |
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           node tools/release/ci.mjs
+
+  npm-review:
+    needs: source
+    if: inputs.rehearse_approvals && github.actor_id == '5003361' && github.run_attempt == '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions: {}
+    environment:
+      name: npm-release
+      deployment: false
+    steps:
+      - name: Confirm npm review
+        run: echo "Rehearsal only for $GITHUB_SHA"
+
+  cargo-review:
+    needs: source
+    if: inputs.rehearse_approvals && github.actor_id == '5003361' && github.run_attempt == '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions: {}
+    environment:
+      name: cargo-release
+      deployment: false
+    steps:
+      - name: Confirm cargo review
+        run: echo "Rehearsal only for $GITHUB_SHA"
