@@ -58,6 +58,32 @@ test('private handoff requires the current main rule and its named human updater
   }
 });
 
+test('public readback requires the visibility change and retains all handoff checks', () => {
+  const visible = { ...repo, visibility: 'PUBLIC' };
+  assert.throws(() => verifyMain(repo, 'head', 'PUBLIC'));
+  assert.throws(() => verifyMain(visible, 'head'));
+  assert.throws(() => verifyMain({ ...repo, visibility: 'INTERNAL' }, 'head', 'INTERNAL'));
+  assert.throws(() => verifyMain(visible, 'old', 'PUBLIC'));
+  assert.throws(() => verifyMain({ ...visible, autoMergeAllowed: true }, 'head', 'PUBLIC'));
+  const report = inspectControls(
+    { commit: 'head' },
+    (path) => {
+      if (path === 'environments?per_page=100') return { total_count: 0, environments: [] };
+      throw new Error('inaccessible');
+    },
+    () => visible,
+    'PUBLIC',
+  );
+  assert.equal(report.expectedVisibility, 'PUBLIC');
+  assert.equal(report.verified.main.visibility, 'PUBLIC');
+  assert.deepEqual(Object.keys(report.failures).sort(), [
+    'cargo-release',
+    'ci',
+    'npm-release',
+    'tags',
+  ]);
+});
+
 function environment(name) {
   return {
     name,

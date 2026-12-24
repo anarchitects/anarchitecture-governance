@@ -34,10 +34,15 @@ function readBranch() {
   return result.data.repository;
 }
 
-export function verifyMain(repo, commit) {
+export function verifyMain(repo, commit, expectedVisibility = 'PRIVATE') {
   assert.equal(repo.nameWithOwner, repository);
   assert.equal(repo.databaseId, 1504214098);
-  assert.equal(repo.visibility, 'PRIVATE', 'Reconcile visibility before using the private profile');
+  assert.ok(['PRIVATE', 'PUBLIC'].includes(expectedVisibility), 'Unknown visibility expectation');
+  assert.equal(
+    repo.visibility,
+    expectedVisibility,
+    'Expected ' + expectedVisibility + ' repository',
+  );
   assert.equal(repo.autoMergeAllowed, false, 'Require manual merges');
   const branch = repo.defaultBranchRef;
   assert.equal(branch.name, 'main');
@@ -109,7 +114,12 @@ export function verifyEnvironment(name, listing, read) {
   return { reviewer: owner.login, branch: policy.name };
 }
 
-export function inspectControls(source, read = github, branch = readBranch) {
+export function inspectControls(
+  source,
+  read = github,
+  branch = readBranch,
+  expectedVisibility = 'PRIVATE',
+) {
   const verified = {};
   const failures = {};
   function check(name, run) {
@@ -133,12 +143,20 @@ export function inspectControls(source, read = github, branch = readBranch) {
     return listing.total_count;
   });
   // Recheck the integrated revision after the other requests.
-  check('main', () => verifyMain(branch(), source.commit));
-  return { source, verified, failures };
+  check('main', () => verifyMain(branch(), source.commit, expectedVisibility));
+  return { source, expectedVisibility, verified, failures };
 }
 
 if (import.meta.main) {
-  const report = inspectControls(checkSource());
+  // Select the expected state explicitly. Never infer it from the live response.
+  const args = process.argv.slice(2);
+  if (args.length) assert.deepEqual(args, ['--public']);
+  const report = inspectControls(
+    checkSource(),
+    github,
+    readBranch,
+    args.length ? 'PUBLIC' : 'PRIVATE',
+  );
   console.log(JSON.stringify(report, null, 2));
   if (Object.keys(report.failures).length) process.exitCode = 1;
 }

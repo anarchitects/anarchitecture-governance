@@ -73,6 +73,11 @@
     },
     "verify-release-controls": {
       "command": "node tools/release/controls.mjs",
+      "configurations": {
+        "public": {
+          "command": "node tools/release/controls.mjs --public"
+        }
+      },
       "cache": false
     },
     "verify-release-tags": {
