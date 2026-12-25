@@ -1,10 +1,9 @@
 # Contributing to Governance Foundation
 
-Start with the [extraction plan](https://github.com/anarchitects/anarchitecture-governance/issues/2)
-and [local checks](README.md#verify-the-workspace). Keep changes limited to
-movement and verification. Necessary Core fixes go through Community first.
-Record the superseded and replacement baselines in #4, import the delta and rerun
-affected checks and final parity. Keep formatting changes separate from source movement.
+Submit Core changes here and run the [local checks](README.md#verify-the-workspace).
+Follow the [ownership boundaries](OWNERSHIP.md) established at cutover.
+Keep CLI and non-Nx integration changes in Community and Nx integration changes
+in Plugins. Do not restore a parallel Core implementation or publisher.
 
 Use a Conventional Commit PR title. For repository-wide changes use an unscoped
 header such as `build: align the workspace toolchain`. Any scope must match a name

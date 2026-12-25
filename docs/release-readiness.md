@@ -1,6 +1,6 @@
 # Governance Core release readiness
 
-**Johan accepted cutover readiness on 24 December 2026.** Follow the [decision boundaries for #6, #8 and #25](core-cutover.md#decision-boundaries). The dated rehearsals below are evidence for their recorded revisions. Reuse them unless a relevant input changes or a fresh check is mandatory. Community remains the sole publisher pending cutover. Governance publication stays disabled.
+**Johan accepted cutover readiness on 24 December 2026.** Follow the [decision boundaries for #6, #8 and #25](core-cutover.md#decision-boundaries). The dated rehearsals below are evidence for their recorded revisions. Reuse them unless a relevant input changes or a fresh check is mandatory. Community retired its Core release route in [#850](https://github.com/anarchitects/anarchitecture-community/pull/850). Governance publication stays disabled.
 
 ## Scope and preflight, 23 December 2026
 

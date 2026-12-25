@@ -1,6 +1,6 @@
 # Governance disclosure review
 
-**Governance became public on 24 December 2026.** Johan validated the refreshed clearance at the [#22 merge](https://github.com/anarchitects/anarchitecture-governance/commit/f2dad36284ee893d3f0f8a1012be2a359c24b121), authorized removal of the old dependency cache, public visibility and configuration of both reviewer environments, then validated the [configuration evidence](release-readiness.md#public-transition-before-cutover). Community remains the sole development and release source pending [cutover](core-cutover.md).
+**Governance became public on 24 December 2026.** Johan validated the refreshed clearance at the [#22 merge](https://github.com/anarchitects/anarchitecture-governance/commit/f2dad36284ee893d3f0f8a1012be2a359c24b121), authorized removal of the old dependency cache, public visibility and configuration of both reviewer environments, then validated the [configuration evidence](release-readiness.md#public-transition-before-cutover). See the [cutover record](core-cutover.md) for current ownership.
 
 ## Decision for #6
 

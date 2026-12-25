@@ -3,8 +3,8 @@
 Report vulnerabilities privately to [Johan](mailto:johan@anarchitects.dev).
 Include the commit or published package version, platform, impact and a minimal
 reproduction with secrets and private data removed. Coordinate sensitive material
-and disclosure with the maintainer. Route fixes for released Core through Community
-while it remains canonical.
+and disclosure with the maintainer. Handle fixes for released Core versions
+privately in Governance Foundation.
 
 GitHub's organization controls cover dependency alerts and Dependabot security
 updates. Renovate handles routine dependency and lockfile updates. Maintainers
