@@ -1,18 +1,18 @@
 # Governance Foundation
 
-This public repository contains Governance Core extracted from
-[Community](https://github.com/anarchitects/anarchitecture-community).
-Community remains the only development and release source until accepted cutover.
-Use the published npm package or crate for consumers.
+Governance Foundation is the sole source for Governance Core development and
+future releases. [Community](https://github.com/anarchitects/anarchitecture-community)
+maintains the CLI and non-Nx integrations. Consumers can keep their existing npm
+package or crate. Publication remains disabled under [#25](https://github.com/anarchitects/anarchitecture-governance/issues/25).
 
 The [Community baseline](docs/community-baseline.md) pins the source, published
 archives, extraction inventory and consumer checks for the move.
 The [extraction report](docs/core-extraction.md) maps the imported history,
 local differences and verification results.
 The [release readiness report](docs/release-readiness.md) covers registry history,
-private Nx and Cargo rehearsals, package documentation and pending cutover decisions.
-The [cutover plan](docs/core-cutover.md) records the consumer rehearsal,
-remaining release checks and rollback procedure for the proposed handoff.
+Nx and Cargo rehearsals and the controls for the next genuine release.
+The [cutover record](docs/core-cutover.md) covers ownership, consumer continuity
+and rollback.
 The [Core roadmap](docs/core-backlog.md) records the validated ownership plan
 and dependencies for work after cutover.
 

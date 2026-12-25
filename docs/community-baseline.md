@@ -4,7 +4,7 @@ Use the [machine-readable record](community-baseline.json) for the current input
 On 23 December 2026 both the local checkout and GitHub `main` resolved to
 [Community 9285dc5](https://github.com/anarchitects/anarchitecture-community/tree/9285dc5d9a8e96aa9554b7a58e82225b6163e37b).
 This is the initial baseline for [#4](https://github.com/anarchitects/anarchitecture-governance/issues/4).
-Community remains the only source for development and releases until Johan accepts cutover.
+This baseline predates [Community retirement](core-cutover.md). Use the pinned revision for historical checks.
 
 ## What shipped
 
