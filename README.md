@@ -13,8 +13,12 @@ The [release readiness report](docs/release-readiness.md) covers registry histor
 Nx and Cargo rehearsals and the controls for the next genuine release.
 The [cutover record](docs/core-cutover.md) covers ownership, consumer continuity
 and rollback.
-The [Core roadmap](docs/core-backlog.md) records the validated ownership plan
-and dependencies for work after cutover.
+The [Foundation roadmap](docs/core-backlog.md) connects native Rust delivery
+with executable architecture governance. [Nx Governance](docs/core-backlog.md#nx-governance)
+extends native Nx capabilities and stays in [Plugins](https://github.com/anarchitects/anarchitecture-plugins).
+The [delivery board](https://github.com/orgs/anarchitects/projects/31/views/1)
+tracks current work and the [milestone view](https://github.com/orgs/anarchitects/projects/31/views/2)
+groups issues by outcome.
 
 ## Verify the workspace
 
