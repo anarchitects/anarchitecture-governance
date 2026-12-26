@@ -1,11 +1,12 @@
 # Governance Foundation
 
-Governance Foundation is the sole source for Governance Core development and
-future releases. It also develops the [native `agov` CLI](packages/governance/cli/README.md).
+Governance Foundation maintains Governance Core, the [native agov CLI](packages/governance/cli/README.md)
+and the [JavaScript API and Node.js host](packages/governance/cli-js/README.md).
+Install native [agov 0.0.1](https://crates.io/crates/anarchitects-governance-cli/0.0.1)
+from crates.io. Existing npm commands, imports and adapter configurations still work.
 [Community](https://github.com/anarchitects/anarchitecture-community)
-maintains the npm CLI and non-Nx integrations. Consumers can keep their existing npm
-package or crate. Core publication remains disabled under [#25](https://github.com/anarchitects/anarchitecture-governance/issues/25).
-The [native CLI](docs/agov-compatibility.md#distribution-boundary) targets crates.io only.
+maintains the non-Nx integrations. Core publication remains disabled under
+[#25](https://github.com/anarchitects/anarchitecture-governance/issues/25).
 
 The [Community baseline](docs/community-baseline.md) pins the source, published
 archives, extraction inventory and consumer checks for the move.
@@ -44,6 +45,7 @@ Run the TypeScript checks and the independent Rust suite with
 yarn nx run-many -p governance-core -t build lint test typecheck
 yarn nx run governance-core-rust:cargo-test
 yarn nx run governance-cli-rust:test
+yarn nx run-many -p governance-cli -t lint test build typecheck
 ```
 
 [Core](packages/governance/core/README.md) exposes the JS implementation

@@ -1,0 +1,61 @@
+{
+  "name": "@anarchitects/governance-cli",
+  "version": "0.6.4",
+  "private": true,
+  "description": "JavaScript API, agov command and Node.js host for Governance adapters and extensions.",
+  "keywords": [
+    "cli",
+    "governance"
+  ],
+  "homepage": "https://github.com/anarchitects/anarchitecture-governance/tree/main/packages/governance/cli-js#readme",
+  "bugs": {
+    "url": "https://github.com/anarchitects/anarchitecture-governance/issues"
+  },
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/anarchitects/anarchitecture-governance.git",
+    "directory": "packages/governance/cli-js"
+  },
+  "bin": {
+    "agov": "./dist/bin/agov.js"
+  },
+  "files": [
+    "dist",
+    "!**/*.tsbuildinfo",
+    "NOTICE"
+  ],
+  "type": "module",
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    "./package.json": "./package.json",
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "dependencies": {
+    "@anarchitects/governance-core": "^0.4.5",
+    "yaml": "^2.8.1"
+  },
+  "nx": {
+    "name": "governance-cli",
+    "targets": {
+      "test": {
+        "outputs": [
+          "{projectRoot}/{options.coverage.reportsDirectory}",
+          "{projectRoot}/test-output/vitest/coverage"
+        ],
+        "options": {
+          "coverage.reportsDirectory": "../../../coverage/packages/governance/cli-js"
+        },
+        "dependsOn": [
+          "build"
+        ]
+      }
+    }
+  }
+}

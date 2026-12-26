@@ -21,7 +21,7 @@ executable and public exports determine the baseline.
   process status. Rust Core owns normalization and assessment. The native
   package has no npm, Node-API or Nx runtime dependency.
 - The [consumer checks](../tools/parity/consumers.mjs) invoke the installed
-  npm executable for TypeScript and dbt. Community's package verification
+  npm executable for TypeScript and dbt. The [host test](../packages/governance/cli-js/src/cli-boundary.spec.ts)
   checks the binary and public entry point. The Community and Plugins package
   search found boundary tests and compatibility inventories, with no external
   production imports of the CLI in those trees. Downstream users can still
@@ -35,7 +35,7 @@ executable and public exports determine the baseline.
 
 ## Migration and known differences
 
-Install from source in an isolated prefix. Run both binaries against the same
+Install the crate in an isolated prefix. Run both binaries against the same
 inputs and compare JSON, diagnostics and exit status. Change the executable
 path in automation once the relevant results agree. Keep the npm command
 available for rollback. Neither `npx agov` nor existing JavaScript imports
@@ -79,12 +79,11 @@ Core. With locked dependencies available, the native suite alone runs with
 `cargo test --frozen -p anarchitects-governance-cli`.
 
 For the optional reference comparison, point `NPM_AGOV` at the trusted
-0.6.1 executable installed separately and `COMMUNITY` at a checkout containing
-the release fixtures. No sibling repository is required for normal tests.
+0.6.1 executable installed separately. The fixtures live with the npm host.
 
 ```sh
 python3 tools/parity/cli.py target/debug/agov "$NPM_AGOV" \
-  "$COMMUNITY/packages/governance/cli/tests/fixtures/standalone-cli/non-nx"
+  packages/governance/cli-js/tests/fixtures/standalone-cli/non-nx
 ```
 
 The initial comparison matched 57 JSON results, streams and exit codes across
@@ -148,7 +147,16 @@ Follow the [release controls](release-readiness.md#from-rehearsal-to-an-authoriz
 for the signed record and separate owner decisions on the tag and first upload.
 After publication, verify the registry archive, rendered README and fresh install.
 
-Consider standalone archives for consumers without Rust after
-each requested platform is qualified. Preserve the existing npm channel for
-programmatic users and integrations. Retiring the Community CLI requires
-verified migration of remaining consumers and an agreed ownership transition.
+## npm maintenance
+
+Governance maintains [the Node.js host and API](../packages/governance/cli-js/README.md)
+from [Community 0.6.4 source](https://github.com/anarchitects/anarchitecture-community/tree/db7c91854ea7eebf8ed3983cf8e99e9deff476ab/packages/governance/cli).
+The published [npm 0.6.1 package](https://www.npmjs.com/package/@anarchitects/governance-cli/v/0.6.1)
+remains available for imports, adapter execution and rollback. Later source versions
+and their history stay in Community. Continue that version line on the next authorized
+npm release. This transfer neither releases 0.6.4 nor changes npm access.
+
+Use the [native 0.0.1 crate](https://crates.io/crates/anarchitects-governance-cli/0.0.1)
+for standalone execution. To revert an invocation, call the existing local npm
+command and keep the same input documents. The two distributions have independent
+versions and both install a command named `agov`.

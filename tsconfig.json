@@ -5,6 +5,9 @@
   "references": [
     {
       "path": "./packages/governance/core"
+    },
+    {
+      "path": "./packages/governance/cli-js"
     }
   ]
 }
