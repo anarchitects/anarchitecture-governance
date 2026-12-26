@@ -2,6 +2,7 @@
 mod wire;
 pub use wire::EvaluationError;
 pub mod assessment;
+pub mod composition;
 pub mod exceptions;
 pub mod handoff;
 pub mod metrics;

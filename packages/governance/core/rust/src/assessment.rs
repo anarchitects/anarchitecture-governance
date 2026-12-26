@@ -241,6 +241,25 @@ pub fn assess_policy(input: &Value, workspace: &Value) -> Result<Value, Evaluati
     )
 }
 
+pub(crate) fn graph_snapshot(workspace: &Value, extracted_at: &str) -> Value {
+    let nodes: Vec<_> = list(&workspace["nodes"])
+        .iter()
+        .map(|n| {
+            let mut item = pick(n, &["id"]);
+            let classification = &n["classification"];
+            let domain = classification
+                .get("domain")
+                .filter(|v| !v.is_null())
+                .unwrap_or(&classification["scope"]);
+            if !string(domain).is_empty() {
+                item["domain"] = domain.clone()
+            }
+            item
+        })
+        .collect();
+    json!({"extractedAt":extracted_at,"nodes":nodes,"relations":workspace["relations"]})
+}
+
 /// Build signals from the active built-ins and conformance findings after rule callbacks.
 pub fn assessment_signals(
     input: &Value,
@@ -251,22 +270,7 @@ pub fn assessment_signals(
     let violations = list(&application["activePolicyViolations"]);
     let mut snapshot = input["graphSnapshot"].clone();
     if snapshot.is_null() {
-        let nodes: Vec<_> = list(&workspace["nodes"])
-            .iter()
-            .map(|n| {
-                let mut item = pick(n, &["id"]);
-                let classification = &n["classification"];
-                let domain = classification
-                    .get("domain")
-                    .filter(|v| !v.is_null())
-                    .unwrap_or(&classification["scope"]);
-                if !string(domain).is_empty() {
-                    item["domain"] = domain.clone()
-                }
-                item
-            })
-            .collect();
-        snapshot = json!({"extractedAt":now(),"nodes":nodes,"relations":workspace["relations"]});
+        snapshot = graph_snapshot(workspace, &now());
     }
     let mut signals = graph_signals(
         &snapshot,
