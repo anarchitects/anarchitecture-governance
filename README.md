@@ -5,7 +5,9 @@ and the [JavaScript API and Node.js host](packages/governance/cli-js/README.md).
 Install native [agov 0.0.1](https://crates.io/crates/anarchitects-governance-cli/0.0.1)
 from crates.io. Existing npm commands, imports and adapter configurations still work.
 [Community](https://github.com/anarchitects/anarchitecture-community)
-maintains the non-Nx integrations. Core publication remains disabled under
+maintains the existing non-Nx integrations. The [native dbt integration](packages/governance/dbt)
+is under development in [#34](https://github.com/anarchitects/anarchitecture-governance/issues/34).
+Core publication remains disabled under
 [#25](https://github.com/anarchitects/anarchitecture-governance/issues/25).
 
 The [Community baseline](docs/community-baseline.md) pins the source, published
@@ -45,6 +47,7 @@ Run the TypeScript checks and the independent Rust suite with
 yarn nx run-many -p governance-core -t build lint test typecheck
 yarn nx run governance-core-rust:cargo-test
 yarn nx run governance-cli-rust:test
+yarn nx run governance-dbt-rust:test
 yarn nx run-many -p governance-cli -t lint test build typecheck
 ```
 

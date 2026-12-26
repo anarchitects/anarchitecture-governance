@@ -1,16 +1,25 @@
 # Contributing to Governance Foundation
 
-Submit Core, native agov and npm CLI changes here and run the [local checks](README.md#verify-the-workspace).
+Submit Core, native agov, npm CLI and native dbt changes here and run the [local checks](README.md#verify-the-workspace).
 Use `governance-cli` for the JavaScript API and Node.js host.
 Follow the [ownership boundaries](OWNERSHIP.md) established at cutover.
-Keep non-Nx integrations in Community and Nx integration in Plugins.
+Community maintains the existing non-Nx integrations during migration. Plugins maintains Nx integration.
+
+Keep each native ecosystem integration in a sibling library under
+`packages/governance/`. Its adapter extracts facts and its extension interprets
+them. Keep both modules and their fixtures together, as in
+[`dbt/`](packages/governance/dbt) for [#34](https://github.com/anarchitects/anarchitecture-governance/issues/34).
+The generic CLI composes integrations through their public APIs. Integrations
+must work without the CLI, and Core stays technology-neutral. A separate
+workspace library does not require independent publication.
 
 Use a Conventional Commit PR title. For repository-wide changes use an unscoped
 header such as `build: align the workspace toolchain`. Any scope must match a name
 from `yarn nx show projects`. The allowed types and bumps live in `nx.json`.
-Use `init(governance-cli-rust)` for the native CLI until its first release.
-It carries no version bump or breaking change. Both Core packages have shipped
-and cannot use `init`. CI checks the title
+Use `init(governance-dbt-rust)` for the unreleased native dbt integration.
+It carries no version bump or breaking change. Core and both CLI distributions
+have shipped and cannot use `init`. Use `governance-cli-rust` for native CLI changes.
+CI checks the title
 and the resulting main commit. For a history-preserving GitHub merge, keep
 the Conventional Commit title in the first paragraph below the generated
 merge subject. Run `yarn nx format:write --all` for Oxfmt,

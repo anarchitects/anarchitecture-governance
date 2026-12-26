@@ -43,6 +43,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "anarchitects-governance-dbt"
+version = "0.0.1"
+dependencies = [
+ "anarchitects-governance-core",
+ "icu_collator",
+ "serde_json",
+ "serde_yaml_ng",
+]
+
+[[package]]
 name = "android_system_properties"
 version = "0.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"

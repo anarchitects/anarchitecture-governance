@@ -70,7 +70,8 @@ with tempfile.TemporaryDirectory(prefix="core-invalidation-") as directory:
     rust.write_text(edited)
     affected = json.loads(yarn("nx", "show", "projects", "--affected", "--files=" +
                                str(rust.relative_to(work)), "--json"))
-    check(sorted(affected) == ["governance-cli", "governance-cli-rust", "governance-core", "governance-core-napi", "governance-core-rust"], affected)
+    check(sorted(affected) == ["governance-cli", "governance-cli-rust", "governance-core",
+                               "governance-core-napi", "governance-core-rust", "governance-dbt-rust"], affected)
     changed, _ = pack("parity-probe")
     check([a != b for a, b in zip(initial, changed)] == [True, True, False, False, True], changed)
     print("Rust change reached rlib, addon, archive and installed native call. JS stayed unchanged.")
