@@ -28,7 +28,8 @@
     "vitest": "4.1.12"
   },
   "resolutions": {
-    "minimatch@npm:11.0.8": "11.0.21"
+    "minimatch@npm:11.0.8": "11.0.21",
+    "readdir-glob/minimatch@npm:^10.2.2": "11.0.23"
   },
   "packageManager": "yarn@4.19.0"
 }
