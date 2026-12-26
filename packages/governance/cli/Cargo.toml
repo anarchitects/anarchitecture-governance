@@ -2,6 +2,10 @@
 name = "anarchitects-governance-cli"
 version = "0.0.1"
 description = "Standalone agov command-line host for Governance Core"
+readme = "README.md"
+keywords = ["governance", "architecture", "cli"]
+categories = ["command-line-utilities", "development-tools"]
+include = ["src/**", "tests/**", "README.md", "CHANGELOG.md", "LICENSE", "NOTICE", "Cargo.toml"]
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
@@ -13,6 +17,6 @@ name = "agov"
 path = "src/main.rs"
 
 [dependencies]
-anarchitects-governance-core = { path = "../core/rust" }
+anarchitects-governance-core = { path = "../core/rust", version = "=0.0.1" }
 serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
 serde_yaml_ng = "0.10"
