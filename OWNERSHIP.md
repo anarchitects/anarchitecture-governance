@@ -13,4 +13,6 @@ Governance develops the [native CLI](packages/governance/cli/README.md) under
 [#33](https://github.com/anarchitects/anarchitecture-governance/issues/33).
 Community retains the npm CLI, its JavaScript API and non-Nx integrations.
 Plugins retains Nx integration.
-Publication remains disabled under [#25](https://github.com/anarchitects/anarchitecture-governance/issues/25).
+Core publication remains disabled under [#25](https://github.com/anarchitects/anarchitecture-governance/issues/25).
+The native CLI targets crates.io only. Johan must authorize its first
+publication separately from the release tag.

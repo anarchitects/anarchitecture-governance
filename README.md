@@ -4,7 +4,8 @@ Governance Foundation is the sole source for Governance Core development and
 future releases. It also develops the [native `agov` CLI](packages/governance/cli/README.md).
 [Community](https://github.com/anarchitects/anarchitecture-community)
 maintains the npm CLI and non-Nx integrations. Consumers can keep their existing npm
-package or crate. Publication remains disabled under [#25](https://github.com/anarchitects/anarchitecture-governance/issues/25).
+package or crate. Core publication remains disabled under [#25](https://github.com/anarchitects/anarchitecture-governance/issues/25).
+The [native CLI](docs/agov-compatibility.md#distribution-boundary) targets crates.io only.
 
 The [Community baseline](docs/community-baseline.md) pins the source, published
 archives, extraction inventory and consumer checks for the move.
