@@ -9,5 +9,8 @@ records these assignments. [ADR-0023](https://github.com/anarchitects/anarchitec
 sets the placement conditions. [Community retired its Core implementation](https://github.com/anarchitects/anarchitecture-community/pull/850).
 Johan’s [handoff decision](docs/core-cutover.md) assigns Core development and
 future releases solely to Governance effective 24 December 2026.
-Community retains the CLI and non-Nx integrations. Plugins retains Nx integration.
+Governance develops the [native CLI](packages/governance/cli/README.md) under
+[#33](https://github.com/anarchitects/anarchitecture-governance/issues/33).
+Community retains the npm CLI, its JavaScript API and non-Nx integrations.
+Plugins retains Nx integration.
 Publication remains disabled under [#25](https://github.com/anarchitects/anarchitecture-governance/issues/25).

@@ -1,5 +1,9 @@
 [workspace]
-members = ["packages/governance/core/rust", "packages/governance/core/bindings/napi"]
+members = [
+  "packages/governance/core/rust",
+  "packages/governance/core/bindings/napi",
+  "packages/governance/cli",
+]
 default-members = ["packages/governance/core/rust"]
 resolver = "3"
 

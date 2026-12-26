@@ -1,4 +1,9 @@
-import { readCachedProjectGraph, readJsonFile, workspaceRoot } from '@nx/devkit';
+import {
+  type TargetConfiguration,
+  readCachedProjectGraph,
+  readJsonFile,
+  workspaceRoot,
+} from '@nx/devkit';
 import { readFileMapCache } from '@nx/devkit/internal';
 import { findNpmDependencies } from '@nx/js/internal';
 import assert from 'node:assert/strict';
@@ -12,6 +17,7 @@ const config = readJsonFile('nx.json');
 const core = 'governance-core';
 const rust = core + '-rust';
 const napi = core + '-napi';
+const cli = 'governance-cli-rust';
 const root = 'packages/governance/core';
 
 test('workspace verification cannot succeed with missing tasks or split Nx runtimes', () => {
@@ -66,14 +72,27 @@ function checkCommit(message: string, push = false) {
   const [, type, scope] = parsed;
   assert.ok(Object.hasOwn(config.release.conventionalCommits.types, type), 'Unknown commit type');
   if (scope) assert.ok(Object.hasOwn(graph.nodes, scope), 'Use the exact Nx project name');
-  // No new distributable is being initialized. Both Core lines are already released.
-  assert.notEqual(type, 'init', 'No unreleased packages in scope');
+  if (type === 'init') {
+    assert.equal(scope, cli, 'Only the native CLI is unreleased');
+    assert.ok(!parsed[3] && !/^BREAKING[ -]CHANGE:/m.test(header), 'init cannot be breaking');
+  } else {
+    assert.notEqual(scope, cli, 'Use init for the unreleased native CLI');
+  }
 }
 
 test('Conventional Commit scopes use the resolved graph', () => {
   checkCommit('build: update toolchain');
   checkCommit('test(workspace-checks): exercise graph');
-  for (const header of ['fix(core-directory): bad scope', 'other: unknown', 'init: reset Core']) {
+  checkCommit('init(governance-cli-rust): build agov');
+  for (const header of [
+    'fix(core-directory): bad scope',
+    'other: unknown',
+    'init: reset Core',
+    'init(governance-core-rust): reset Core',
+    'feat(governance-cli-rust): bump CLI',
+    'init(governance-cli-rust)!: break CLI',
+    'init(governance-cli-rust): CLI\n\nBREAKING CHANGE: reset',
+  ]) {
     assert.throws(() => checkCommit(header));
   }
   const merge = 'Merge pull request #11 from anarchitects:docs/4-community-baseline\n\n';
@@ -90,12 +109,13 @@ test('Cargo membership agrees with the Nx graph and the Core package contract', 
       encoding: 'utf8',
     }),
   );
-  assert.equal(metadata.workspace_members.length, 2);
+  assert.equal(metadata.workspace_members.length, 3);
   assert.deepEqual(metadata.workspace_default_members, [
     metadata.packages.find((p: { name: string }) => p.name === 'anarchitects-governance-core').id,
   ]);
   for (const [name, version] of [
     ['anarchitects-governance-core', '0.0.1'],
+    ['anarchitects-governance-cli', '0.0.1'],
     ['anarchitects-governance-core-napi', '0.0.0'],
   ]) {
     const member = metadata.packages.find((p: { name: string }) => p.name === name);
@@ -148,6 +168,26 @@ test('Cargo membership agrees with the Nx graph and the Core package contract', 
   assert.deepEqual(local(core), [napi]);
   assert.deepEqual(local(napi), [rust]);
   assert.deepEqual(local(rust), []);
+  assert.deepEqual(local(cli), [rust]);
+  const binary = graph.nodes[cli].data;
+  assert.equal(binary.root, 'packages/governance/cli');
+  for (const action of ['build-release', 'check', 'lint', 'format']) {
+    const target = binary.targets?.['cargo-' + action];
+    assert.equal(target?.executor, '@anarchitects/nx-rust:cargo');
+    assert.equal(target?.cache, false);
+  }
+  assert.deepEqual(binary.targets?.test.dependsOn, ['cargo-test', 'cargo-format', 'cargo-lint']);
+  // Cargo compiles Core directly. Its separate staged producer requires the Apple SDK.
+  for (const action of ['build', 'test']) {
+    const target: TargetConfiguration | undefined = binary.targets?.['cargo-' + action];
+    assert.equal(
+      target?.options?.command,
+      `cargo ${action} --frozen -p anarchitects-governance-cli`,
+    );
+    assert.equal(target?.cache, false);
+    assert.deepEqual(target?.dependsOn ?? [], []);
+  }
+  assert.equal(config.release.conventionalCommits.types.init.semverBump, 'none');
 
   // Oxlint does not parse package.json. Use the same Nx resolver as dependency-checks.
   // Core currently has no npm runtime dependencies, declared or inferred.
@@ -198,5 +238,38 @@ test('Core keeps the canonical model independent of integrations and workspace c
       /\b(?:projectId|targetProjectId|relatedProjectIds|affectedProjects|projectOverrides|ProjectNameConventionOptions|ProjectRootConventionOptions)\b/,
     ])
       assert.doesNotMatch(source, forbidden, file);
+  }
+});
+
+test('Core and agov compatibility covers each supported host and Node LTS engine', () => {
+  const { parse } = createRequire(require.resolve('nx/package.json'))('yaml');
+  const workflow = parse(readFileSync('.github/workflows/compatibility.yml', 'utf8'));
+  assert.deepEqual(workflow.permissions, { contents: 'read' });
+  assert.equal(workflow.env.NX_NO_CLOUD, 'true');
+  const job = workflow.jobs.compatibility;
+  const rows: { os: string; arch: string; runner: string }[] = job.strategy.matrix.include;
+  assert.equal(job.strategy['fail-fast'], false);
+  assert.equal(rows.length, 6);
+  assert.equal(new Set(rows.map((row) => row.runner)).size, 6);
+  for (const os of ['linux', 'darwin', 'win32']) {
+    assert.deepEqual(
+      rows
+        .filter((row) => row.os === os)
+        .map((row) => row.arch)
+        .sort(),
+      ['arm64', 'x64'],
+    );
+  }
+  for (const major of [22, 24, 26]) {
+    const setup = job.steps.find((step: { id?: string }) => step.id === 'node' + major);
+    assert.equal(setup.with['node-version'], major + '.x');
+    assert.equal(setup.with.architecture, '${{ matrix.arch }}');
+    assert.ok(
+      job.steps.some(
+        (step: { run?: string }) =>
+          step.run ===
+          'node tools/parity/compatibility.mjs ${{ matrix.os }} ${{ matrix.arch }} ' + major,
+      ),
+    );
   }
 });

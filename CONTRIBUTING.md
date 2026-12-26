@@ -1,14 +1,16 @@
 # Contributing to Governance Foundation
 
-Submit Core changes here and run the [local checks](README.md#verify-the-workspace).
+Submit Core and native `agov` changes here and run the [local checks](README.md#verify-the-workspace).
 Follow the [ownership boundaries](OWNERSHIP.md) established at cutover.
-Keep CLI and non-Nx integration changes in Community and Nx integration changes
+Keep npm CLI and non-Nx integration changes in Community and Nx integration changes
 in Plugins. Do not restore a parallel Core implementation or publisher.
 
 Use a Conventional Commit PR title. For repository-wide changes use an unscoped
 header such as `build: align the workspace toolchain`. Any scope must match a name
 from `yarn nx show projects`. The allowed types and bumps live in `nx.json`.
-Both Core packages have shipped, so `init` does not apply. CI checks the title
+Use `init(governance-cli-rust)` for the native CLI until its first release.
+It carries no version bump or breaking change. Both Core packages have shipped
+and cannot use `init`. CI checks the title
 and the resulting main commit. For a history-preserving GitHub merge, keep
 the Conventional Commit title in the first paragraph below the generated
 merge subject. Run `yarn nx format:write --all` for Oxfmt,
