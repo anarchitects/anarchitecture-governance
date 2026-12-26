@@ -1,9 +1,11 @@
 # Migrating dbt Governance checks
 
 Keep the current installation available while comparing the same artifacts and
-policy. The native integration is available from source. The published
-`agov` 0.0.1 predates the integration protocol. The published Python host
-0.0.10 still uses Node.js.
+policy. Install the [dbt adapter](https://crates.io/crates/anarchitects-governance-dbt/0.0.1)
+separately. Native integration starts with `agov` 0.0.2 or Python host 0.0.11.
+Check [crates.io](https://crates.io/crates/anarchitects-governance-cli) or
+[PyPI](https://pypi.org/project/anarchitecture-dbt-governance/) before switching.
+CLI 0.0.1 predates the integration protocol. Python 0.0.10 uses Node.js.
 
 ## Choose a consumer path
 
@@ -160,10 +162,9 @@ troubleshooting.
 
 ## Release and retirement status
 
-Keep the existing consumers and publishing paths available. The runtime
-and adapter crates are unpublished. The CLI needs a registry-resolvable
-runtime for its next crates.io release. The Python wheel embeds the library
-and requires a separately available adapter. Keep the binding private.
+The CLI uses the [published runtime](https://crates.io/crates/anarchitects-governance-runtime/0.0.1).
+The Python wheel embeds the library through a private binding. Each
+[host release](host-releases.md) can proceed independently.
 
 Verify clean installs from each authorized distribution before switching
 that consumer. Preserve version and tag history. Keep one publisher for the

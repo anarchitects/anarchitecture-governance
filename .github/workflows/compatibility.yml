@@ -94,21 +94,16 @@ jobs:
       - name: Test and install the agov crate and build the test-only Core binding
         id: native
         run: |
-          # Exercise registry Core and the packaged, unpublished runtime outside the workspace.
-          crate=anarchitects-governance-cli-0.0.1
-          runtime=anarchitects-governance-runtime-0.0.1
+          # Test the archive against the published Core and runtime on every host.
           temp=$(cd "$RUNNER_TEMP" && pwd)
-          cargo package --locked -p anarchitects-governance-runtime --no-verify
-          cargo package --locked -p anarchitects-governance-cli --no-verify --config 'patch.crates-io.anarchitects-governance-runtime.path="packages/governance/runtime"'
-          for package in "$runtime" "$crate"; do
-            tar -xzf "target/package/$package.crate" -C "$temp"
-          done
+          cargo package --locked -p anarchitects-governance-cli --no-verify
+          crate=$(basename target/package/anarchitects-governance-cli-*.crate .crate)
+          tar -xzf "target/package/$crate.crate" -C "$temp"
           (
             out="$PWD/target"
             cd "$temp"
-            patch="patch.crates-io.anarchitects-governance-runtime.path=\"$runtime\""
-            cargo test --locked --config "$patch" --manifest-path "$crate/Cargo.toml" --target-dir "$out"
-            cargo install --frozen --config "$patch" --path "$crate" --root agov --target-dir "$out"
+            cargo test --locked --manifest-path "$crate/Cargo.toml" --target-dir "$out"
+            cargo install --frozen --path "$crate" --root agov --target-dir "$out"
           )
           # Install the optional process separately, after the standalone CLI.
           cargo install --frozen --path packages/governance/dbt --root "$RUNNER_TEMP/dbt" --target-dir target

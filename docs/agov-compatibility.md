@@ -29,7 +29,7 @@ executable and public exports determine the baseline.
   `runAgovCli`, parsing and resolution helpers, workspace and profile loaders,
   failure classes, exit constants and TypeScript types. Keep that route for
   in-process consumers, injected adapters, callbacks and executable extensions.
-- The published Python dbt host retains its pinned npm runtime. The
+- Python dbt host 0.0.10 retains its pinned npm runtime. The
   [standalone Python host](../packages/governance/host-dbt/README.md)
   embeds the shared Rust runtime through PyO3 and supports explicit rollback.
   Neither host requires the other. Nx integration stays in Plugins.
@@ -189,9 +189,9 @@ Both produced the same node IDs as the dbt CLI assessment.
 
 The [compatibility workflow](../.github/workflows/compatibility.yml) checks
 Linux, macOS and Windows on x64 and ARM64. Each of the six runners tests the
-Rust Core and CLI packages together, then unpacks the CLI and runtime crates
-outside the workspace. A local Cargo patch selects the packaged runtime
-while keeping Core on the registry. The job tests and installs `agov`, installs
+Rust Core and CLI packages together, then unpacks the CLI crate outside the
+workspace. Cargo resolves Core and the runtime from crates.io.
+The job tests and installs `agov`, installs
 the dbt process separately from source and builds
 a temporary Node-API binding from source. Node.js [LTS lines](https://github.com/nodejs/Release#release-schedule)
 22, 24 and 26 each run against the same binaries on that host. Each step
@@ -217,12 +217,8 @@ the local Core path for development and pins the packaged CLI to
 The first CLI release uses its own tag (`governance-cli-rust@0.0.1`).
 Only the CLI manifest permits publication to crates.io. Packaging directly
 from the reviewed commit preserves the Git revision in the archive.
-No CI job tags or uploads the crate.
-
-The current source CLI also depends on the unpublished runtime. The
-workflow patch verifies package contents locally. A new crates.io release
-requires a resolvable runtime dependency. Once available, rehearse from a
-clean checkout without publishing credentials.
+CLI 0.0.2 adds [runtime 0.0.1](https://crates.io/crates/anarchitects-governance-runtime/0.0.1).
+Rehearse from a clean checkout without publishing credentials.
 
 ```sh
 cargo publish --dry-run --locked --registry crates-io -p anarchitects-governance-cli
@@ -230,8 +226,8 @@ cargo publish --dry-run --locked --registry crates-io -p anarchitects-governance
 
 Compare the archive with the reviewed source, then install it outside the
 workspace and run the [quick start](../packages/governance/cli/README.md#check-a-workspace).
-Follow the [release controls](release-readiness.md#from-rehearsal-to-an-authorized-release)
-for the signed record and separate owner decisions on the tag and first upload.
+Follow the [host release guide](host-releases.md) for the signed record and
+protected upload.
 After publication, verify the registry archive, rendered README and fresh install.
 
 ## npm maintenance
@@ -243,7 +239,7 @@ remains available for imports, adapter execution and rollback. Later source vers
 and their history stay in Community. Continue that version line on the next authorized
 npm release. This transfer neither releases 0.6.4 nor changes npm access.
 
-Use the [native 0.0.1 crate](https://crates.io/crates/anarchitects-governance-cli/0.0.1)
+Use the [native crate](https://crates.io/crates/anarchitects-governance-cli)
 for standalone execution. To revert an invocation, call the existing local npm
 command and keep the same input documents. The two distributions have independent
 versions and both install a command named `agov`.

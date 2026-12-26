@@ -30,9 +30,9 @@ workspace library does not require independent publication.
 Use a Conventional Commit PR title. For repository-wide changes use an unscoped
 header such as `build: align the workspace toolchain`. Any scope must match a name
 from `yarn nx show projects`. The allowed types and bumps live in `nx.json`.
-Use `init(governance-dbt-rust)` or `init(governance-runtime-rust)` for the
-unreleased integration or runtime. The `init` type carries no version bump or breaking change. Core and both CLI distributions
-have shipped and cannot use `init`. Use `governance-cli-rust` for native CLI changes.
+All current public packages have shipped. Reserve `init` for the history of
+unreleased projects. Use `governance-cli-rust` for native CLI changes and
+`governance-host-dbt` for the Python host.
 CI checks the title
 and the resulting main commit. For a history-preserving GitHub merge, keep
 the Conventional Commit title in the first paragraph below the generated
@@ -71,9 +71,10 @@ each distribution at its next planned release.
 
 ## Release boundary
 
-This repository selects no projects for release. No CI job tags or publishes.
-Keep independent npm and Cargo versions, existing public identities and reachable
-tags. Follow the [release rehearsal and recovery guide](docs/release-readiness.md).
+Automatic releases stay disabled. The [manual host workflow](docs/host-releases.md)
+publishes one reviewed CLI or Python distribution per authorized run. It cannot
+create tags. Keep independent versions, existing public identities and reachable
+tags. For Core follow the [release rehearsal and recovery guide](docs/release-readiness.md).
 Verify the historical changes and a no-op against the current admitted baseline
 before enabling release selection. Nx Conventional Commits drive versions
 and changelogs. On 0.x, fixes and features bump patch and breaking changes bump minor.

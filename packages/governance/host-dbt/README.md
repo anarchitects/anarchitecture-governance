@@ -8,14 +8,14 @@ to run checks without installing `agov`, dbt, Node.js, npm, Nx or Rust.
 
 ## Install the Python host and adapter
 
-**Preview of 0.0.11.** The released Python 0.0.10 uses Node.js.
-Use the following commands once the [PyPI package](https://pypi.org/project/anarchitecture-dbt-governance/)
-and the separate adapter on crates.io offer the versions shown. Until
-then, keep your current installation or try the
-[source builds](https://github.com/anarchitects/anarchitecture-governance/blob/main/docs/dbt-migration.md#try-the-source-builds)
-in isolation.
+Version 0.0.11 switches from Node.js to the native runtime by default.
+Check the [PyPI release history](https://pypi.org/project/anarchitecture-dbt-governance/#history)
+before upgrading. Until 0.0.11 appears there, keep your existing 0.0.10
+installation. The [dbt adapter](https://crates.io/crates/anarchitects-governance-dbt/0.0.1)
+is distributed separately on crates.io.
 
-Use Python 3.9 or later in the 3.x series. These POSIX commands create a
+Use CPython 3.9 or later in the 3.x series. The native wheels target
+Linux (glibc 2.28+), macOS and Windows on x64 and ARM64. These POSIX commands create a
 virtual environment and install a matching wheel. Cargo and Rust 1.100.1
 with a linker are needed to compile the adapter. If your operator supplies
 one, skip the Cargo command and set the variable to its absolute path.
@@ -170,7 +170,7 @@ To roll back to the published pair, run your previous Python 0.0.10
 executable with its pinned npm runtime 0.1.8. Use a real installation
 directory for the pinned runtime. The legacy executable can return empty
 output through a symlink. For an existing Community
-source installation with the pinned 0.1.9 runtime cache, this candidate
+source installation with the pinned 0.1.9 runtime cache, version 0.0.11
 also supports explicit legacy mode using Node.js 20–24.
 
 ```sh
@@ -199,7 +199,8 @@ and supports `agov.integration/1`. If a check reports a missing manifest,
 verify the project and target directories or pass an existing artifact.
 For a protocol mismatch, restore the previous compatible adapter or host.
 
-Adapted from the [Community Python host](https://github.com/anarchitects/anarchitecture-community/tree/1e2e29ba7e5283fff1a0ceb30391b436e1075d93/packages/governance/host-dbt).
+See the [Python changelog](https://github.com/anarchitects/anarchitecture-governance/blob/main/packages/governance/host-dbt/CHANGELOG.md)
+and the [original Community host](https://github.com/anarchitects/anarchitecture-community/tree/1e2e29ba7e5283fff1a0ceb30391b436e1075d93/packages/governance/host-dbt).
 See LICENSE and NOTICE for Apache-2.0 terms and attribution. Report
 issues in [Governance](https://github.com/anarchitects/anarchitecture-governance/issues)
 and follow the [security policy](https://github.com/anarchitects/anarchitecture-governance/blob/main/SECURITY.md)

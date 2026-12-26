@@ -77,31 +77,25 @@ function checkCommit(message: string, push = false) {
   const [, type, scope] = parsed;
   assert.ok(Object.hasOwn(config.release.conventionalCommits.types, type), 'Unknown commit type');
   if (scope) assert.ok(Object.hasOwn(graph.nodes, scope), 'Use the exact Nx project name');
-  const unreleased = scope === dbt || scope === runtime;
-  if (type === 'init') {
-    assert.ok(unreleased, 'Use init only for unreleased projects');
-    assert.ok(!parsed[3] && !/^BREAKING[ -]CHANGE:/m.test(header), 'init cannot be breaking');
-  } else {
-    assert.ok(!unreleased, 'Use init for an unreleased project');
-  }
+  assert.notEqual(type, 'init', 'All current public packages have shipped');
 }
 
 test('Conventional Commit scopes use the resolved graph', () => {
   checkCommit('build: update toolchain');
   checkCommit('test(workspace-checks): exercise graph');
   checkCommit('feat(governance-cli-rust): render results');
-  checkCommit('init(governance-runtime-rust): share native composition');
+  checkCommit('feat(governance-runtime-rust): share native composition');
   checkCommit('feat(governance-host-dbt): embed runtime');
-  checkCommit('init(governance-dbt-rust): extract and normalize dbt artifacts');
+  checkCommit('fix(governance-dbt-rust): normalize dbt artifacts');
   for (const header of [
     'fix(core-directory): bad scope',
     'other: unknown',
     'init: reset Core',
-    'feat(governance-runtime-rust): bump runtime',
+    'init(governance-runtime-rust): reset runtime',
     'init(governance-core-rust): reset Core',
     'init(governance-cli-rust): reset native CLI',
     'init(governance-cli): reset npm CLI',
-    'feat(governance-dbt-rust): bump dbt',
+    'init(governance-dbt-rust): reset dbt',
     'init(governance-dbt-rust)!: break dbt',
     'init(governance-dbt-rust): dbt\n\nBREAKING CHANGE: reset',
   ]) {
@@ -127,7 +121,7 @@ test('Cargo membership agrees with the Nx graph and the Core package contract', 
   ]);
   for (const [name, version] of [
     ['anarchitects-governance-core', '0.0.1'],
-    ['anarchitects-governance-cli', '0.0.1'],
+    ['anarchitects-governance-cli', '0.0.2'],
     ['anarchitects-governance-dbt', '0.0.1'],
     ['anarchitects-governance-runtime', '0.0.1'],
     ['anarchitects-governance-host-dbt', '0.0.11'],
@@ -277,6 +271,35 @@ test('Core keeps the canonical model independent of integrations and workspace c
       /\b(?:projectId|targetProjectId|relatedProjectIds|affectedProjects|projectOverrides|ProjectNameConventionOptions|ProjectRootConventionOptions)\b/,
     ])
       assert.doesNotMatch(source, forbidden, file);
+  }
+});
+
+test('Host publication is manual and only the protected upload can request OIDC', () => {
+  const { parse } = createRequire(require.resolve('nx/package.json'))('yaml');
+  const workflow = parse(readFileSync('.github/workflows/publish-host.yml', 'utf8'));
+  assert.deepEqual(Object.keys(workflow.on), ['workflow_dispatch']);
+  const inputs = workflow.on.workflow_dispatch.inputs;
+  assert.equal(inputs.publish.default, false);
+  assert.deepEqual(inputs.host.options, ['agov', 'python']);
+  assert.deepEqual(workflow.permissions, { contents: 'read', actions: 'read' });
+  const { source, publish } = workflow.jobs;
+  assert.match(source.if, /github.ref == 'refs\/heads\/main' && github.ref_protected/);
+  assert.match(publish.if, /^inputs.publish && github.run_attempt == 1/);
+  assert.deepEqual(publish.needs, ['source', 'review']);
+  assert.equal(
+    publish.environment,
+    "${{ inputs.host == 'agov' && 'cargo-release' || 'pypi-release' }}",
+  );
+  assert.deepEqual(publish.permissions, { contents: 'read', 'id-token': 'write' });
+  for (const name of Object.keys(workflow.jobs)) {
+    const job = workflow.jobs[name];
+    if (name !== 'publish') {
+      assert.equal(job.permissions, undefined);
+      assert.equal(job.environment, undefined);
+    }
+    for (const step of job.steps) {
+      if (step.uses) assert.match(step.uses, /@[a-f0-9]{40}$/);
+    }
   }
 });
 
