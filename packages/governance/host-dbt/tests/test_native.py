@@ -86,6 +86,31 @@ class NativeHostTests(unittest.TestCase):
                 self.assertEqual(result["assessment"]["health"]["score"], score)
                 self.assertEqual(result["workspace"], result["assessment"]["workspace"])
 
+    def test_invocation_metadata_survives_success_and_failed_extraction(self):
+        success = self.check(0)
+        self.manifest.write_text("{bad")
+        failure = self.check(2)
+        for report in (success, failure):
+            runtime = report["runtime"]
+            self.assertEqual(runtime, report["result"]["metadata"]["runtime"])
+            self.assertEqual(runtime["packageName"], native.PACKAGE)
+            self.assertEqual(
+                runtime["metadata"]["hostPackage"], report["host"]["package"]
+            )
+            self.assertEqual(
+                runtime["metadata"]["hostVersion"], report["host"]["version"]
+            )
+            self.assertEqual(runtime["workingDirectory"], str(self.root.resolve()))
+            self.assertTrue(runtime["generatedAt"].endswith("Z"))
+            self.assertTrue(runtime["requestId"])
+            self.assertEqual(runtime["requestId"], runtime["invocationId"])
+        self.assertNotEqual(
+            success["runtime"]["requestId"], failure["runtime"]["requestId"]
+        )
+        self.assertEqual(
+            success["result"]["assessment"]["metadata"]["runtime"], success["runtime"]
+        )
+
     def test_policy_override_keeps_findings_and_never_masks_errors(self):
         self.project("layered-project")
         self.config.write_text("host:\n  ci:\n    failOnBlockingViolations: false\n")
@@ -150,12 +175,12 @@ class NativeHostTests(unittest.TestCase):
             json.dumps({**valid, "assessment": {}}),
         ):
             with self.subTest(text=text[:40]):
-                self.assertFalse(native._decode(text).supported)
+                self.assertFalse(native._decode(text, {}).supported)
         for key in ("version", "adapter", "protocol", "contractVersion", "packageName"):
             with patch.dict(
                 valid["runtime"], {key: "" if key == "version" else "wrong"}
             ):
-                result = native._decode(json.dumps(valid))
+                result = native._decode(json.dumps(valid), {})
                 self.assertFalse(result.supported)
                 self.assertEqual(exit_code_for_diagnostics(result.diagnostics), 3)
 

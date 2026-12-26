@@ -27,8 +27,6 @@ fn assess(request: Value) -> Result<Value, runtime::Error> {
     }
     let mut result = integration.assess(workspace, &profile, false)?;
     result["ok"] = json!(true);
-    result["runtime"] = json!({"contractVersion":"1.0.0","packageName":runtime::PACKAGE,
-        "version":runtime::VERSION,"protocol":runtime::PROTOCOL,"adapter":integration.id});
     Ok(result)
 }
 
@@ -37,13 +35,14 @@ fn check(py: Python<'_>, request: &str) -> PyResult<String> {
     let request =
         serde_json::from_str(request).map_err(|e| PyValueError::new_err(e.to_string()))?;
     Ok(py.detach(move || {
-        assess(request)
-            .unwrap_or_else(|e| {
-                json!({"ok":false,"error":{
-                    "code":e.code,"message":e.message,"details":e.details
-                }})
-            })
-            .to_string()
+        let mut result = assess(request).unwrap_or_else(|e| {
+            json!({"ok":false,"error":{
+                "code":e.code,"message":e.message,"details":e.details
+            }})
+        });
+        result["runtime"] = json!({"contractVersion":"1.0.0","packageName":runtime::PACKAGE,
+            "version":runtime::VERSION,"protocol":runtime::PROTOCOL,"adapter":"dbt"});
+        result.to_string()
     }))
 }
 

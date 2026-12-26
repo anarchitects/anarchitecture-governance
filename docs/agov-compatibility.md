@@ -36,6 +36,10 @@ executable and public exports determine the baseline.
 
 ## Migration and known differences
 
+For dbt, [compare rule defaults and consumer contracts](dbt-migration.md)
+before switching an existing wrapper. The same score and exit code can mask
+different violations.
+
 Install the crate in an isolated prefix. Run both binaries against the same
 inputs and compare JSON, diagnostics and exit status. Change the executable
 path in automation once the relevant results agree. Keep the npm command
