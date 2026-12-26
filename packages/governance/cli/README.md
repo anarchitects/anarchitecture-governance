@@ -11,11 +11,8 @@ Use Rust 1.100.1, Cargo and a system linker. The native CLI targets Linux
 (glibc), macOS and Windows on x64 and ARM64. These POSIX shell commands use
 a fresh directory so you can keep an existing npm installation.
 
-**Before publication**, run the example from the
-[Governance repository](https://github.com/anarchitects/anarchitecture-governance)
-root and replace the `cargo install` line with
-`cargo install --locked --path packages/governance/cli --root "$prefix"`.
-Use the registry command below once 0.0.1 is available on crates.io.
+The published 0.0.1 supports manual workspaces and the optional npm host.
+For dynamic adapters, use the [source build below](#run-an-independently-installed-adapter).
 
 ```sh
 prefix="$(mktemp -d)"
@@ -142,6 +139,74 @@ Execution errors use stderr JSON with `error.code`, `error.message` and optional
 `error.details`. Use codes and field paths in automation. Avoid comparing
 timestamps, generated signal IDs or human-readable text.
 
+## Run an independently installed adapter
+
+**Source builds only.** Install the CLI and the optional dbt integration
+in separate directories from the same Governance checkout. The CLI has no
+dbt dependency. You can change the adapter without rebuilding the CLI.
+These commands use Rust and Cargo. Running the check needs neither Node.js
+nor a dbt installation.
+
+```sh
+prefix="$(mktemp -d)"
+cargo install --locked --path packages/governance/cli --root "$prefix/cli"
+agov="$prefix/cli/bin/agov"
+cargo install --locked --path packages/governance/dbt --root "$prefix/dbt"
+export AGOV_ADAPTER_DBT="$prefix/dbt/bin/agov-adapter-dbt"
+
+project="$prefix/project"
+mkdir -p "$project/target"
+fixtures=packages/governance/dbt/tests/fixtures
+cp "$fixtures/simple-project/dbt_project.yml" "$project/"
+cp "$fixtures/simple-project/manifest.json" "$project/target/"
+"$agov" assess --adapter dbt --root "$project" --format json
+"$agov" check --adapter dbt --root "$project"
+```
+
+Expect exit 0, one node and health score 62. The default profile gates on
+error findings. A low score alone does not fail the check. Replace both files
+with their `layered-project` equivalents to see nine nodes, eight relations,
+health score 45 and exit 1. A missing or malformed manifest gives exit 3
+with structured diagnostics on stderr. No command runs `dbt parse`.
+
+On Windows set `$env:AGOV_ADAPTER_DBT` to the absolute path of
+`agov-adapter-dbt.exe`. For any adapter, use its lowercase ID with
+`--adapter` or the config field `adapter`. The environment variable uses
+uppercase and replaces hyphens with underscores. Only register trusted
+executables. A project can select a registered adapter, which runs with
+your permissions and environment. The CLI never searches PATH or takes
+an executable path from the project. A broken registration fails the request.
+
+For an existing project, the following `agov.config.json` next to the
+`analytics` directory selects a custom artifact and profile. Run
+`"$agov" check --config agov.config.json --format json` from that directory.
+
+```json
+{
+  "adapter": "dbt",
+  "root": "./analytics",
+  "profile": "./policy.yml",
+  "adapterOptions": {
+    "dbt": { "paths": { "manifestPath": "./artifacts/manifest.json" }, "validationMode": "strict" }
+  },
+  "extensionOptions": { "dbt": { "createdAt": "2026-01-01T00:00:00Z" } }
+}
+```
+
+Set `policy.yml` to `name: analytics` to override just the profile name.
+Native dbt accepts partial JSON or YAML profiles over its default profile.
+Explicit rules replace their defaults. Standalone `profile validate` still
+checks a complete JSON profile. Keep Core policy out of adapter and
+extension options. Use `strict` or `lenient` for validation. Both require
+a valid project file and manifest. Explicit artifact paths resolve beside
+the config. The adapter otherwise reads `dbt_project.yml` and
+`target/manifest.json` under the project root.
+
+For rollback, unset `AGOV_ADAPTER_DBT` and restore your previous npm
+adapter, extension and wrapper configuration. Use the npm CLI directly
+or the host below. The short ID `dbt` selects the registered integration.
+Existing scoped npm names continue through the JavaScript host.
+
 ## Use existing JavaScript integrations
 
 Use Node.js 22, 24 or 26 LTS on PATH and check the requirements of your
@@ -175,7 +240,7 @@ Only enable this route for trusted projects and dependencies. The npm host
 receives the original arguments, current directory and environment. It
 executes the configured modules with your permissions and returns its own
 exit status. Without an available host, adapter or extension requests fail
-explicitly. To run locally without Node, pass `--workspace` with a document
+explicitly. To use manual files, pass `--workspace` with a document
 path, omit `--adapter` and remove any configured extensions.
 
 ## Upgrades and migration from npm

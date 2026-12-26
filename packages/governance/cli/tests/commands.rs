@@ -402,3 +402,109 @@ fn rejects_legacy_inputs_invalid_options_and_unknown_layers() {
         "agov.cli.invalid_config"
     );
 }
+
+#[test]
+fn repository_cannot_register_a_process_or_override_its_path() {
+    let case = Case::new();
+    case.write(
+        "agov.config.json",
+        json!({"adapter":"sample",
+        "adapterOptions":{"sample":{"executable":"./sample"}}}),
+    );
+    for (registration, exit, code) in [
+        (None, 3, "agov.cli.adapter_not_found"),
+        (Some(PathBuf::from("sample")), 2, "agov.cli.invalid_config"),
+        (
+            Some(case.0.join("missing")),
+            3,
+            "agov.cli.adapter_not_found",
+        ),
+    ] {
+        let mut cmd = case.command(&["check"]);
+        cmd.env_remove("AGOV_ADAPTER_SAMPLE");
+        if let Some(path) = registration {
+            cmd.env("AGOV_ADAPTER_SAMPLE", path);
+        }
+        let result = cmd.output().unwrap();
+        assert_eq!(result.status.code(), Some(exit));
+        assert!(result.stdout.is_empty());
+        assert_eq!(
+            serde_json::from_slice::<Value>(&result.stderr).unwrap()["error"]["code"],
+            code
+        );
+    }
+    fs::remove_file(case.0.join("governance.profile.json")).unwrap();
+    assert_eq!(
+        case.error(&["profile", "validate"], 2)["code"],
+        "agov.cli.missing_profile"
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn independent_adapter_supplies_evidence_and_cannot_override_the_gate() {
+    use std::os::unix::fs::PermissionsExt;
+    let case = Case::new();
+    let script = case.0.join("independent integration");
+    let run = |body: &str| {
+        // Drain stdin to EOF, then produce exactly the configured response.
+        fs::write(
+            &script,
+            format!("#!/bin/sh\nIFS= read -r request\n{body}\n"),
+        )
+        .unwrap();
+        fs::set_permissions(&script, fs::Permissions::from_mode(0o700)).unwrap();
+        case.command(&["check", "--adapter", "sample-plugin", "--format", "json"])
+            .env("AGOV_ADAPTER_SAMPLE_PLUGIN", &script)
+            .output()
+            .unwrap()
+    };
+    let extraction = json!({"protocol":"agov.integration/1","operation":"extract","adapter":"sample-plugin",
+        "result":{"adapterResult":{"workspaceName":"demo","nodes":[{"id":"one"}],"relations":[],"diagnostics":[]}}});
+    let mut interpretation = json!({"protocol":"agov.integration/1","operation":"interpret","adapter":"sample-plugin",
+        "result":{"classifications":{"one":{"domain":"sales"}},"capabilities":[],"signals":[],
+            "violations":[{"id":"blocked","severity":"error","message":"Blocked"}],
+            "diagnostics":[],"recommendations":[],"measurements":[],"success":true}});
+    let both = |result: &Value| {
+        format!(
+            r#"case "$request" in
+      *'"operation":"extract"'*) echo '{extraction}' ;;
+      *'"operation":"interpret"'*) echo '{result}' ;;
+      *) exit 9 ;;
+    esac"#
+        )
+    };
+    let response = run(&both(&interpretation));
+    assert_eq!(response.status.code(), Some(1), "{response:?}");
+    assert!(response.stderr.is_empty());
+    let report: Value = serde_json::from_slice(&response.stdout).unwrap();
+    assert_eq!(report["success"], false);
+    assert_eq!(
+        report["graph"]["nodes"][0]["classification"]["domain"],
+        "sales"
+    );
+    interpretation["result"]["violations"] = Value::Null;
+    for body in [
+        "exit 0".into(),
+        "echo malformed".into(),
+        "echo '{} {}'".into(),
+        format!("echo '{extraction}'").replace("integration/1", "integration/2"),
+        format!("echo '{extraction}'").replace("sample-plugin", "wrong"),
+        format!("echo '{extraction}'").replace("extract", "interpret"),
+        both(&interpretation),
+    ] {
+        let output = run(&body);
+        assert!(output.stdout.is_empty());
+        assert_eq!(output.status.code(), Some(3));
+        assert_eq!(
+            serde_json::from_slice::<Value>(&output.stderr).unwrap()["error"]["code"],
+            "agov.cli.invalid_adapter_response"
+        );
+    }
+    let crash = run("echo noise >&2; exit 1");
+    assert_eq!(crash.status.code(), Some(3));
+    assert_eq!(
+        serde_json::from_slice::<Value>(&crash.stderr).unwrap()["error"]["code"],
+        "agov.cli.adapter_failed"
+    );
+}

@@ -170,6 +170,13 @@ pub fn render(result: &Value, format: &str) -> String {
             list(&data["signals"]),
         );
     }
+    table(
+        &mut out,
+        markdown,
+        "Extension diagnostics",
+        &["source", "code", "message"],
+        list(&result["artifacts"]["extensionDiagnostics"]),
+    );
     for owner in [
         &result["artifacts"],
         &result["adapter"],

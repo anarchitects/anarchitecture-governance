@@ -1,6 +1,7 @@
-//! Standalone host. Only the optional npm compatibility route starts a child process.
+//! Standalone host. Executable integrations require an operator-selected host.
 mod args;
 mod input;
+mod native;
 mod report;
 mod validate;
 
@@ -54,7 +55,7 @@ fn run() -> Result<u8> {
         return Ok(0);
     };
     let request = options.resolve()?;
-    if request.bridge {
+    if matches!(request.source, args::Source::Node) {
         return node_host(&argv);
     }
     let report = execute(&request)?;
@@ -85,8 +86,8 @@ fn node_host(argv: &[String]) -> Result<u8> {
             3,
             "adapter_not_found",
             concat!(
-                "This adapter or extension needs the npm host. ",
-                "Set AGOV_NODE_CLI to the absolute path of its dist/bin/agov.js or use the npm CLI."
+                "Register a native adapter with AGOV_ADAPTER_<NAME>. For JavaScript, ",
+                "set AGOV_NODE_CLI to the absolute path of its dist/bin/agov.js or use the npm CLI."
             ),
         ))?;
     let status = Command::new("node")
@@ -113,31 +114,57 @@ fn execute(request: &args::Request) -> Result<Value> {
     {
         return input::profile(path, true);
     }
-    let path = request.workspace.as_ref().ok_or_else(|| {
-        Failure::new(
-            2,
-            "missing_workspace_or_adapter",
-            "Pass --workspace <path> or configure an adapter.",
-        )
-    })?;
-    let profile = request
-        .profile
-        .as_deref()
-        .map(|p| input::profile(p, false))
-        .transpose()?;
-    let workspace = input::workspace(path, command == "workspace validate")?;
-    if command == "workspace validate" {
+    let validate = command == "workspace validate";
+    let (workspace, profile, integration) = match &request.source {
+        args::Source::Workspace(path) => {
+            let path = path.as_ref().ok_or_else(|| {
+                Failure::new(
+                    2,
+                    "missing_workspace_or_adapter",
+                    "Pass --workspace <path> or configure an adapter.",
+                )
+            })?;
+            let profile = request
+                .profile
+                .as_deref()
+                .map(|p| input::profile(p, false))
+                .transpose()?;
+            (input::workspace(path, validate)?, profile, None)
+        }
+        args::Source::Integration(host) => {
+            let (workspace, defaults) = host.load(validate)?;
+            let profile = if matches!(command, "workspace validate" | "inspect" | "dependencies") {
+                None
+            } else {
+                Some(native::profile(request.profile.as_deref(), defaults)?)
+            };
+            (workspace, profile, Some(host))
+        }
+        args::Source::Node => unreachable!("Node host owns the complete invocation"),
+    };
+    if validate {
         return Ok(workspace);
     }
     let Some(profile) = profile else {
-        return Ok(report::inventory(command, &workspace, &request.filters));
+        let mut result = report::inventory(command, &workspace, &request.filters);
+        if let Some(host) = integration
+            && command == "inspect"
+        {
+            result["adapterPackage"] = json!(host.id);
+            result["adapter"]["id"] = json!(host.id);
+        }
+        return Ok(result);
     };
-    let artifacts = assessment_artifacts(&json!({
-        "workspace":workspace,"profile":profile,
-        "includeTopSignals":request.include_top_signals,
-        "capabilities":workspace["capabilities"],"diagnostics":workspace["diagnostics"]
-    }))
-    .map_err(|e| Failure::new(3, "unhandled_error", e.to_string()))?;
+    let artifacts = if let Some(host) = integration {
+        host.assess(workspace, &profile, request.include_top_signals)?
+    } else {
+        assessment_artifacts(&json!({
+            "workspace":workspace,"profile":profile,
+            "includeTopSignals":request.include_top_signals,
+            "capabilities":workspace["capabilities"],"diagnostics":workspace["diagnostics"]
+        }))
+        .map_err(|e| Failure::new(3, "unhandled_error", e.to_string()))?
+    };
     Ok(report::assessed(
         command,
         &artifacts,

@@ -40,12 +40,17 @@ pub struct Options {
 pub struct Request {
     pub command: String,
     pub profile: Option<PathBuf>,
-    pub workspace: Option<PathBuf>,
+    pub source: Source,
     pub output: Option<PathBuf>,
     pub format: String,
     pub filters: Value,
     pub include_top_signals: bool,
-    pub bridge: bool,
+}
+
+pub enum Source {
+    Workspace(Option<PathBuf>),
+    Integration(Box<crate::native::Integration>),
+    Node,
 }
 
 fn filter_names(command: &str) -> &'static [&'static str] {
@@ -119,7 +124,7 @@ pub fn parse(argv: &[String]) -> Result<Option<Options>> {
                 println!("  --include-top-signals");
             }
             println!(
-                "Formats: text (default), table, markdown, json.\nAdapters and extensions require the optional AGOV_NODE_CLI host."
+                "Formats: text (default), table, markdown, json.\nSet AGOV_ADAPTER_<NAME> to an absolute executable path for --adapter <name>. JavaScript integrations require AGOV_NODE_CLI."
             );
             return Ok(None);
         }
@@ -266,21 +271,6 @@ impl Options {
                 "Use text, table, markdown or json.",
             ));
         }
-        let profile = if flags(&self.command).contains(&"profile") {
-            Some(
-                path("profile")
-                    .or_else(|| discover(&root, PROFILES))
-                    .ok_or_else(|| {
-                        Failure::new(
-                            2,
-                            "missing_profile",
-                            "Pass --profile <path> or supply governance.profile.json.",
-                        )
-                    })?,
-            )
-        } else {
-            None
-        };
         let explicit_adapter = self.flags.get("adapter").is_some();
         let explicit_workspace = self.flags.get("workspace").is_some();
         if explicit_adapter && explicit_workspace {
@@ -301,24 +291,56 @@ impl Options {
         {
             return Err(invalid("Configure one workspace or adapter input."));
         }
-        let bridge = self.command != "profile validate"
-            && (explicit_adapter
-                || (workspace.is_none() && (configured || candidates(&root)))
-                || (profile.is_some() && !crate::input::list(&data["extensions"]).is_empty()));
         if explicit_adapter && workspace.is_some() {
             return Err(invalid(
                 "Remove the configured workspace before selecting --adapter.",
             ));
         }
+        let adapter = self.flags.get("adapter").or_else(|| data.get("adapter"));
+        let integration = if self.command != "profile validate"
+            && !explicit_workspace
+            && let Some(id) = adapter.and_then(Value::as_str)
+        {
+            crate::native::Integration::resolve(id, &data, base, &root)?
+        } else {
+            None
+        };
+        let needs_profile = flags(&self.command).contains(&"profile");
+        let profile = if needs_profile {
+            let found = path("profile").or_else(|| discover(&root, PROFILES));
+            if found.is_none()
+                && integration.is_none()
+                && (adapter.is_none() || self.command == "profile validate" || explicit_workspace)
+            {
+                return Err(Failure::new(
+                    2,
+                    "missing_profile",
+                    "Pass --profile <path> or supply governance.profile.json.",
+                ));
+            }
+            found
+        } else {
+            None
+        };
+        let source = if let Some(selected) = integration {
+            Source::Integration(Box::new(selected))
+        } else if self.command != "profile validate"
+            && (explicit_adapter
+                || (workspace.is_none() && (configured || candidates(&root)))
+                || (needs_profile && !crate::input::list(&data["extensions"]).is_empty()))
+        {
+            Source::Node
+        } else {
+            Source::Workspace(workspace.or_else(|| discover(&root, WORKSPACES)))
+        };
         Ok(Request {
             command: self.command,
             profile,
-            workspace: workspace.or_else(|| discover(&root, WORKSPACES)),
+            source,
             output: explicit("output"),
             format: format.to_owned(),
             filters: self.filters,
             include_top_signals: self.top,
-            bridge,
         })
     }
 }

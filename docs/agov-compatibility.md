@@ -54,13 +54,84 @@ For npm integrations, opt in with `AGOV_NODE_CLI` as described in the
 The CLI passes the entire request to that host once. This preserves package
 resolution, scoped options, activation, extension diagnostics and the host's
 existing Core route. The native host never imports a JS package or assesses
-the returned report a second time. Without the bridge, supply a manual file.
-Native dbt [#34](https://github.com/anarchitects/anarchitecture-governance/issues/34)
-and TypeScript [#35](https://github.com/anarchitects/anarchitecture-governance/issues/35)
-can supply evidence to the same host through explicit composition. Bitol
+the returned report a second time. Manual input and registered executable
+integrations run independently of the bridge. TypeScript
+[#35](https://github.com/anarchitects/anarchitecture-governance/issues/35), Bitol
 [#32](https://github.com/anarchitects/anarchitecture-governance/issues/32),
 fallback convergence [#36](https://github.com/anarchitects/anarchitecture-governance/issues/36)
 and the [Community CLI backlog](core-backlog.md#ownership-after-8) remain separate.
+
+## Executable integration contract
+
+The source implementation of [#56](https://github.com/anarchitects/anarchitecture-governance/issues/56)
+uses dynamic composition so adding a new integration requires no build or
+release of agov. The [dbt example](../packages/governance/cli/README.md#run-an-independently-installed-adapter)
+uses a process target in the same package as the adapter and extension.
+This interface carries evidence and contributions. The operator-facing
+command, Core evaluation and output remain in agov.
+
+Select one integration with `--adapter` or `adapter`. For IDs containing
+lowercase ASCII letters, digits and hyphens, agov checks the corresponding
+`AGOV_ADAPTER_<NAME>` variable. For example, `sample-plugin` uses
+`AGOV_ADAPTER_SAMPLE_PLUGIN`. An absolute path registers a trusted program.
+No shell, project-provided command or executable search is involved.
+An unregistered name continues to the optional npm host. A registered
+integration supplies its own extension and cannot be mixed with JS extensions.
+
+Each operation starts a fresh process with no arguments. Read one UTF-8 JSON
+object to EOF on stdin. Write one JSON object on stdout and exit 0, including
+for structured errors. The host checks the protocol, adapter ID and operation
+on every reply. Empty, malformed, incompatible or incomplete replies and
+nonzero process exits fail the invocation with exit 3. Child stderr is
+discarded. Return diagnostics in the JSON reply.
+
+```json
+{
+  "protocol": "agov.integration/1",
+  "adapter": "sample-plugin",
+  "operation": "extract",
+  "input": { "root": "/project", "base": "/config", "options": {} }
+}
+```
+
+```json
+{
+  "protocol": "agov.integration/1",
+  "adapter": "sample-plugin",
+  "operation": "extract",
+  "result": {
+    "adapterResult": {
+      "workspaceName": "demo",
+      "nodes": [{ "id": "one" }],
+      "relations": [],
+      "diagnostics": []
+    }
+  }
+}
+```
+
+1. **Extract** receives absolute project root, config directory (or working
+   directory) and `adapterOptions[id]`. Return a Core adapter result with
+   unique node IDs, known relation endpoints and diagnostics. An optional
+   `result.defaultProfile` supplies defaults that agov validates and applies
+   before validating the resolved policy. Core normalizes the evidence.
+   Workspace validation, inspection and dependency queries stop here.
+2. **Interpret** uses the same envelope with `operation` set to `interpret`.
+   Its input contains the normalized `workspace`, resolved `profile` and
+   `options` from `extensionOptions[id]`. Return a `result` containing
+   `classifications` keyed by node ID and arrays of `diagnostics`,
+   `capabilities`, `violations`, `signals`, `measurements` and
+   `recommendations`. Use empty objects and arrays for absent contributions.
+   Classifications may fill gaps on existing nodes. The host rejects unknown
+   subjects and changes to existing values. Core evaluates policy, merges
+   signals and calculates health once. The CLI determines the policy exit.
+
+On failure replace `result` with `error` containing `code`, `message` and
+optional `diagnostics`. Use `invalid_config` for setup errors (2),
+`workspace_load_failed` for extraction failures (3) and `extension_failed`
+for interpretation failures (3). Workspace validation reports invalid
+evidence with diagnostics on stdout and exit 2. Integration protocol version,
+dbt expansion version and the Python runtime contract evolve independently.
 
 ## Verify locally
 
@@ -107,13 +178,14 @@ Both produced the same node IDs as the dbt CLI assessment.
 The [compatibility workflow](../.github/workflows/compatibility.yml) checks
 Linux, macOS and Windows on x64 and ARM64. Each of the six runners tests the
 Rust Core and CLI packages together, then unpacks the CLI crate outside
-the workspace. It tests and installs `agov` against published Core and builds
+the workspace. It tests and installs `agov` against published Core, installs
+the dbt process separately from source and builds
 a temporary Node-API binding from source. Node.js [LTS lines](https://github.com/nodejs/Release#release-schedule)
 22, 24 and 26 each run against the same binaries on that host. Each step
 checks the actual Node platform, architecture, major version and LTS status.
 The [runtime checks](../tools/parity/compatibility.mjs) replay Core conformance
 cases and callback checks on both JavaScript and the native facade. They also
-exercise the installed CLI without Node on PATH and with a controlled Node
+exercise manual and dbt assessments without Node on PATH and a controlled Node
 host that returns a nonzero exit code.
 
 On pull requests, Nx selects Core and CLI changes before allocating the
@@ -126,7 +198,7 @@ These checks do not change the published package's native selection rules.
 
 ## Distribution boundary
 
-Use the locked source build until the first registry release. Cargo uses
+The released CLI 0.0.1 predates executable integrations. Cargo uses
 the local Core path for development and pins the packaged CLI to
 [`anarchitects-governance-core` 0.0.1](https://crates.io/crates/anarchitects-governance-core/0.0.1).
 The first CLI release uses its own tag (`governance-cli-rust@0.0.1`).

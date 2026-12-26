@@ -56,6 +56,10 @@ fn invalid(kind: &str, path: &Path, issues: Vec<Value>) -> Failure {
 }
 
 pub fn profile(path: &Path, validate_only: bool) -> Result<Value> {
+    load_profile(path, validate_only, None)
+}
+
+pub fn load_profile(path: &Path, validate_only: bool, defaults: Option<Value>) -> Result<Value> {
     let failed = |reason: &str, message: String| {
         if validate_only {
             return Failure::new(2, "invalid_config", message);
@@ -71,12 +75,26 @@ pub fn profile(path: &Path, validate_only: bool) -> Result<Value> {
             format!("Failed to read governance profile file {path:?}."),
         )
     })?;
-    let mut doc = serde_json::from_slice(&bytes).map_err(|_| {
+    let yaml = defaults.is_some()
+        && matches!(
+            path.extension().and_then(|s| s.to_str()),
+            Some("yml" | "yaml")
+        );
+    let parsed = if yaml {
+        serde_yaml_ng::from_slice::<Value>(&bytes).ok()
+    } else {
+        serde_json::from_slice::<Value>(&bytes).ok()
+    };
+    let mut doc = parsed.ok_or_else(|| {
+        let format = if yaml { "YAML" } else { "JSON" };
         failed(
             "parse_error",
-            format!("Failed to parse JSON governance profile file {path:?}."),
+            format!("Failed to parse {format} governance profile file {path:?}."),
         )
     })?;
+    if let Some(defaults) = defaults {
+        fill_defaults(&mut doc, &defaults);
+    }
     let issues = validate::profile(&mut doc);
     if validate_only {
         Ok(validation("profile", path, doc, issues, None))
@@ -84,6 +102,25 @@ pub fn profile(path: &Path, validate_only: bool) -> Result<Value> {
         Ok(doc)
     } else {
         Err(invalid("profile", path, issues))
+    }
+}
+
+// Only fill missing fields. Explicit values must still pass profile validation.
+// Each rule replaces its default as a unit, including its enabled state.
+fn fill_defaults(doc: &mut Value, defaults: &Value) {
+    if let (Some(map), Some(base)) = (doc.as_object_mut(), defaults.as_object()) {
+        for (key, value) in base {
+            if let Some(entry) = map.get_mut(key) {
+                if matches!(
+                    key.as_str(),
+                    "ownership" | "health" | "statusThresholds" | "rules"
+                ) {
+                    fill_defaults(entry, value);
+                }
+            } else {
+                map.insert(key.clone(), value.clone());
+            }
+        }
     }
 }
 
