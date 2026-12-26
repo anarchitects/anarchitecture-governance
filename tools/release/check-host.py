@@ -41,7 +41,8 @@ else:
     with zipfile.ZipFile(wheel) as binary:
         info = f"{prefix}.dist-info"
         metadata = binary.read(f"{info}/METADATA").decode().replace("\r\n", "\n")
-        require(metadata.rstrip().endswith((package / "README.md").read_text().rstrip()), "Wheel README")
+        readme = (package / "README.md").read_text(encoding="utf-8")
+        require(metadata.rstrip().endswith(readme.rstrip()), "Wheel README")
         for name in ("LICENSE", "NOTICE"):
             require(binary.read(f"{info}/licenses/{name}") == (package / name).read_bytes(), name)
 
