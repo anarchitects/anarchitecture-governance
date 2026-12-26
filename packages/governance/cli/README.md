@@ -4,22 +4,28 @@ Assess one workspace against a standalone governance profile. The native
 `anarchitects-governance-cli` binary reads documents and calls Rust Governance
 Core directly. You need Node.js only for the optional npm integration path.
 
-## Install from source
+## Install agov 0.0.1
 
-Use Rust 1.100.1 and a system linker. From the Governance repository root,
-install beside your existing CLI so you can switch back easily.
+Use Rust 1.100.1, Cargo and a system linker. The registry package is
+`anarchitects-governance-cli`. It installs one executable named `agov`.
+The following POSIX shell commands install it in a fresh directory so an
+existing npm command stays available. Use this command once version 0.0.1
+is available on crates.io.
 
 ```sh
 prefix="$(mktemp -d)"
-cargo install --locked --path packages/governance/cli --root "$prefix"
+cargo install --locked --version 0.0.1 anarchitects-governance-cli --root "$prefix"
 agov="$prefix/bin/agov"
 "$agov" --version
 ```
 
-This is an unpublished source build. The first verified hosts are macOS ARM64
-and Linux ARM64 with glibc. See [compatibility and distribution](../../../docs/agov-compatibility.md)
-for [CI coverage on Linux, macOS and Windows](../../../docs/agov-compatibility.md#ci-coverage-for-core-and-agov)
-and existing consumer routes.
+Expect `0.0.1`. On Windows use a fresh directory for `--root` and run
+`bin\agov.exe` under that directory. The native CLI targets Linux (glibc),
+macOS and Windows on x64 and ARM64. The optional JavaScript bridge supports
+Node.js 22, 24 and 26 LTS, subject to the requirements of your integrations.
+To build before publication, substitute
+`cargo install --locked --path packages/governance/cli --root "$prefix"`
+from the [Governance repository](https://github.com/anarchitects/anarchitecture-governance).
 
 ## Check a workspace
 
@@ -53,6 +59,11 @@ JSON
 "$agov" check --format json --output result.json
 ```
 
+Both validators should report `valid`. Inspection should list `cart` and the
+check should exit 0 with `"success": true` in `result.json`. To see a validation
+failure, change `schemaVersion` to 2 and run `"$agov" workspace validate`.
+Expect exit 2 with an error at `/schemaVersion`. Restore version 1 to continue.
+
 A successful check can contain warnings. Read `assessment.violations` and
 `artifacts.diagnostics` before interpreting a score. A missing classification,
 owner or diagnostic is no proof of compliance.
@@ -62,7 +73,9 @@ owner or diagnostic is no proof of compliance.
 Use `agov --help` or `agov <command> --help`. Every command accepts
 `--config <path>`, `--format text|table|markdown|json` and `--output <path>`.
 Text is the default. Output replaces the file and requires an existing parent
-directory. Without `--output` the report goes to stdout.
+directory. Without `--output` the report goes to stdout. Document commands
+run noninteractively, use local files and need no network or credentials.
+Choose an unused output path because overwrites have no undo.
 
 | Command              | Inputs    | Options and result                                                                                         |
 | -------------------- | --------- | ---------------------------------------------------------------------------------------------------------- |
@@ -149,7 +162,15 @@ the whole result. Without an available host, adapter or extension requests
 fail explicitly. Remove adapter selection and configured extensions to run
 a purely document-based assessment. Keep JS imports on the npm package.
 
+## Troubleshooting and support
+
+If you see an unexpected version, check which `agov` is on PATH and run the
+installed binary by absolute path. For a missing input, pass explicit paths
+and run the corresponding validator. For a host failure, check Node on PATH
+and the absolute location of the installed npm entry point.
+
 Report defects through [GitHub issues](https://github.com/anarchitects/anarchitecture-governance/issues).
-For sensitive reports follow [SECURITY.md](../../../SECURITY.md). Review
+For sensitive reports follow [SECURITY.md](https://github.com/anarchitects/anarchitecture-governance/blob/main/SECURITY.md). Review
 reports before sharing them as they may contain paths or project data.
-See [LICENSE](LICENSE) and [NOTICE](NOTICE).
+The crate includes the Apache-2.0 license, attribution in `NOTICE` and
+release notes in `CHANGELOG.md`.

@@ -91,10 +91,15 @@ jobs:
           rustc -vV | grep -Fx 'host: ${{ matrix.host }}'
           cargo fetch --locked
           cargo test --frozen -p anarchitects-governance-core -p anarchitects-governance-cli
-      - name: Install agov and build the test-only Core binding
+      - name: Test and install the agov crate and build the test-only Core binding
         id: native
         run: |
-          cargo install --frozen --path packages/governance/cli --root "$RUNNER_TEMP/agov" --target-dir target
+          # Exercise the registry dependency outside the source workspace.
+          crate=anarchitects-governance-cli-0.0.1
+          cargo package --locked -p anarchitects-governance-cli --no-verify
+          tar -xzf "target/package/$crate.crate" -C "$(cd "$RUNNER_TEMP" && pwd)"
+          cargo test --locked --manifest-path "$RUNNER_TEMP/$crate/Cargo.toml" --target-dir target
+          cargo install --frozen --path "$RUNNER_TEMP/$crate" --root "$RUNNER_TEMP/agov" --target-dir target
           cargo build --frozen --release -p anarchitects-governance-core-napi
           case "$RUNNER_OS" in
             Linux) lib=libanarchitects_governance_core_napi.so ;;

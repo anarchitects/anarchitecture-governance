@@ -107,8 +107,9 @@ Both produced the same node IDs as the dbt CLI assessment.
 
 The [compatibility workflow](../.github/workflows/compatibility.yml) checks
 Linux, macOS and Windows on x64 and ARM64. Each of the six runners tests the
-Rust Core and CLI packages, installs `agov` and builds a temporary Node-API
-binding. Node.js [LTS lines](https://github.com/nodejs/Release#release-schedule)
+Rust Core and CLI packages together, then unpacks the CLI crate outside
+the workspace. It tests and installs `agov` against published Core and builds
+a temporary Node-API binding from source. Node.js [LTS lines](https://github.com/nodejs/Release#release-schedule)
 22, 24 and 26 each run against the same binaries on that host. Each step
 checks the actual Node platform, architecture, major version and LTS status.
 The [runtime checks](../tools/parity/compatibility.mjs) replay Core conformance
@@ -126,10 +127,12 @@ These checks do not change the published package's native selection rules.
 
 ## Distribution boundary
 
-Use the locked source build for now. It works with the workspace Core path
-dependency and allows a separate CLI version. Registry publication requires
-a compatible released Core dependency, channel approval and installed-package
-verification. Consider standalone archives for consumers without Rust after
+Use the locked source build until the first registry release. Cargo uses
+the local Core path for development and pins the packaged CLI to
+[`anarchitects-governance-core` 0.0.1](https://crates.io/crates/anarchitects-governance-core/0.0.1).
+The CLI has its own version and release tag (`governance-cli-rust@0.0.1`).
+Publication requires channel approval and installed-package verification.
+Consider standalone archives for consumers without Rust after
 each requested platform is qualified. Preserve the existing npm channel for
 programmatic users and integrations. No new registry, publisher or release
 selection is active. Retiring the Community CLI requires verified replacement

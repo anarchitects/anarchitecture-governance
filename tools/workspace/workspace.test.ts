@@ -10,6 +10,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { join } from 'node:path';
 import { test } from 'node:test';
 
 const graph = readCachedProjectGraph();
@@ -122,6 +123,13 @@ test('Cargo membership agrees with the Nx graph and the Core package contract', 
     assert.equal(member.version, version);
     assert.equal(member.license, 'Apache-2.0');
     assert.deepEqual(member.publish, []);
+    if (name === 'anarchitects-governance-cli') {
+      const dependency = member.dependencies.find(
+        (dep: { name: string }) => dep.name === 'anarchitects-governance-core',
+      );
+      assert.equal(dependency.req, '=0.0.1');
+      assert.equal(dependency.path, join(workspaceRoot, graph.nodes[rust].data.root));
+    }
     if (name === 'anarchitects-governance-core')
       assert.equal(member.repository, 'https://github.com/anarchitects/anarchitecture-governance');
   }

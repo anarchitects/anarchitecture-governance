@@ -1,7 +1,7 @@
 // Only the disposable copy may materialize an Nx preview.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { ReleaseClient } from 'nx/release';
 
@@ -85,6 +85,17 @@ if (newVersion) {
   assert.deepEqual(applied.projectsVersionData, versionData);
   assert.equal(readVersion(), newVersion);
   if (rust) {
+    // Keep the path dependency resolvable only in this detached preview.
+    // Earlier revisions predate the CLI or its registry pin.
+    const cli = 'packages/governance/cli/Cargo.toml';
+    if (existsSync(cli)) {
+      const pin = 'anarchitects-governance-core = { path = "../core/rust", version = "=';
+      const text = read(cli);
+      if (text.includes(pin)) {
+        assert.ok(text.includes(pin + currentVersion + '" }'));
+        writeFileSync(cli, text.replace(pin + currentVersion, pin + newVersion));
+      }
+    }
     const beforeLock = read('Cargo.lock');
     execFileSync('cargo', ['metadata', '--offline', '--format-version', '1'], {
       stdio: ['ignore', 'ignore', 'pipe'],
