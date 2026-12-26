@@ -9,7 +9,10 @@ Keep each native ecosystem integration in a sibling library under
 `packages/governance/`. Its adapter extracts facts and its extension interprets
 them. Keep both modules and their fixtures together, as in
 [`dbt/`](packages/governance/dbt) for [#34](https://github.com/anarchitects/anarchitecture-governance/issues/34).
-The generic CLI composes integrations through their public APIs. Integrations
+The generic CLI composes independently installed integrations through the
+[versioned process contract](docs/agov-compatibility.md#executable-integration-contract).
+Keep executable selection in the operator environment and integration-specific
+logic in the sibling package. Integrations
 must work without the CLI, and Core stays technology-neutral. A separate
 workspace library does not require independent publication.
 

@@ -5,8 +5,8 @@ and the [JavaScript API and Node.js host](packages/governance/cli-js/README.md).
 Install native [agov 0.0.1](https://crates.io/crates/anarchitects-governance-cli/0.0.1)
 from crates.io. Existing npm commands, imports and adapter configurations still work.
 [Community](https://github.com/anarchitects/anarchitecture-community)
-maintains the existing non-Nx integrations. The [native dbt integration](packages/governance/dbt)
-is under development in [#34](https://github.com/anarchitects/anarchitecture-governance/issues/34).
+maintains the existing non-Nx integrations. The [native dbt integration](packages/governance/cli/README.md#run-an-independently-installed-adapter)
+installs separately from source during development of [#34](https://github.com/anarchitects/anarchitecture-governance/issues/34).
 Core publication remains disabled under
 [#25](https://github.com/anarchitects/anarchitecture-governance/issues/25).
 

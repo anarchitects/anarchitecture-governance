@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import * as core from '../../packages/governance/core/dist/index.js';
 import {
   cases,
@@ -67,6 +67,62 @@ try {
   assert.equal(report.assessment.workspace.name, 'shop');
   assert.equal(report.graph.nodes[0].id, 'cart');
 
+  // The host and integration are independent installs. Neither needs Node on PATH.
+  const worker = join(
+    root,
+    'dbt',
+    'bin',
+    platform === 'win32' ? 'agov-adapter-dbt.exe' : 'agov-adapter-dbt',
+  );
+  const dbt = (command, project, options = {}) => {
+    const dir = resolve('packages/governance/dbt/tests/fixtures', project);
+    write('integration.json', {
+      root: dir,
+      adapter: 'dbt',
+      adapterOptions: { dbt: { paths: { manifestPath: join(dir, 'manifest.json') }, ...options } },
+      extensionOptions: { dbt: { createdAt: '2026-01-01T00:00:00Z' } },
+    });
+    const output = spawnSync(
+      agov,
+      [command, '--adapter', 'dbt', '--config', 'integration.json', '--format', 'json'],
+      {
+        cwd,
+        env: { ...env, PATH: join(cwd, 'empty'), AGOV_ADAPTER_DBT: worker },
+        encoding: 'utf8',
+        maxBuffer: 8 * 1024 * 1024,
+      },
+    );
+    if (output.error) throw output.error;
+    return output;
+  };
+  const pass = dbt('assess', 'simple-project');
+  assert.equal(pass.status, 0, pass.stderr);
+  assert.equal(pass.stderr, '');
+  const assessment = JSON.parse(pass.stdout).assessment;
+  assert.equal(assessment.health.score, 62);
+  assert.ok(
+    assessment.signals.some(
+      (s) => s.source === 'extension' && s.createdAt === '2026-01-01T00:00:00.000Z',
+    ),
+  );
+  const block = dbt('check', 'layered-project');
+  assert.equal(block.status, 1, block.stderr);
+  assert.equal(block.stderr, '');
+  const blocked = JSON.parse(block.stdout);
+  assert.equal(blocked.success, false);
+  assert.equal(blocked.assessment.health.score, 45);
+  assert.equal(blocked.graph.nodes.length, 9);
+  assert.equal(blocked.graph.relations.length, 8);
+  assert.equal(blocked.artifacts.extensionDiagnostics.length, 29);
+  const invalid = dbt('check', 'simple-project', { validationMode: 'invalid' });
+  assert.equal(invalid.status, 2);
+  assert.equal(invalid.stdout, '');
+  assert.equal(JSON.parse(invalid.stderr).error.code, 'agov.cli.invalid_config');
+  const missing = dbt('check', 'simple-project', { paths: { manifestPath: 'absent.json' } });
+  assert.equal(missing.status, 3);
+  assert.equal(missing.stdout, '');
+  assert.equal(JSON.parse(missing.stderr).error.code, 'agov.cli.workspace_load_failed');
+
   // Use a controlled host to verify process boundaries without downloading
   // an adapter, executing repository config or coupling CI to an npm release.
   const script = join(cwd, 'compatibility host.mjs');
@@ -88,7 +144,7 @@ try {
   assert.equal(host.status, 1, host.stderr);
   assert.equal(host.stderr.trim(), 'host diagnostic');
   assert.deepEqual(JSON.parse(host.stdout), { version: process.version, args: bridgeArgs });
-  console.log('Installed agov passed native assessment and Node host checks');
+  console.log('Installed agov passed native, dynamic dbt and Node host checks');
 } finally {
   rmSync(cwd, { force: true, recursive: true });
 }
