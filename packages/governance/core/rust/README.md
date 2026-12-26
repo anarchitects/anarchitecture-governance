@@ -101,15 +101,19 @@ it a version of 1, an ID, an explicit RFC 3339 `asOf` timestamp and three arrays
 - Each entry in `requirements` carries an ID, a qualified `reference`,
   `capabilityId`, optional exact capability `version` and `evidenceId`.
 
-In the checkout, the following example reads the synthetic fixture from
-`tests/fixtures/composed-assessment.json` relative to the crate root.
+For a version that includes `composition`, save the
+[synthetic inventory example](https://raw.githubusercontent.com/anarchitects/anarchitecture-governance/7789ff76b2efff0bd6b140b87ed8a35b2a51dfeb/packages/governance/core/rust/tests/fixtures/composed-assessment.json)
+as `composed-assessment.json` beside your application's `Cargo.toml`.
+Use the program below in place of the quick start and run `cargo run`
+from that directory. The assertions check both complete and missing evidence.
+This example cannot run against the published 0.0.1 API.
 
 ```rust
 use anarchitects_governance_core::composition::assess_subject;
 use serde_json::Value;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let data = std::fs::read("tests/fixtures/composed-assessment.json")?;
+    let data = std::fs::read("composed-assessment.json")?;
     let mut request: Value = serde_json::from_slice(&data)?;
     let report = assess_subject(&request)?;
     assert_eq!(report["status"], "covered");
@@ -134,6 +138,9 @@ If Cargo rejects the edition, check `rustc --version` and `cargo --version`.
 Use the hyphenated package name in the manifest and underscores in Rust
 imports. If the example gives different findings, check the pinned version
 with `cargo tree` and report a minimal input in the
-[Core support tracker](https://github.com/anarchitects/anarchitecture-community/issues).
+[Governance support tracker](https://github.com/anarchitects/anarchitecture-governance/issues).
+Follow the [security policy](https://github.com/anarchitects/anarchitecture-governance/blob/main/SECURITY.md)
+for sensitive reports. Check the [crate versions](https://crates.io/crates/anarchitects-governance-core/versions)
+before changing your dependency pin. Retain the previous manifest and lockfile for rollback.
 
 The archive includes the Apache-2.0 license and attribution in `LICENSE` and `NOTICE`.

@@ -54,6 +54,21 @@ declared inputs. Graph and commit checks, live packaging and isolated qualificat
 run fresh. Keep inferred Cargo tasks uncached. Revisit with Johan when the plugin
 can safely restore outputs for external dependencies and build scripts.
 
+## Public package documentation
+
+Follow [Meta ADR-0024](https://github.com/anarchitects/anarchitecture-meta/blob/main/adr/0024-public-package-documentation.md)
+and track each distribution in [#37](https://github.com/anarchitects/anarchitecture-governance/issues/37).
+Update the package README with consumer-visible changes. Show a registry install,
+prerequisites, a complete example and its expected result. Identify previews
+explicitly. Keep checkout and release rehearsal steps in engineering guides.
+
+Before release, inspect the README, links, license and notices in the final
+package. Run the example in a fresh consumer, substituting candidate bytes
+only in the verification environment. Record the version, command, result and
+limitations in the release review. After publication, check the rendered page
+and repeat the install from the registry. Apply these checks independently to
+each distribution at its next planned release.
+
 ## Release boundary
 
 This repository selects no projects for release. No CI job tags or publishes.

@@ -2,6 +2,8 @@
 name = "anarchitects-governance-runtime"
 version = "0.0.1"
 description = "Shared process integration and assessment for Governance hosts"
+readme = "README.md"
+include = ["src/**", "README.md", "CHANGELOG.md", "LICENSE", "NOTICE", "Cargo.toml"]
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true

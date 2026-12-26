@@ -12,7 +12,7 @@ Use Rust 1.100.1, Cargo and a system linker. The native CLI targets Linux
 a fresh directory so you can keep an existing npm installation.
 
 The published 0.0.1 supports manual workspaces and the optional npm host.
-For dynamic adapters, use the [source build below](#run-an-independently-installed-adapter).
+For dynamic adapters, see the [integration preview](#run-an-independently-installed-adapter).
 
 ```sh
 prefix="$(mktemp -d)"
@@ -141,33 +141,52 @@ timestamps, generated signal IDs or human-readable text.
 
 ## Run an independently installed adapter
 
-**Source builds only.** Install the CLI and the optional dbt integration
-in separate directories from the same Governance checkout. The CLI has no
-dbt dependency. You can change the adapter without rebuilding the CLI.
-These commands use Rust and Cargo. Running the check needs neither Node.js
+**Preview.** This example requires `agov.integration/1`. The released
+CLI 0.0.1 cannot load executable adapters. Until the CLI and adapter
+versions below are both on crates.io, use the
+[source instructions](https://github.com/anarchitects/anarchitecture-governance/blob/main/docs/dbt-migration.md#try-the-source-builds).
+The CLI has no dbt dependency. You can update the adapter separately.
+The example uses a synthetic one-model project and needs neither Node.js
 nor a dbt installation.
 
 ```sh
 prefix="$(mktemp -d)"
-cargo install --locked --path packages/governance/cli --root "$prefix/cli"
+cargo install --locked --version 0.0.2 anarchitects-governance-cli --root "$prefix/cli"
 agov="$prefix/cli/bin/agov"
-cargo install --locked --path packages/governance/dbt --root "$prefix/dbt"
+cargo install --locked --version 0.0.1 anarchitects-governance-dbt --root "$prefix/dbt"
 export AGOV_ADAPTER_DBT="$prefix/dbt/bin/agov-adapter-dbt"
-
 project="$prefix/project"
 mkdir -p "$project/target"
-fixtures=packages/governance/dbt/tests/fixtures
-cp "$fixtures/simple-project/dbt_project.yml" "$project/"
-cp "$fixtures/simple-project/manifest.json" "$project/target/"
+cat > "$project/dbt_project.yml" <<'YAML'
+name: shop
+version: '1.0'
+config-version: 2
+profile: analytics
+YAML
+cat > "$project/target/manifest.json" <<'JSON'
+{
+  "metadata": {
+    "project_name": "shop", "dbt_version": "1.8.0",
+    "dbt_schema_version": "https://schemas.getdbt.com/dbt/manifest/v12.json"
+  },
+  "nodes": {
+    "model.shop.orders": {
+      "unique_id": "model.shop.orders", "resource_type": "model",
+      "name": "orders", "package_name": "shop", "schema": "marts",
+      "original_file_path": "models/orders.sql", "fqn": ["shop", "orders"]
+    }
+  },
+  "sources": {}, "parent_map": {}, "child_map": {}
+}
+JSON
 "$agov" assess --adapter dbt --root "$project" --format json
 "$agov" check --adapter dbt --root "$project"
 ```
 
 Expect exit 0, one node and health score 62. The default profile gates on
-error findings. A low score alone does not fail the check. Replace both files
-with their `layered-project` equivalents to see nine nodes, eight relations,
-health score 45 and exit 1. A missing or malformed manifest gives exit 3
-with structured diagnostics on stderr. No command runs `dbt parse`.
+error findings. A low score alone does not fail the check. A missing or
+malformed manifest gives exit 3 with structured diagnostics on stderr.
+No command runs `dbt parse`.
 
 On Windows set `$env:AGOV_ADAPTER_DBT` to the absolute path of
 `agov-adapter-dbt.exe`. For any adapter, use its lowercase ID with
