@@ -32,7 +32,7 @@ groups issues by outcome.
 ## Verify the workspace
 
 Use Node 24.24.0, Corepack, Yarn 4.19.0 and Rust/Cargo 1.100.1 with Clippy and rustfmt.
-The repository pins Nx 24.1.1 and TypeScript 6.0.3. From the repository root run
+The repository pins Nx 24.2.1 and TypeScript 6.0.3. From the repository root run
 
 ```sh
 export NX_NO_CLOUD=true
