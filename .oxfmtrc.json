@@ -5,6 +5,7 @@
     {
       "files": [
         "packages/governance/core/**/*",
+        "packages/governance/cli-js/**/*",
         "tools/governance-cargo/**/*",
         "tools/fixtures/**/*",
         "docs/governance/**/*"

@@ -1,9 +1,9 @@
 # Contributing to Governance Foundation
 
-Submit Core and native `agov` changes here and run the [local checks](README.md#verify-the-workspace).
+Submit Core, native agov and npm CLI changes here and run the [local checks](README.md#verify-the-workspace).
+Use `governance-cli` for the JavaScript API and Node.js host.
 Follow the [ownership boundaries](OWNERSHIP.md) established at cutover.
-Keep npm CLI and non-Nx integration changes in Community and Nx integration changes
-in Plugins. Do not restore a parallel Core implementation or publisher.
+Keep non-Nx integrations in Community and Nx integration in Plugins.
 
 Use a Conventional Commit PR title. For repository-wide changes use an unscoped
 header such as `build: align the workspace toolchain`. Any scope must match a name

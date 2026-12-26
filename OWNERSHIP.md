@@ -9,10 +9,11 @@ records these assignments. [ADR-0023](https://github.com/anarchitects/anarchitec
 sets the placement conditions. [Community retired its Core implementation](https://github.com/anarchitects/anarchitecture-community/pull/850).
 Johan’s [handoff decision](docs/core-cutover.md) assigns Core development and
 future releases solely to Governance effective 24 December 2026.
-Governance develops the [native CLI](packages/governance/cli/README.md) under
-[#33](https://github.com/anarchitects/anarchitecture-governance/issues/33).
-Community retains the npm CLI, its JavaScript API and non-Nx integrations.
-Plugins retains Nx integration.
-Core publication remains disabled under [#25](https://github.com/anarchitects/anarchitecture-governance/issues/25).
-The native CLI targets crates.io only. Johan must authorize its first
-publication separately from the release tag.
+Under [#33](https://github.com/anarchitects/anarchitecture-governance/issues/33),
+Governance maintains both the [native executable](packages/governance/cli/README.md)
+and the [npm CLI, JavaScript API and adapter host](packages/governance/cli-js/README.md).
+Community retains non-Nx integrations. Plugins retains Nx integration.
+
+Native agov ships on crates.io. The npm handoff preserves the package identity,
+existing versions and tags. Publication from this workspace stays disabled for
+npm and for Core under [#25](https://github.com/anarchitects/anarchitecture-governance/issues/25).
