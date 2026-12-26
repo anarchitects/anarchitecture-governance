@@ -8,6 +8,7 @@ const pkg = 'packages/governance/core';
 const core = 'governance-core';
 const rust = core + '-rust';
 const napi = core + '-napi';
+const cli = 'governance-cli-rust';
 const scratch = mkdtempSync(join(tmpdir(), 'governance-workspace-'));
 const read = (file) => readFileSync(file, 'utf8');
 // Never reuse the outer task's Nx execution identity or daemon.
@@ -42,15 +43,16 @@ try {
   // The committed Core manifests retain their own native producers. Inferred
   // compilation must never substitute for their staged release artifacts.
   for (const [file, expected] of [
-    [pkg + '/rust/src/lib.rs', [core, napi, rust]],
+    [pkg + '/rust/src/lib.rs', [cli, core, napi, rust]],
+    ['packages/governance/cli/src/main.rs', [cli]],
     [pkg + '/bindings/napi/build.rs', [core, napi]],
     [pkg + '/src/index.ts', [core]],
-    [pkg + '/tests/conformance/v1/cases.json', [core, napi, rust]],
+    [pkg + '/tests/conformance/v1/cases.json', [cli, core, napi, rust]],
     ['tools/governance-cargo/portable-entry.mjs', [core]],
-    ['tools/governance-cargo/run.py', [core, napi, rust]],
-    ['Cargo.lock', [core, napi, rust]],
-    ['Cargo.toml', [core, napi, rust]],
-    ['rust-toolchain.toml', [core, napi, rust]],
+    ['tools/governance-cargo/run.py', [cli, core, napi, rust]],
+    ['Cargo.lock', [cli, core, napi, rust]],
+    ['Cargo.toml', [cli, core, napi, rust]],
+    ['rust-toolchain.toml', [cli, core, napi, rust]],
   ]) {
     assert.deepEqual(
       affected(file)

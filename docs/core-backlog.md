@@ -2,7 +2,7 @@
 
 [Project #31](https://github.com/orgs/anarchitects/projects/31) · [Delivery board](https://github.com/orgs/anarchitects/projects/31/views/1) · [Roadmap by milestone](https://github.com/orgs/anarchitects/projects/31/views/2)
 
-**Start with [#33](https://github.com/anarchitects/anarchitecture-governance/issues/33) and [#43](https://github.com/anarchitects/anarchitecture-governance/issues/43).** The native CLI and composed assessment subjects can proceed independently. Prefer one or two active implementation issues at a time. Milestones describe outcomes without dates and can overlap.
+**[Native CLI](../packages/governance/cli/README.md) · [#33](https://github.com/anarchitects/anarchitecture-governance/issues/33).** Core supports composed assessment subjects through [#43](https://github.com/anarchitects/anarchitecture-governance/issues/43). The first CLI accepts a single workspace. Prefer one or two active implementation issues at a time. Milestones describe outcomes without dates and can overlap.
 
 ## Roadmap
 

@@ -1,0 +1,18 @@
+[package]
+name = "anarchitects-governance-cli"
+version = "0.0.1"
+description = "Standalone agov command-line host for Governance Core"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[[bin]]
+name = "agov"
+path = "src/main.rs"
+
+[dependencies]
+anarchitects-governance-core = { path = "../core/rust" }
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
+serde_yaml_ng = "0.10"

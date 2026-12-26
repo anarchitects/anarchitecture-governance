@@ -1,8 +1,9 @@
 # Governance Foundation
 
 Governance Foundation is the sole source for Governance Core development and
-future releases. [Community](https://github.com/anarchitects/anarchitecture-community)
-maintains the CLI and non-Nx integrations. Consumers can keep their existing npm
+future releases. It also develops the [native `agov` CLI](packages/governance/cli/README.md).
+[Community](https://github.com/anarchitects/anarchitecture-community)
+maintains the npm CLI and non-Nx integrations. Consumers can keep their existing npm
 package or crate. Publication remains disabled under [#25](https://github.com/anarchitects/anarchitecture-governance/issues/25).
 
 The [Community baseline](docs/community-baseline.md) pins the source, published
@@ -41,6 +42,7 @@ Run the TypeScript checks and the independent Rust suite with
 ```sh
 yarn nx run-many -p governance-core -t build lint test typecheck
 yarn nx run governance-core-rust:cargo-test
+yarn nx run governance-cli-rust:test
 ```
 
 [Core](packages/governance/core/README.md) exposes the JS implementation

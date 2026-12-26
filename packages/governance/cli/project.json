@@ -1,0 +1,25 @@
+{
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "name": "governance-cli-rust",
+  "projectType": "application",
+  "targets": {
+    "cargo-build": {
+      "command": "cargo build --frozen -p anarchitects-governance-cli",
+      "cache": false
+    },
+    "cargo-test": {
+      "command": "cargo test --frozen -p anarchitects-governance-cli",
+      "cache": false
+    },
+    "test": {
+      "executor": "nx:noop",
+      "dependsOn": ["cargo-test", "cargo-format", "cargo-lint"],
+      "inputs": [
+        "default",
+        "{workspaceRoot}/.github/workflows/compatibility.yml",
+        "{workspaceRoot}/tools/parity/compatibility.mjs"
+      ],
+      "cache": false
+    }
+  }
+}

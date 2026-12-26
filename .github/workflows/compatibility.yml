@@ -1,0 +1,142 @@
+name: Core and agov compatibility
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+env:
+  NX_NO_CLOUD: 'true'
+  NX_COMMIT_SHA: ${{ github.sha }}
+
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      required: ${{ steps.select.outputs.required }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: test "$(git rev-parse HEAD)" = "$NX_COMMIT_SHA"
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - run: corepack enable
+      - run: rustup toolchain install 1.100.1 --profile minimal --component clippy --component rustfmt
+      - run: cargo fetch --locked
+      - run: yarn install --immutable
+      - id: select
+        name: Select affected consumers before scheduling platform jobs
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          required=true
+          if [[ -n "$BASE" ]] && git merge-base --is-ancestor "$BASE" HEAD; then
+            affected=$(yarn nx show projects --affected --base="$BASE" --head=HEAD --json)
+            echo "$affected"
+            required=$(jq -r 'any(.[]; . == "governance-core" or . == "governance-cli-rust")' <<<"$affected")
+            [[ "$required" == true || "$required" == false ]]
+          fi
+          echo "required=$required" >> "$GITHUB_OUTPUT"
+      - if: steps.select.outputs.required == 'true'
+        run: yarn nx run governance-core:build
+      - if: steps.select.outputs.required == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: core-js
+          path: packages/governance/core/dist/*.js
+          if-no-files-found: error
+          retention-days: 1
+
+  compatibility:
+    needs: prepare
+    if: needs.prepare.outputs.required == 'true'
+    name: ${{ matrix.os }} ${{ matrix.arch }} / Core and agov
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: linux, arch: x64, runner: ubuntu-24.04, host: x86_64-unknown-linux-gnu }
+          - { os: linux, arch: arm64, runner: ubuntu-24.04-arm, host: aarch64-unknown-linux-gnu }
+          - { os: darwin, arch: x64, runner: macos-15-intel, host: x86_64-apple-darwin }
+          - { os: darwin, arch: arm64, runner: macos-15, host: aarch64-apple-darwin }
+          - { os: win32, arch: x64, runner: windows-2025, host: x86_64-pc-windows-msvc }
+          - { os: win32, arch: arm64, runner: windows-11-arm, host: aarch64-pc-windows-msvc }
+    env:
+      RUSTUP_TOOLCHAIN: 1.100.1-${{ matrix.host }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - run: test "$(git rev-parse HEAD)" = "$NX_COMMIT_SHA"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: core-js
+          path: packages/governance/core/dist
+      - name: Test Rust Core and agov on the requested host
+        run: |
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
+          rustc -vV | grep -Fx 'host: ${{ matrix.host }}'
+          cargo fetch --locked
+          cargo test --frozen -p anarchitects-governance-core -p anarchitects-governance-cli
+      - name: Install agov and build the test-only Core binding
+        id: native
+        run: |
+          cargo install --frozen --path packages/governance/cli --root "$RUNNER_TEMP/agov" --target-dir target
+          cargo build --frozen --release -p anarchitects-governance-core-napi
+          case "$RUNNER_OS" in
+            Linux) lib=libanarchitects_governance_core_napi.so ;;
+            macOS) lib=libanarchitects_governance_core_napi.dylib ;;
+            Windows) lib=anarchitects_governance_core_napi.dll ;;
+          esac
+          dest=packages/governance/core/bindings/napi/dist/native
+          mkdir -p "$dest"
+          cp "target/release/$lib" "$dest/governance-core.node"
+
+      # Reuse the same native binaries across LTS engines. Keep later checks
+      # independent when a particular engine fails to install or run.
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        id: node22
+        if: "!cancelled() && steps.native.outcome == 'success'"
+        with:
+          node-version: '22.x'
+          architecture: ${{ matrix.arch }}
+          check-latest: true
+          package-manager-cache: false
+      - name: Node 22 LTS / Core JS, Node-API and agov
+        if: "!cancelled() && steps.node22.outcome == 'success'"
+        run: node tools/parity/compatibility.mjs ${{ matrix.os }} ${{ matrix.arch }} 22
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        id: node24
+        if: "!cancelled() && steps.native.outcome == 'success'"
+        with:
+          node-version: '24.x'
+          architecture: ${{ matrix.arch }}
+          check-latest: true
+          package-manager-cache: false
+      - name: Node 24 LTS / Core JS, Node-API and agov
+        if: "!cancelled() && steps.node24.outcome == 'success'"
+        run: node tools/parity/compatibility.mjs ${{ matrix.os }} ${{ matrix.arch }} 24
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        id: node26
+        if: "!cancelled() && steps.native.outcome == 'success'"
+        with:
+          node-version: '26.x'
+          architecture: ${{ matrix.arch }}
+          check-latest: true
+          package-manager-cache: false
+      - name: Node 26 LTS / Core JS, Node-API and agov
+        if: "!cancelled() && steps.node26.outcome == 'success'"
+        run: node tools/parity/compatibility.mjs ${{ matrix.os }} ${{ matrix.arch }} 26
