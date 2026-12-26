@@ -4,10 +4,9 @@ mod artifacts;
 mod metadata;
 mod normalize;
 
+use crate::{CONTRACT_VERSION, EXTENSION_ID};
 use serde_json::{Value, json};
 use std::path::Path;
-
-const EXTENSION: &str = "governance-extension:dbt";
 
 /// Resolve explicit paths against the host's working directory. Never run dbt.
 /// Both supported modes require valid project and manifest documents. Community
@@ -30,7 +29,7 @@ fn strings(v: &Value) -> Vec<&str> {
 }
 
 fn extensions(data: Value) -> Value {
-    json!({(EXTENSION): {"extensionId": EXTENSION, "contractVersion":"1", "data":data}})
+    json!({(EXTENSION_ID): {"extensionId": EXTENSION_ID, "contractVersion":CONTRACT_VERSION, "data":data}})
 }
 
 fn diagnostic(code: &str, message: impl Into<String>, recommendation: &str) -> Value {

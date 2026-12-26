@@ -9,3 +9,9 @@ is required.
 The adapter produces the Core workspace input and dbt expansion version
 `1`. Its tests check discovery, source metadata, lineage and diagnostics.
 Evaluation and CLI routing are separate steps.
+
+The extension tests pass these inputs through the public Core workspace and
+assessment functions. The expected identifiers, severities and health results
+come from the [Community baseline](https://github.com/anarchitects/anarchitecture-governance/issues/34)
+with the default profile from `@anarchitects/governance-runtime-dbt` 0.1.8.
+Run both suites with `NX_NO_CLOUD=true yarn nx run governance-dbt-rust:test`.

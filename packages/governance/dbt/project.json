@@ -3,6 +3,10 @@
   "name": "governance-dbt-rust",
   "projectType": "library",
   "targets": {
+    "cargo-build": {
+      "command": "cargo build --frozen -p anarchitects-governance-dbt",
+      "cache": false
+    },
     "cargo-test": {
       "command": "cargo test --frozen -p anarchitects-governance-dbt",
       "cache": false

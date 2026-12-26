@@ -47,9 +47,11 @@ name = "anarchitects-governance-dbt"
 version = "0.0.1"
 dependencies = [
  "anarchitects-governance-core",
+ "chrono",
  "icu_collator",
  "serde_json",
  "serde_yaml_ng",
+ "sha2",
 ]
 
 [[package]]
