@@ -99,8 +99,9 @@ const result: AgovCheckResult = await runAgovCheck(options);
 console.log(result.success); // true for the example above
 ```
 
-Run the example as an ES module in the same project. For a production
-runtime import, install the package as a regular dependency.
+Save the example as `check.mts` in the same project. Run `node check.mts`
+with Node.js 24 LTS and expect `true`. For a production runtime import,
+install the package as a regular dependency.
 
 ## Usage
 
@@ -264,7 +265,14 @@ use `@anarchitects/governance-core` directly.
 Yes. `agov check` is intended for governance gate behavior and CI exit codes.
 `agov assess` is intended for assessment output.
 
-## Support and releases
+## Troubleshooting and releases
+
+If a command behaves differently from the API, check the installed version
+with `npm ls @anarchitects/governance-cli`. Invoke `./node_modules/.bin/agov`
+from that project to avoid accidentally running the native executable.
+For a load error, verify the workspace and profile paths and check that the
+adapter and extension are installed locally. To roll back, restore the
+previous manifest and lockfile and run `npm ci` in a clean checkout.
 
 [Governance Foundation](https://github.com/anarchitects/anarchitecture-governance)
 maintains this package. The [npm version history](https://www.npmjs.com/package/@anarchitects/governance-cli?activeTab=versions)

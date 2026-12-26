@@ -7,19 +7,63 @@ policy. The native integration is available from source. The published
 
 ## Choose a consumer path
 
-| Current entry point                                                                               | How to migrate or keep using it                                                                                                                                                                                                                |
-| ------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `anarchitecture-dbt-governance` on PyPI                                                           | Install the [candidate wheel and adapter](../packages/governance/host-dbt/README.md#install-from-a-governance-checkout) separately. Keep the `dbt-governance` command, `governance.yml` and artifact paths. The wheel embeds the Rust runtime. |
-| npm `agov` with a dbt wrapper and extension                                                       | Try [native agov with the dbt adapter](../packages/governance/cli/README.md#run-an-independently-installed-adapter) in a second installation. Copy the profile first and check the rule defaults below.                                        |
-| `@anarchitects/governance-cli` JS imports, callbacks or custom adapters                           | Retain the npm API and the existing module configuration. The optional [Node bridge](../packages/governance/cli/README.md#use-existing-javascript-integrations) forwards the entire CLI invocation. It does not expose callbacks to Rust.      |
-| `@anarchitects/governance-adapter-dbt` 0.1.10 and `@anarchitects/governance-extension-dbt` 0.1.11 | Keep direct imports, types, normalization helpers, extension registration and provider APIs on npm. For whole checks, the independently installed `agov-adapter-dbt` handles both stages.                                                      |
-| `@anarchitects/governance-runtime-dbt` 0.1.8                                                      | Keep `runDbtGovernanceRuntime`, `runDbtGovernanceRuntimeFromJson` and the JSON executable for existing callers. The native adapter speaks a two-operation protocol. It cannot consume a runtime request directly.                              |
-| dbt macros, tests and docs                                                                        | Keep the [Community companion](https://github.com/anarchitects/anarchitecture-community/tree/governance-dbt-package%400.0.3/packages/governance/dbt-package) in `packages.yml`. It has its own lifecycle. Neither host bundles it.             |
+| Current entry point                                                                               | How to migrate or keep using it                                                                                                                                                                                                             |
+| ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `anarchitecture-dbt-governance` on PyPI                                                           | Install the [Python host and adapter](../packages/governance/host-dbt/README.md#install-the-python-host-and-adapter) separately. Keep the `dbt-governance` command, `governance.yml` and artifact paths. The wheel embeds the Rust runtime. |
+| npm `agov` with a dbt wrapper and extension                                                       | Try [native agov with the dbt adapter](../packages/governance/cli/README.md#run-an-independently-installed-adapter) in a second installation. Copy the profile first and check the rule defaults below.                                     |
+| `@anarchitects/governance-cli` JS imports, callbacks or custom adapters                           | Retain the npm API and the existing module configuration. The optional [Node bridge](../packages/governance/cli/README.md#use-existing-javascript-integrations) forwards the entire CLI invocation. It does not expose callbacks to Rust.   |
+| `@anarchitects/governance-adapter-dbt` 0.1.10 and `@anarchitects/governance-extension-dbt` 0.1.11 | Keep direct imports, types, normalization helpers, extension registration and provider APIs on npm. For whole checks, the independently installed `agov-adapter-dbt` handles both stages.                                                   |
+| `@anarchitects/governance-runtime-dbt` 0.1.8                                                      | Keep `runDbtGovernanceRuntime`, `runDbtGovernanceRuntimeFromJson` and the JSON executable for existing callers. The native adapter speaks a two-operation protocol. It cannot consume a runtime request directly.                           |
+| dbt macros, tests and docs                                                                        | Keep the [Community companion](https://github.com/anarchitects/anarchitecture-community/tree/governance-dbt-package%400.0.3/packages/governance/dbt-package) in `packages.yml`. It has its own lifecycle. Neither host bundles it.          |
 
 Set `AGOV_ADAPTER_DBT` to an absolute, trusted executable path in the operator
 environment. The adapter runs with the operator's privileges. Projects select
 the ID `dbt`. Both hosts use the [same process contract](agov-compatibility.md#executable-integration-contract).
 Python alone manages optional `dbt parse`. It reuses an existing manifest.
+
+## Try the source builds
+
+For previews before registry availability, use a Governance checkout,
+Rust 1.100.1, Cargo and a linker. Run these POSIX commands at the repository
+root. Choose either host. Each uses the same adapter. The published CLI
+0.0.1 and Python 0.0.10 do not support this registration.
+
+```sh
+prefix="$(mktemp -d)"
+cargo install --locked --path packages/governance/dbt --root "$prefix/adapter"
+export AGOV_ADAPTER_DBT="$prefix/adapter/bin/agov-adapter-dbt"
+project="$prefix/project"
+mkdir -p "$project/target"
+sample=packages/governance/dbt/tests/fixtures/simple-project
+cp "$sample/dbt_project.yml" "$project/"
+cp "$sample/manifest.json" "$project/target/"
+```
+
+For the native CLI, install the source build in its own directory.
+
+```sh
+cargo install --locked --path packages/governance/cli --root "$prefix/cli"
+agov="$prefix/cli/bin/agov"
+"$agov" check --adapter dbt --root "$project" --format json
+```
+
+For the Python host, use uv and Python 3.9 or later in the 3.x series.
+
+```sh
+uv build --no-sources packages/governance/host-dbt --out-dir "$prefix/dist"
+uv venv "$prefix/python"
+uv pip install --python "$prefix/python/bin/python" "$prefix"/dist/*.whl
+host="$prefix/python/bin/dbt-governance"
+"$host" doctor
+"$host" check --project-dir "$project" --json
+```
+
+Both hosts should report one node, score 62 and exit 0. Repeat with
+`layered-project` for nine nodes, eight relations, score 45 and exit 1.
+For the [Rust host example](../packages/governance/runtime/README.md),
+use `cargo add --manifest-path "$prefix/demo/Cargo.toml" --path packages/governance/runtime`
+from this checkout after creating the demo under `$prefix`. Keep the
+`serde_json` dependency from the example.
 
 ## Preserve policy when leaving the generic npm CLI
 
@@ -116,8 +160,7 @@ troubleshooting.
 
 ## Release and retirement status
 
-[Governance #58](https://github.com/anarchitects/anarchitecture-governance/issues/58)
-keeps the existing consumers and publishing paths available. The runtime
+Keep the existing consumers and publishing paths available. The runtime
 and adapter crates are unpublished. The CLI needs a registry-resolvable
 runtime for its next crates.io release. The Python wheel embeds the library
 and requires a separately available adapter. Keep the binding private.

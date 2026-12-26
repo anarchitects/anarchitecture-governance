@@ -291,7 +291,11 @@ Import by package name and avoid deep imports. Use Node 24.24.0 to run
 the TypeScript example directly. To isolate an addon problem, compare
 `node --no-addons example.mts` with the ordinary run. If results differ,
 include the Node version, OS, architecture and a minimal example in the
-[Core support tracker](https://github.com/anarchitects/anarchitecture-community/issues).
+[Governance support tracker](https://github.com/anarchitects/anarchitecture-governance/issues).
+Follow the [security policy](https://github.com/anarchitects/anarchitecture-governance/blob/main/SECURITY.md)
+for sensitive reports. Before upgrading, check the
+[npm version history](https://www.npmjs.com/package/@anarchitects/governance-core?activeTab=versions)
+and compare the findings for your inputs. Keep your previous lockfile for rollback.
 
 ## FAQ
 

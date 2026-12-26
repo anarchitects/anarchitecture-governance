@@ -85,9 +85,9 @@ if (newVersion) {
   assert.deepEqual(applied.projectsVersionData, versionData);
   assert.equal(readVersion(), newVersion);
   if (rust) {
-    // Keep the path dependency resolvable only in this detached preview.
-    // Earlier revisions predate the CLI or its registry pin.
-    for (const consumer of ['cli', 'runtime']) {
+    // Keep exact Core pins resolvable in this detached preview only.
+    // Earlier revisions may predate a consumer or its registry pin.
+    for (const consumer of ['cli', 'runtime', 'dbt']) {
       const manifestPath = 'packages/governance/' + consumer + '/Cargo.toml';
       if (!existsSync(manifestPath)) continue;
       const pin = 'anarchitects-governance-core = { path = "../core/rust", version = "=';

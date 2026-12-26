@@ -2,6 +2,8 @@
 name = "anarchitects-governance-dbt"
 version = "0.0.1"
 description = "Native dbt integration for Governance Foundation"
+readme = "README.md"
+include = ["src/**", "tests/**", "README.md", "CHANGELOG.md", "LICENSE", "NOTICE", "Cargo.toml"]
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
@@ -13,7 +15,7 @@ name = "agov-adapter-dbt"
 path = "src/main.rs"
 
 [dependencies]
-anarchitects-governance-core = { path = "../core/rust" }
+anarchitects-governance-core = { path = "../core/rust", version = "=0.0.1" }
 chrono = { version = "0.4", default-features = false, features = ["std"] }
 icu_collator = "2"
 serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }

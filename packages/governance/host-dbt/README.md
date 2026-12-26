@@ -6,41 +6,68 @@ renders reports. The wheel includes the same Rust runtime that powers
 `agov`. Register the separate dbt integration and supply an existing manifest
 to run checks without installing `agov`, dbt, Node.js, npm, Nx or Rust.
 
-## Install from a Governance checkout
+## Install the Python host and adapter
 
-This is the source candidate for `anarchitecture-dbt-governance` 0.0.11.
-The published Python 0.0.10 uses the older Node.js runtime.
-Keep your existing installation until you have compared the results.
+**Preview of 0.0.11.** The released Python 0.0.10 uses Node.js.
+Use the following commands once the [PyPI package](https://pypi.org/project/anarchitecture-dbt-governance/)
+and the separate adapter on crates.io offer the versions shown. Until
+then, keep your current installation or try the
+[source builds](https://github.com/anarchitects/anarchitecture-governance/blob/main/docs/dbt-migration.md#try-the-source-builds)
+in isolation.
 
-Use Python 3.9 or later in the 3.x series, uv and the repository's Rust
-toolchain to build from source. These POSIX commands build a wheel and
-install it and the adapter in a separate directory. Run them from the
-Governance repository root.
+Use Python 3.9 or later in the 3.x series. These POSIX commands create a
+virtual environment and install a matching wheel. Cargo and Rust 1.100.1
+with a linker are needed to compile the adapter. If your operator supplies
+one, skip the Cargo command and set the variable to its absolute path.
+Where a compatible wheel is unavailable, building the Python package from
+source also requires the Rust toolchain.
 
 ```sh
 prefix="$(mktemp -d)"
-cargo install --locked --path packages/governance/dbt --root "$prefix"
-uv build --no-sources packages/governance/host-dbt --out-dir "$prefix/dist"
-uv venv "$prefix/python"
-uv pip install --python "$prefix/python/bin/python" "$prefix"/dist/*.whl
+python3 -m venv "$prefix/python"
+"$prefix/python/bin/python" -m pip install --only-binary=:all: anarchitecture-dbt-governance==0.0.11
+cargo install --locked --version 0.0.1 anarchitects-governance-dbt --root "$prefix"
 export AGOV_ADAPTER_DBT="$prefix/bin/agov-adapter-dbt"
 host="$prefix/python/bin/dbt-governance"
 "$host" setup
 "$host" doctor
+```
 
+Expect `Native dbt integration verified.` from `doctor`. To check a synthetic
+project without a database, run the following in the same shell.
+
+```sh
 project="$prefix/project"
 mkdir -p "$project/target"
-sample=packages/governance/dbt/tests/fixtures/simple-project
-cp "$sample/dbt_project.yml" "$project/"
-cp "$sample/manifest.json" "$project/target/"
+cat > "$project/dbt_project.yml" <<'YAML'
+name: shop
+version: '1.0'
+config-version: 2
+profile: analytics
+YAML
+cat > "$project/target/manifest.json" <<'JSON'
+{
+  "metadata": {
+    "project_name": "shop", "dbt_version": "1.8.0",
+    "dbt_schema_version": "https://schemas.getdbt.com/dbt/manifest/v12.json"
+  },
+  "nodes": {
+    "model.shop.orders": {
+      "unique_id": "model.shop.orders", "resource_type": "model",
+      "name": "orders", "package_name": "shop", "schema": "marts",
+      "original_file_path": "models/orders.sql", "fqn": ["shop", "orders"]
+    }
+  },
+  "sources": {}, "parent_map": {}, "child_map": {}
+}
+JSON
 "$host" check --project-dir "$project" --json
 "$host" report --project-dir "$project" --format markdown --report-path "$prefix/report.md"
 ```
 
-Expect a successful check, one node, health score 62 and a Markdown report.
-Repeat with both files from `layered-project` for a blocking finding, health
-score 45 and check exit 1. Reports can include local paths and project
-evidence. Review them before sharing.
+Expect exit 0, one node, health score 62 and a Markdown report.
+A low score alone does not fail the check. Reports can include local
+paths and project evidence. Review them before sharing.
 
 Set `AGOV_ADAPTER_DBT` to the absolute path of a trusted adapter. On
 Windows use the corresponding `.exe` and the Python environment's
@@ -165,7 +192,12 @@ Use `--write` to update `packages.yml` and `--run-dbt-deps` only when you
 intend to install dependencies. `--git`, `--subdirectory` and
 `--packages-file` override the defaults.
 
-## Source and support
+## Troubleshooting and support
+
+If `doctor` fails, check that the registered file exists, is executable
+and supports `agov.integration/1`. If a check reports a missing manifest,
+verify the project and target directories or pass an existing artifact.
+For a protocol mismatch, restore the previous compatible adapter or host.
 
 Adapted from the [Community Python host](https://github.com/anarchitects/anarchitecture-community/tree/1e2e29ba7e5283fff1a0ceb30391b436e1075d93/packages/governance/host-dbt).
 See LICENSE and NOTICE for Apache-2.0 terms and attribution. Report
