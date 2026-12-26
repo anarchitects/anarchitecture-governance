@@ -83,6 +83,51 @@ See the [crate API](https://docs.rs/anarchitects-governance-core/0.0.1/anarchite
 The library operates on supplied data. Your host discovers workspaces and
 runs extension callbacks.
 
+## Choosing an assessment subject in the development checkout
+
+The new Rust `composition::assess_subject` entry point is unreleased. The
+published quick start above continues to use `assessment_artifacts`.
+
+For one workspace, pass your existing request with `workspace` or
+`workspaceAdapterResult`. Both functions return the same artifacts and errors.
+For several independently sourced inventories, pass only `environment`. Give
+it a version of 1, an ID, an explicit RFC 3339 `asOf` timestamp and three arrays.
+
+- Each entry in `inventories` carries a canonical `workspace`, `sourceId`,
+  `revision` and `authority`. Include a `profile` to run local policy and health.
+- Each entry in `links` carries an ID, kind, the same three provenance fields
+  and qualified `from` and `to` references. Use `workspaceId` with exactly one
+  of `nodeId` or `relationId`.
+- Each entry in `requirements` carries an ID, a qualified `reference`,
+  `capabilityId`, optional exact capability `version` and `evidenceId`.
+
+In the checkout, the following example reads the synthetic fixture from
+`tests/fixtures/composed-assessment.json` relative to the crate root.
+
+```rust
+use anarchitects_governance_core::composition::assess_subject;
+use serde_json::Value;
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let data = std::fs::read("tests/fixtures/composed-assessment.json")?;
+    let mut request: Value = serde_json::from_slice(&data)?;
+    let report = assess_subject(&request)?;
+    assert_eq!(report["status"], "covered");
+    assert_eq!(report["assessments"][0]["workspaceId"], "implementation");
+
+    request["environment"]["inventories"][2]["workspace"]["nodes"][0]["evidence"] = Value::Null;
+    let incomplete = assess_subject(&request)?;
+    assert_eq!(incomplete["status"], "unverified");
+    assert_eq!(incomplete["coverage"][0]["gaps"][0], "missing-evidence");
+    Ok(())
+}
+```
+
+Read `diagnostics` first for an `invalid` subject. For valid inputs inspect
+`coverage` and each workspace's `assessment` separately. Empty requirements
+yield `not-assessed`. Complete coverage says only that the requested records
+are present. Core leaves conformance, freshness and approval decisions open.
+
 ## Troubleshooting
 
 If Cargo rejects the edition, check `rustc --version` and `cargo --version`.

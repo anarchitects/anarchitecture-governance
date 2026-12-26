@@ -1,0 +1,137 @@
+{
+  "environment": {
+    "version": 1,
+    "id": "checkout",
+    "asOf": "2026-01-02T00:00:00Z",
+    "inventories": [
+      {
+        "sourceId": "design",
+        "revision": "plan-3",
+        "authority": "intended",
+        "workspace": {
+          "id": "intent",
+          "name": "Checkout",
+          "root": "design",
+          "nodes": [
+            {
+              "id": "orders",
+              "kind": "component",
+              "tags": [],
+              "metadata": {},
+              "authority": "intended"
+            }
+          ],
+          "relations": []
+        }
+      },
+      {
+        "sourceId": "code",
+        "revision": "build-7",
+        "authority": "discovered",
+        "profile": {
+          "name": "implementation-policy",
+          "layers": [],
+          "allowedDomainDependencies": {},
+          "ownership": { "required": true },
+          "metrics": {},
+          "health": {
+            "statusThresholds": { "goodMinScore": 85, "warningMinScore": 70 }
+          }
+        },
+        "workspace": {
+          "id": "implementation",
+          "name": "Checkout",
+          "root": "src",
+          "nodes": [
+            { "id": "store", "kind": "service", "tags": [], "metadata": {} },
+            { "id": "orders", "kind": "service", "tags": [], "metadata": {} }
+          ],
+          "relations": [
+            {
+              "id": "writes",
+              "kind": "dependency",
+              "sourceNodeId": "orders",
+              "targetNodeId": "store",
+              "metadata": {},
+              "evidence": [{ "id": "trace", "type": "call", "source": "code" }]
+            }
+          ],
+          "capabilities": [
+            { "id": "trace", "version": "2", "producer": "code" }
+          ]
+        }
+      },
+      {
+        "sourceId": "observations",
+        "revision": "run-5",
+        "authority": "documented",
+        "workspace": {
+          "id": "evidence",
+          "name": "Observations",
+          "root": "results",
+          "nodes": [
+            {
+              "id": "run",
+              "kind": "observation",
+              "tags": [],
+              "metadata": { "governance": { "kind": "evidence" } },
+              "evidence": [
+                {
+                  "id": "trace",
+                  "type": "sample",
+                  "source": { "id": "collector", "name": "Probe" },
+                  "authority": "discovered",
+                  "reference": "sample-17"
+                }
+              ]
+            }
+          ],
+          "relations": [],
+          "capabilities": [
+            { "id": "trace", "version": "1", "producer": "collector" }
+          ]
+        }
+      }
+    ],
+    "links": [
+      {
+        "id": "observed",
+        "kind": "observation",
+        "from": { "workspaceId": "implementation", "relationId": "writes" },
+        "to": { "workspaceId": "evidence", "nodeId": "run" },
+        "sourceId": "observations",
+        "revision": "run-5",
+        "authority": "discovered",
+        "evidence": [{ "id": "sample-17", "type": "sample" }]
+      },
+      {
+        "id": "candidate",
+        "kind": "correspondence",
+        "from": { "workspaceId": "intent", "nodeId": "orders" },
+        "to": { "workspaceId": "implementation", "nodeId": "orders" },
+        "sourceId": "review",
+        "revision": "draft-1",
+        "authority": "inferred"
+      }
+    ],
+    "requirements": [
+      {
+        "id": "write-trace",
+        "reference": {
+          "workspaceId": "implementation",
+          "relationId": "writes"
+        },
+        "capabilityId": "trace",
+        "version": "2",
+        "evidenceId": "trace"
+      },
+      {
+        "id": "sample",
+        "reference": { "workspaceId": "evidence", "nodeId": "run" },
+        "capabilityId": "trace",
+        "version": "1",
+        "evidenceId": "trace"
+      }
+    ]
+  }
+}
