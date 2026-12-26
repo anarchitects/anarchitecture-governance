@@ -125,7 +125,10 @@ The shared runtime checks the adapter’s exit status and the
 `agov.integration/1` response. Python validates the binding result.
 The host report retains the `1.0.0` handoff shape with `host`, `diagnostics`,
 `result`, and available `artifacts` and `runtime` metadata. Runtime identity
-now names `anarchitects-governance-runtime`. A completed check with violations has
+now names `anarchitects-governance-runtime`. The report retains the request ID,
+invocation ID, host metadata, timestamp and working directory for completed
+assessments and manifest extraction errors. Node-specific package names and
+provider registration counts are absent. A completed check with violations has
 `result.ok: true`. Inspect `result.assessment.violations` and `host.exitCode`.
 Setting `host.ci.failOnBlockingViolations` to `false` preserves the findings
 and changes only the blocking exit. Setup or execution failures still fail.
@@ -137,7 +140,9 @@ scores, diagnostics, violations and exit codes. Generated timestamps and
 graph signal IDs may vary. Keep separate report paths while comparing.
 
 To roll back to the published pair, run your previous Python 0.0.10
-executable with its pinned npm runtime 0.1.8. For an existing Community
+executable with its pinned npm runtime 0.1.8. Use a real installation
+directory for the pinned runtime. The legacy executable can return empty
+output through a symlink. For an existing Community
 source installation with the pinned 0.1.9 runtime cache, this candidate
 also supports explicit legacy mode using Node.js 20–24.
 

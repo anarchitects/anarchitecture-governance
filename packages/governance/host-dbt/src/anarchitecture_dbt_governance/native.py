@@ -6,6 +6,7 @@ import json
 import os
 import signal
 import threading
+from datetime import datetime, timezone
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any
@@ -63,7 +64,7 @@ def _failure(code: str, message: str, **details: Any) -> RuntimeHandoffResult:
     return RuntimeHandoffResult(supported=False, diagnostics=[diagnostic])
 
 
-def _runtime_error(error: dict) -> RuntimeHandoffResult:
+def _runtime_error(error: dict, identity: dict, runtime: dict) -> RuntimeHandoffResult:
     code, message = error["code"], error["message"]
     if not isinstance(code, str) or not isinstance(message, str):
         raise ValueError("Invalid runtime error.")
@@ -81,6 +82,9 @@ def _runtime_error(error: dict) -> RuntimeHandoffResult:
         diagnostics=result.diagnostics,
         runtime_result={
             "ok": False,
+            "runtime": identity,
+            "metadata": {"runtime": runtime},
+            "capabilities": [],
             "diagnostics": diagnostics,
             "error": {
                 "code": "governance.runtime.adapter_failed",
@@ -96,14 +100,12 @@ def _invalid_constant(value: str) -> None:
     raise ValueError(f"Invalid JSON number {value}")
 
 
-def _decode(text: str) -> RuntimeHandoffResult:
+def _decode(text: str, context: dict) -> RuntimeHandoffResult:
     try:
         data = json.loads(text, parse_constant=_invalid_constant)
         if not isinstance(data, dict) or type(data.get("ok")) is not bool:
             raise ValueError("Expected one native runtime result.")
-        if not data["ok"]:
-            return _runtime_error(data["error"])
-        if "error" in data:
+        if data["ok"] and "error" in data:
             raise ValueError("Unexpected error in successful response.")
         identity = data.get("runtime")
         if (
@@ -119,6 +121,23 @@ def _decode(text: str) -> RuntimeHandoffResult:
                 "incompatible_runtime_metadata",
                 f"Expected {PACKAGE} with the dbt integration on {PROTOCOL}.",
             )
+        # Correlate checks and failed extractions with the originating host
+        # invocation. Runtime identity always comes from the embedded binding.
+        runtime = {
+            **identity,
+            "generatedAt": datetime.now(timezone.utc)
+            .isoformat(timespec="milliseconds")
+            .replace("+00:00", "Z"),
+        }
+        if context:
+            runtime.update(
+                requestId=context["requestId"],
+                invocationId=context["requestId"],
+                workingDirectory=context["workingDirectory"],
+                metadata=context["metadata"],
+            )
+        if not data["ok"]:
+            return _runtime_error(data["error"], identity, runtime)
         assessment = data["assessment"]
         workspace = assessment["workspace"]
         for group, keys in (
@@ -132,7 +151,8 @@ def _decode(text: str) -> RuntimeHandoffResult:
                 ):
                     raise ValueError(f"Invalid {key} in runtime response.")
         if (
-            not isinstance(assessment["health"], dict)
+            not isinstance(assessment.get("metadata"), dict)
+            or not isinstance(assessment["health"], dict)
             or type(assessment["health"].get("score")) not in (int, float)
             or not isinstance(assessment["profile"], str)
             or not isinstance(workspace.get("name"), str)
@@ -147,10 +167,10 @@ def _decode(text: str) -> RuntimeHandoffResult:
             "runtime_invalid_json_output", f"Invalid runtime result: {error}"
         )
 
-    runtime = identity
+    assessment["metadata"]["runtime"] = runtime
     result = {
         "ok": True,
-        "runtime": runtime,
+        "runtime": identity,
         "metadata": {
             "runtime": runtime,
             "profile": {"name": assessment["profile"]},
@@ -195,7 +215,7 @@ def invoke(payload: dict) -> RuntimeHandoffResult:
         if handle_term:
             signal.signal(signal.SIGTERM, signal.default_int_handler)
         try:
-            return _decode(_native.check(request))
+            return _decode(_native.check(request), payload.get("runtime", {}))
         finally:
             if handle_term:
                 signal.signal(signal.SIGTERM, signal.SIG_DFL)

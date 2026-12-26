@@ -9,7 +9,8 @@ maintains the existing non-Nx integrations. The [native dbt integration](package
 installs separately from source during development of [#34](https://github.com/anarchitects/anarchitecture-governance/issues/34).
 The [Python dbt host](packages/governance/host-dbt/README.md) runs independently
 of `agov`. Both hosts use the [shared Rust runtime](packages/governance/runtime)
-and the same separately installed integration.
+and the same separately installed integration. See the [dbt migration guide](docs/dbt-migration.md)
+for policy defaults, supported JavaScript APIs and rollback.
 Core publication remains disabled under
 [#25](https://github.com/anarchitects/anarchitecture-governance/issues/25).
 
