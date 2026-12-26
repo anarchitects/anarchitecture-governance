@@ -130,10 +130,25 @@ These checks do not change the published package's native selection rules.
 Use the locked source build until the first registry release. Cargo uses
 the local Core path for development and pins the packaged CLI to
 [`anarchitects-governance-core` 0.0.1](https://crates.io/crates/anarchitects-governance-core/0.0.1).
-The CLI has its own version and release tag (`governance-cli-rust@0.0.1`).
-Publication requires channel approval and installed-package verification.
+The first CLI release uses its own tag (`governance-cli-rust@0.0.1`).
+Only the CLI manifest permits publication to crates.io. Packaging directly
+from the reviewed commit preserves the Git revision in the archive.
+No CI job tags or uploads the crate.
+
+From a clean checkout without publishing credentials, rehearse packaging
+and verification without uploading anything.
+
+```sh
+cargo publish --dry-run --locked --registry crates-io -p anarchitects-governance-cli
+```
+
+Compare the archive with the reviewed source, then install it outside the
+workspace and run the [quick start](../packages/governance/cli/README.md#check-a-workspace).
+Follow the [release controls](release-readiness.md#from-rehearsal-to-an-authorized-release)
+for the signed record and separate owner decisions on the tag and first upload.
+After publication, verify the registry archive, rendered README and fresh install.
+
 Consider standalone archives for consumers without Rust after
 each requested platform is qualified. Preserve the existing npm channel for
-programmatic users and integrations. No new registry, publisher or release
-selection is active. Retiring the Community CLI requires verified replacement
-of remaining consumers and an agreed ownership transition.
+programmatic users and integrations. Retiring the Community CLI requires
+verified migration of remaining consumers and an agreed ownership transition.
