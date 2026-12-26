@@ -1,0 +1,273 @@
+name: Publish a Governance host
+run-name: ${{ inputs.host }} from ${{ github.sha }} (publish = ${{ inputs.publish }})
+
+on:
+  workflow_dispatch:
+    inputs:
+      host:
+        description: Independent distribution
+        type: choice
+        options: [agov, python]
+        required: true
+      publish:
+        description: Request protected publication after reviewing and signing the candidate
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: publish-host-${{ inputs.host }}
+  cancel-in-progress: false
+
+jobs:
+  source:
+    if: github.repository == 'anarchitects/anarchitecture-governance' && github.ref == 'refs/heads/main' && github.ref_protected && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      runners: ${{ steps.select.outputs.runners }}
+      version: ${{ steps.select.outputs.version }}
+      tag: ${{ steps.select.outputs.tag }}
+      registry: ${{ steps.select.outputs.registry }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Require successful integrated checks for this protected commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq '.commit.sha')" = "$GITHUB_SHA"
+          for workflow in ci compatibility; do
+            gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow.yml/runs?event=push&branch=main&head_sha=$GITHUB_SHA" |
+              jq -er --arg sha "$GITHUB_SHA" '
+                select(.total_count == 1) | .workflow_runs[0] |
+                select(.head_sha == $sha and .conclusion == "success") | .html_url' >> "$GITHUB_STEP_SUMMARY"
+          done
+      - id: select
+        env:
+          HOST: ${{ inputs.host }}
+        run: |
+          case "$HOST" in
+            agov)
+              project=governance-cli-rust
+              version=$(python3 -c 'import tomllib; print(tomllib.load(open("packages/governance/cli/Cargo.toml","rb"))["package"]["version"])')
+              registry="https://crates.io/api/v1/crates/anarchitects-governance-cli/$version"
+              echo 'runners=["ubuntu-24.04"]' >> "$GITHUB_OUTPUT"
+              ;;
+            python)
+              project=governance-host-dbt
+              version=$(python3 -c 'import tomllib; print(tomllib.load(open("packages/governance/host-dbt/pyproject.toml","rb"))["project"]["version"])')
+              registry="https://pypi.org/pypi/anarchitecture-dbt-governance/$version/json"
+              echo 'runners=["ubuntu-24.04","ubuntu-24.04-arm","macos-15","macos-15-intel","windows-2025","windows-11-arm"]' >> "$GITHUB_OUTPUT"
+              ;;
+            *) exit 1 ;;
+          esac
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test "$(curl -sS -A "$GITHUB_REPOSITORY" -o /dev/null -w '%{http_code}' "$registry")" = 404
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "registry=$registry" >> "$GITHUB_OUTPUT"
+          echo "tag=$project@$version" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: source
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: ${{ fromJSON(needs.source.outputs.runners) }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      HOST: ${{ inputs.host }}
+      VERSION: ${{ needs.source.outputs.version }}
+      RUSTUP_TOOLCHAIN: 1.100.1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - run: |
+          if [[ "$RUNNER_OS-$RUNNER_ARCH" == Windows-ARM64 ]]; then
+            export RUSTUP_TOOLCHAIN="$RUSTUP_TOOLCHAIN-aarch64-pc-windows-msvc"
+            echo "RUSTUP_TOOLCHAIN=$RUSTUP_TOOLCHAIN" >> "$GITHUB_ENV"
+          fi
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
+          rustc -vV
+          cargo install --locked --version 0.0.1 anarchitects-governance-dbt --root "$RUNNER_TEMP/adapter"
+      - name: Verify the CLI crate against registry dependencies
+        if: inputs.host == 'agov'
+        run: |
+          crate=anarchitects-governance-cli-$VERSION
+          cargo package --locked -p anarchitects-governance-cli
+          mkdir -p dist
+          cp "target/package/$crate.crate" dist/
+          cargo publish --locked --dry-run --registry crates-io -p anarchitects-governance-cli
+          cmp "dist/$crate.crate" "target/package/tmp-crate/$crate.crate"
+          tar -xzf "dist/$crate.crate" -C "$RUNNER_TEMP"
+          cargo install --locked --path "$RUNNER_TEMP/$crate" --root "$RUNNER_TEMP/cli"
+      - name: Build and install the native Python wheel
+        if: inputs.host == 'python'
+        run: |
+          args=()
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            python -m pip install --only-binary=:all: ziglang==0.14.1
+            args+=(--zig --compatibility manylinux_2_28)
+          fi
+          if [[ "$RUNNER_OS-$RUNNER_ARCH" == Linux-X64 ]]; then args+=(--sdist); fi
+          python -m pip install --only-binary=:all: maturin==1.17.1
+          cd packages/governance/host-dbt
+          maturin build --locked --release --out "$GITHUB_WORKSPACE/dist" "${args[@]}"
+          cd "$GITHUB_WORKSPACE"
+          python -m pip install --only-binary=:all: dist/*.whl
+      - name: Exercise the installed host without development tools on PATH
+        run: python tools/release/check-host.py "$HOST" "$VERSION"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: host-${{ matrix.runner }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 7
+
+  review:
+    needs: [source, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      digest: ${{ steps.files.outputs.digest }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: host-*
+          merge-multiple: true
+          path: dist
+      - id: files
+        env:
+          HOST: ${{ inputs.host }}
+          VERSION: ${{ needs.source.outputs.version }}
+          TAG: ${{ needs.source.outputs.tag }}
+        working-directory: dist
+        run: |
+          if [[ "$HOST" == agov ]]; then
+            test "$(ls -A)" = "anarchitects-governance-cli-$VERSION.crate"
+          else
+            prefix="anarchitecture_dbt_governance-$VERSION"
+            test -f "$prefix.tar.gz"
+            test "$(ls -A | wc -l)" -eq 7
+            for platform in 'manylinux*x86_64' 'manylinux*aarch64' 'macosx*x86_64' 'macosx*arm64' win_amd64 win_arm64; do
+              compgen -G "$prefix-cp39-abi3-$platform.whl" > /dev/null
+            done
+          fi
+          export LC_ALL=C
+          sha256sum -- * > "$RUNNER_TEMP/files"
+          digest=$(sha256sum "$RUNNER_TEMP/files" | cut -d' ' -f1)
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          {
+            echo "## $TAG at $GITHUB_SHA"
+            echo '~~~'
+            cat "$RUNNER_TEMP/files"
+            echo "Distribution SHA-256 $digest"
+            echo '~~~'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  publish:
+    needs: [source, review]
+    if: inputs.publish && github.run_attempt == 1 && github.ref == 'refs/heads/main' && github.ref_protected
+    environment: ${{ inputs.host == 'agov' && 'cargo-release' || 'pypi-release' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      TAG: ${{ needs.source.outputs.tag }}
+      VERSION: ${{ needs.source.outputs.version }}
+      DIGEST: ${{ needs.review.outputs.digest }}
+      REGISTRY: ${{ needs.source.outputs.registry }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: host-*
+          merge-multiple: true
+          path: dist
+      - name: Require the reviewed files and signed tag on the current protected source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd dist
+          export LC_ALL=C
+          test "$(sha256sum -- * | sha256sum | cut -d' ' -f1)" = "$DIGEST"
+          repo="repos/$GITHUB_REPOSITORY"
+          test "$(gh api "$repo/branches/main" --jq '.commit.sha')" = "$GITHUB_SHA"
+          oid=$(gh api "$repo/git/ref/tags/$TAG" --jq 'select(.object.type=="tag") | .object.sha')
+          gh api "$repo/git/tags/$oid" | jq -e --arg sha "$GITHUB_SHA" --arg tag "$TAG" --arg digest "$DIGEST" '
+            .tag == $tag and .object.type == "commit" and .object.sha == $sha and
+            .verification.verified and (.message | split("\n") | index("Distribution SHA-256 " + $digest) != null)'
+          test "$(curl -sS -A "$GITHUB_REPOSITORY" -o /dev/null -w '%{http_code}' "$REGISTRY")" = 404
+      - if: inputs.host == 'agov'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          path: source
+      - name: Verify Cargo reproduces the approved archive without running build scripts
+        if: inputs.host == 'agov'
+        working-directory: source
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test ! -e .cargo
+          rustup toolchain install 1.100.1 --profile minimal
+          cargo +1.100.1 publish --locked --dry-run --no-verify --registry crates-io -p anarchitects-governance-cli
+          file=anarchitects-governance-cli-$VERSION.crate
+          cmp "../dist/$file" "target/package/tmp-crate/$file"
+      - if: inputs.host == 'agov'
+        id: auth
+        uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
+      - if: inputs.host == 'agov'
+        working-directory: source
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+        run: cargo +1.100.1 publish --locked --no-verify --registry crates-io -p anarchitects-governance-cli
+      - if: inputs.host == 'python'
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+
+  verify:
+    needs: [source, review, publish]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      HOST: ${{ inputs.host }}
+      VERSION: ${{ needs.source.outputs.version }}
+      DIGEST: ${{ needs.review.outputs.digest }}
+      REGISTRY: ${{ needs.source.outputs.registry }}
+    steps:
+      - name: Compare registry filenames and checksums with the signed distribution
+        run: |
+          set -eo pipefail
+          export LC_ALL=C
+          for attempt in {1..12}; do
+            if curl -fsS -A "$GITHUB_REPOSITORY" "$REGISTRY" -o receipt.json; then
+              if [[ "$HOST" == agov ]]; then
+                jq -er --arg version "$VERSION" '
+                  .version | select(.num == $version and .yanked == false) |
+                  "\(.checksum)  anarchitects-governance-cli-\($version).crate"' receipt.json > files
+              else
+                jq -er '.urls | sort_by(.filename)[] | select(.yanked == false) |
+                  "\(.digests.sha256)  \(.filename)"' receipt.json > files
+              fi
+              if [[ "$(sha256sum files | cut -d' ' -f1)" == "$DIGEST" ]]; then
+                cat files >> "$GITHUB_STEP_SUMMARY"
+                exit 0
+              fi
+            fi
+            sleep 10
+          done
+          echo "Registry did not confirm the signed file set. Inspect before any recovery." >&2
+          exit 1

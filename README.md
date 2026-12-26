@@ -2,15 +2,15 @@
 
 Governance Foundation maintains Governance Core, the [native agov CLI](packages/governance/cli/README.md)
 and the [JavaScript API and Node.js host](packages/governance/cli-js/README.md).
-Install native [agov 0.0.1](https://crates.io/crates/anarchitects-governance-cli/0.0.1)
-from crates.io. Existing npm commands, imports and adapter configurations still work.
+Install [agov from crates.io](https://crates.io/crates/anarchitects-governance-cli).
+Existing npm commands, imports and adapter configurations still work.
 [Community](https://github.com/anarchitects/anarchitecture-community)
 maintains the existing non-Nx integrations. The [native dbt integration](packages/governance/cli/README.md#run-an-independently-installed-adapter)
-installs separately from source during development of [#34](https://github.com/anarchitects/anarchitecture-governance/issues/34).
+installs separately from [crates.io](https://crates.io/crates/anarchitects-governance-dbt/0.0.1).
 The [Python dbt host](packages/governance/host-dbt/README.md) runs independently
 of `agov`. Both hosts use the [shared Rust runtime](packages/governance/runtime)
 and the same separately installed integration. See the [dbt migration guide](docs/dbt-migration.md)
-for policy defaults, supported JavaScript APIs and rollback.
+for host versions, availability, policy defaults, supported JavaScript APIs and rollback.
 Core publication remains disabled under
 [#25](https://github.com/anarchitects/anarchitecture-governance/issues/25).
 

@@ -5,23 +5,25 @@ profile locally or in CI. The `anarchitects-governance-cli` crate installs a sin
 executable that embeds `anarchitects-governance-core` 0.0.1. You only need
 Node.js for [JavaScript integrations](#use-existing-javascript-integrations).
 
-## Install agov 0.0.1
+## Install agov 0.0.2
 
 Use Rust 1.100.1, Cargo and a system linker. The native CLI targets Linux
 (glibc), macOS and Windows on x64 and ARM64. These POSIX shell commands use
 a fresh directory so you can keep an existing npm installation.
 
-The published 0.0.1 supports manual workspaces and the optional npm host.
-For dynamic adapters, see the [integration preview](#run-an-independently-installed-adapter).
+Version 0.0.2 adds [independently installed adapters](#run-an-independently-installed-adapter).
+Check [crates.io](https://crates.io/crates/anarchitects-governance-cli) for availability
+before upgrading. Until 0.0.2 appears there, use 0.0.1 for manual workspaces
+and the optional npm host.
 
 ```sh
 prefix="$(mktemp -d)"
-cargo install --locked --version 0.0.1 anarchitects-governance-cli --root "$prefix"
+cargo install --locked --version 0.0.2 anarchitects-governance-cli --root "$prefix"
 agov="$prefix/bin/agov"
 "$agov" --version
 ```
 
-Expect `0.0.1`. On Windows use a fresh directory for `--root` and run
+Expect `0.0.2`. On Windows use a fresh directory for `--root` and run
 `bin\agov.exe` under that directory.
 
 ## Check a workspace
@@ -141,10 +143,9 @@ timestamps, generated signal IDs or human-readable text.
 
 ## Run an independently installed adapter
 
-**Preview.** This example requires `agov.integration/1`. The released
-CLI 0.0.1 cannot load executable adapters. Until the CLI and adapter
-versions below are both on crates.io, use the
-[source instructions](https://github.com/anarchitects/anarchitecture-governance/blob/main/docs/dbt-migration.md#try-the-source-builds).
+This example uses `agov.integration/1`, available from CLI 0.0.2.
+Install the [dbt adapter](https://crates.io/crates/anarchitects-governance-dbt/0.0.1)
+and register its executable in the environment of the process that runs agov.
 The CLI has no dbt dependency. You can update the adapter separately.
 The example uses a synthetic one-model project and needs neither Node.js
 nor a dbt installation.
@@ -269,9 +270,10 @@ path, omit `--adapter` and remove any configured extensions.
 
 ## Upgrades and migration from npm
 
-See the
-[0.0.1 release notes](https://github.com/anarchitects/anarchitecture-governance/blob/6704351afb5fb5b8556dafe4420e7d44f38ce114/packages/governance/cli/CHANGELOG.md)
-for the first native version. Before 1.0, minor releases can introduce
+See the [CLI changelog](https://github.com/anarchitects/anarchitecture-governance/blob/main/packages/governance/cli/CHANGELOG.md)
+for the 0.0.2 changes. To roll back, restore your original configuration
+and 0.0.1 executable. That version cannot run executable adapters.
+Before 1.0, minor releases can introduce
 breaking changes. Pin the version in automation and review the target
 version’s release notes before upgrading.
 
