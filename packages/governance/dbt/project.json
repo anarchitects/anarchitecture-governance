@@ -1,0 +1,16 @@
+{
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "name": "governance-dbt-rust",
+  "projectType": "library",
+  "targets": {
+    "cargo-test": {
+      "command": "cargo test --frozen -p anarchitects-governance-dbt",
+      "cache": false
+    },
+    "test": {
+      "executor": "nx:noop",
+      "dependsOn": ["cargo-test", "cargo-format", "cargo-lint"],
+      "cache": false
+    }
+  }
+}

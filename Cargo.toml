@@ -3,6 +3,7 @@ members = [
   "packages/governance/core/rust",
   "packages/governance/core/bindings/napi",
   "packages/governance/cli",
+  "packages/governance/dbt",
 ]
 default-members = ["packages/governance/core/rust"]
 resolver = "3"

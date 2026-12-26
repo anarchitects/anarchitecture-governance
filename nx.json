@@ -35,7 +35,11 @@
   "plugins": [
     {
       "plugin": "@anarchitects/nx-rust",
-      "include": ["packages/governance/core/**/Cargo.toml", "packages/governance/cli/Cargo.toml"]
+      "include": [
+        "packages/governance/core/**/Cargo.toml",
+        "packages/governance/cli/Cargo.toml",
+        "packages/governance/dbt/Cargo.toml"
+      ]
     },
     {
       "plugin": "@nx/js/typescript",

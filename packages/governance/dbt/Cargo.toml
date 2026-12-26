@@ -1,0 +1,17 @@
+[package]
+name = "anarchitects-governance-dbt"
+version = "0.0.1"
+description = "Native dbt integration for Governance Foundation"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+icu_collator = "2"
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
+serde_yaml_ng = "0.10"
+
+[dev-dependencies]
+anarchitects-governance-core = { path = "../core/rust" }

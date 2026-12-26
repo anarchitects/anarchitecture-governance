@@ -19,6 +19,7 @@ const core = 'governance-core';
 const rust = core + '-rust';
 const napi = core + '-napi';
 const cli = 'governance-cli-rust';
+const dbt = 'governance-dbt-rust';
 const root = 'packages/governance/core';
 
 test('workspace verification cannot succeed with missing tasks or split Nx runtimes', () => {
@@ -74,25 +75,28 @@ function checkCommit(message: string, push = false) {
   assert.ok(Object.hasOwn(config.release.conventionalCommits.types, type), 'Unknown commit type');
   if (scope) assert.ok(Object.hasOwn(graph.nodes, scope), 'Use the exact Nx project name');
   if (type === 'init') {
-    assert.equal(scope, cli, 'Only the native CLI is unreleased');
+    assert.equal(scope, dbt, 'Only the native dbt integration is unreleased');
     assert.ok(!parsed[3] && !/^BREAKING[ -]CHANGE:/m.test(header), 'init cannot be breaking');
   } else {
-    assert.notEqual(scope, cli, 'Use init for the unreleased native CLI');
+    assert.notEqual(scope, dbt, 'Use init for the unreleased native dbt integration');
   }
 }
 
 test('Conventional Commit scopes use the resolved graph', () => {
   checkCommit('build: update toolchain');
   checkCommit('test(workspace-checks): exercise graph');
-  checkCommit('init(governance-cli-rust): build agov');
+  checkCommit('feat(governance-cli-rust): render results');
+  checkCommit('init(governance-dbt-rust): extract and normalize dbt artifacts');
   for (const header of [
     'fix(core-directory): bad scope',
     'other: unknown',
     'init: reset Core',
     'init(governance-core-rust): reset Core',
-    'feat(governance-cli-rust): bump CLI',
-    'init(governance-cli-rust)!: break CLI',
-    'init(governance-cli-rust): CLI\n\nBREAKING CHANGE: reset',
+    'init(governance-cli-rust): reset native CLI',
+    'init(governance-cli): reset npm CLI',
+    'feat(governance-dbt-rust): bump dbt',
+    'init(governance-dbt-rust)!: break dbt',
+    'init(governance-dbt-rust): dbt\n\nBREAKING CHANGE: reset',
   ]) {
     assert.throws(() => checkCommit(header));
   }
@@ -110,13 +114,14 @@ test('Cargo membership agrees with the Nx graph and the Core package contract', 
       encoding: 'utf8',
     }),
   );
-  assert.equal(metadata.workspace_members.length, 3);
+  assert.equal(metadata.workspace_members.length, 4);
   assert.deepEqual(metadata.workspace_default_members, [
     metadata.packages.find((p: { name: string }) => p.name === 'anarchitects-governance-core').id,
   ]);
   for (const [name, version] of [
     ['anarchitects-governance-core', '0.0.1'],
     ['anarchitects-governance-cli', '0.0.1'],
+    ['anarchitects-governance-dbt', '0.0.1'],
     ['anarchitects-governance-core-napi', '0.0.0'],
   ]) {
     const member = metadata.packages.find((p: { name: string }) => p.name === name);
@@ -130,7 +135,7 @@ test('Cargo membership agrees with the Nx graph and the Core package contract', 
       assert.equal(dependency.req, '=0.0.1');
       assert.equal(dependency.path, join(workspaceRoot, graph.nodes[rust].data.root));
     }
-    if (name === 'anarchitects-governance-core' || name === 'anarchitects-governance-cli')
+    if (name !== 'anarchitects-governance-core-napi')
       assert.equal(member.repository, 'https://github.com/anarchitects/anarchitecture-governance');
   }
   const owner = graph.nodes[core];
@@ -177,6 +182,15 @@ test('Cargo membership agrees with the Nx graph and the Core package contract', 
   assert.deepEqual(local(napi), [rust]);
   assert.deepEqual(local(rust), []);
   assert.deepEqual(local(cli), [rust]);
+  assert.deepEqual(local(dbt), [rust]);
+  const integration = graph.nodes[dbt].data;
+  assert.equal(integration.root, 'packages/governance/dbt');
+  assert.equal(integration.projectType, 'library');
+  assert.deepEqual(integration.targets?.test.dependsOn, [
+    'cargo-test',
+    'cargo-format',
+    'cargo-lint',
+  ]);
   const binary = graph.nodes[cli].data;
   assert.equal(binary.root, 'packages/governance/cli');
   for (const action of ['build-release', 'check', 'lint', 'format']) {
