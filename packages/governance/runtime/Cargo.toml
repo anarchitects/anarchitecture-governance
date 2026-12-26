@@ -1,0 +1,13 @@
+[package]
+name = "anarchitects-governance-runtime"
+version = "0.0.1"
+description = "Shared process integration and assessment for Governance hosts"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+anarchitects-governance-core = { path = "../core/rust", version = "=0.0.1" }
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }

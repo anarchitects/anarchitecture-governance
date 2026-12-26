@@ -7,6 +7,9 @@ from crates.io. Existing npm commands, imports and adapter configurations still 
 [Community](https://github.com/anarchitects/anarchitecture-community)
 maintains the existing non-Nx integrations. The [native dbt integration](packages/governance/cli/README.md#run-an-independently-installed-adapter)
 installs separately from source during development of [#34](https://github.com/anarchitects/anarchitecture-governance/issues/34).
+The [Python dbt host](packages/governance/host-dbt/README.md) runs independently
+of `agov`. Both hosts use the [shared Rust runtime](packages/governance/runtime)
+and the same separately installed integration.
 Core publication remains disabled under
 [#25](https://github.com/anarchitects/anarchitecture-governance/issues/25).
 
@@ -46,8 +49,12 @@ Run the TypeScript checks and the independent Rust suite with
 ```sh
 yarn nx run-many -p governance-core -t build lint test typecheck
 yarn nx run governance-core-rust:cargo-test
+yarn nx run governance-runtime-rust:test
 yarn nx run governance-cli-rust:test
 yarn nx run governance-dbt-rust:test
+# Python host development uses uv and Python 3.11+ for the test suite.
+yarn nx run governance-host-dbt:test
+yarn nx run governance-host-dbt:build
 yarn nx run-many -p governance-cli -t lint test build typecheck
 ```
 

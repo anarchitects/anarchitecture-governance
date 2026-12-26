@@ -323,7 +323,9 @@ impl Options {
             None
         };
         let source = if let Some(selected) = integration {
-            Source::Integration(Box::new(selected))
+            Source::Integration(Box::new(
+                selected.with_cancellation(crate::native::cancelled),
+            ))
         } else if self.command != "profile validate"
             && (explicit_adapter
                 || (workspace.is_none() && (configured || candidates(&root)))

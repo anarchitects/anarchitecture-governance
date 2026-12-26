@@ -3,6 +3,8 @@ members = [
   "packages/governance/core/rust",
   "packages/governance/core/bindings/napi",
   "packages/governance/cli",
+  "packages/governance/runtime",
+  "packages/governance/host-dbt",
   "packages/governance/dbt",
 ]
 default-members = ["packages/governance/core/rust"]

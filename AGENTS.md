@@ -24,6 +24,12 @@
 
 ## Governance Foundation
 
+Use compatible Nx plugins for project discovery and tasks. Check the
+released plugin against the workspace and its actual build inputs. If a
+capability is missing, reuse an existing investigation or open one in
+`anarchitects/anarchitecture-plugins` with the reproducible gap. Keep any
+necessary explicit targets scoped to that gap.
+
 Use the existing issue or decision to identify the authorized operation,
 outcome and evidence sufficient for acceptance. Reuse valid results and
 check changed inputs. Routine sequencing, diagnosis, correction and verification

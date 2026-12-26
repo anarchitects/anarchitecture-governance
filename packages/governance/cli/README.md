@@ -202,6 +202,11 @@ a valid project file and manifest. Explicit artifact paths resolve beside
 the config. The adapter otherwise reads `dbt_project.yml` and
 `target/manifest.json` under the project root.
 
+Each integration call has a 30-second timeout and a 64 MiB response limit.
+Cancellation, timeout or excessive output stops the worker and exits 3.
+The [Python dbt host](https://github.com/anarchitects/anarchitecture-governance/tree/main/packages/governance/host-dbt)
+can use the same registered adapter independently of the CLI.
+
 For rollback, unset `AGOV_ADAPTER_DBT` and restore your previous npm
 adapter, extension and wrapper configuration. Use the npm CLI directly
 or the host below. The short ID `dbt` selects the registered integration.

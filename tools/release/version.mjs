@@ -87,13 +87,14 @@ if (newVersion) {
   if (rust) {
     // Keep the path dependency resolvable only in this detached preview.
     // Earlier revisions predate the CLI or its registry pin.
-    const cli = 'packages/governance/cli/Cargo.toml';
-    if (existsSync(cli)) {
+    for (const consumer of ['cli', 'runtime']) {
+      const manifestPath = 'packages/governance/' + consumer + '/Cargo.toml';
+      if (!existsSync(manifestPath)) continue;
       const pin = 'anarchitects-governance-core = { path = "../core/rust", version = "=';
-      const text = read(cli);
+      const text = read(manifestPath);
       if (text.includes(pin)) {
         assert.ok(text.includes(pin + currentVersion + '" }'));
-        writeFileSync(cli, text.replace(pin + currentVersion, pin + newVersion));
+        writeFileSync(manifestPath, text.replace(pin + currentVersion, pin + newVersion));
       }
     }
     const beforeLock = read('Cargo.lock');

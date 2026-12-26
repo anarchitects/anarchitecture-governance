@@ -20,6 +20,8 @@ const rust = core + '-rust';
 const napi = core + '-napi';
 const cli = 'governance-cli-rust';
 const dbt = 'governance-dbt-rust';
+const runtime = 'governance-runtime-rust';
+const python = 'governance-host-dbt';
 const root = 'packages/governance/core';
 
 test('workspace verification cannot succeed with missing tasks or split Nx runtimes', () => {
@@ -37,6 +39,7 @@ test('workspace verification cannot succeed with missing tasks or split Nx runti
     '@nx/vite',
     '@nx/vitest',
     '@anarchitects/nx-rust',
+    '@nxlv/python',
   ]) {
     const fromPlugin = createRequire(require.resolve(name + '/package.json'));
     assert.equal(fromPlugin.resolve('nx/package.json'), require.resolve('nx/package.json'));
@@ -74,11 +77,12 @@ function checkCommit(message: string, push = false) {
   const [, type, scope] = parsed;
   assert.ok(Object.hasOwn(config.release.conventionalCommits.types, type), 'Unknown commit type');
   if (scope) assert.ok(Object.hasOwn(graph.nodes, scope), 'Use the exact Nx project name');
+  const unreleased = scope === dbt || scope === runtime;
   if (type === 'init') {
-    assert.equal(scope, dbt, 'Only the native dbt integration is unreleased');
+    assert.ok(unreleased, 'Use init only for unreleased projects');
     assert.ok(!parsed[3] && !/^BREAKING[ -]CHANGE:/m.test(header), 'init cannot be breaking');
   } else {
-    assert.notEqual(scope, dbt, 'Use init for the unreleased native dbt integration');
+    assert.ok(!unreleased, 'Use init for an unreleased project');
   }
 }
 
@@ -86,11 +90,14 @@ test('Conventional Commit scopes use the resolved graph', () => {
   checkCommit('build: update toolchain');
   checkCommit('test(workspace-checks): exercise graph');
   checkCommit('feat(governance-cli-rust): render results');
+  checkCommit('init(governance-runtime-rust): share native composition');
+  checkCommit('feat(governance-host-dbt): embed runtime');
   checkCommit('init(governance-dbt-rust): extract and normalize dbt artifacts');
   for (const header of [
     'fix(core-directory): bad scope',
     'other: unknown',
     'init: reset Core',
+    'feat(governance-runtime-rust): bump runtime',
     'init(governance-core-rust): reset Core',
     'init(governance-cli-rust): reset native CLI',
     'init(governance-cli): reset npm CLI',
@@ -114,7 +121,7 @@ test('Cargo membership agrees with the Nx graph and the Core package contract', 
       encoding: 'utf8',
     }),
   );
-  assert.equal(metadata.workspace_members.length, 4);
+  assert.equal(metadata.workspace_members.length, 6);
   assert.deepEqual(metadata.workspace_default_members, [
     metadata.packages.find((p: { name: string }) => p.name === 'anarchitects-governance-core').id,
   ]);
@@ -122,13 +129,15 @@ test('Cargo membership agrees with the Nx graph and the Core package contract', 
     ['anarchitects-governance-core', '0.0.1'],
     ['anarchitects-governance-cli', '0.0.1'],
     ['anarchitects-governance-dbt', '0.0.1'],
+    ['anarchitects-governance-runtime', '0.0.1'],
+    ['anarchitects-governance-host-dbt', '0.0.11'],
     ['anarchitects-governance-core-napi', '0.0.0'],
   ]) {
     const member = metadata.packages.find((p: { name: string }) => p.name === name);
     assert.equal(member.version, version);
     assert.equal(member.license, 'Apache-2.0');
     assert.deepEqual(member.publish, name === 'anarchitects-governance-cli' ? ['crates-io'] : []);
-    if (name === 'anarchitects-governance-cli') {
+    if (name === 'anarchitects-governance-cli' || name === 'anarchitects-governance-runtime') {
       const dependency = member.dependencies.find(
         (dep: { name: string }) => dep.name === 'anarchitects-governance-core',
       );
@@ -181,7 +190,15 @@ test('Cargo membership agrees with the Nx graph and the Core package contract', 
   assert.deepEqual(local(core), [napi]);
   assert.deepEqual(local(napi), [rust]);
   assert.deepEqual(local(rust), []);
-  assert.deepEqual(local(cli), [rust]);
+  assert.deepEqual(local(cli).sort(), [rust, runtime]);
+  assert.deepEqual(local(runtime), [rust]);
+  assert.deepEqual(local(python).sort(), [dbt, runtime]);
+  for (const target of ['build', 'lint', 'test', 'sync', 'lock', 'format']) {
+    assert.ok(
+      graph.nodes[python].data.targets?.[target]?.executor?.startsWith('@nxlv/python:'),
+      target,
+    );
+  }
   assert.deepEqual(local(dbt), [rust]);
   const integration = graph.nodes[dbt].data;
   assert.equal(integration.root, 'packages/governance/dbt');

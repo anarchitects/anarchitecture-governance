@@ -92,35 +92,13 @@ pub fn load_profile(path: &Path, validate_only: bool, defaults: Option<Value>) -
             format!("Failed to parse {format} governance profile file {path:?}."),
         )
     })?;
-    if let Some(defaults) = defaults {
-        fill_defaults(&mut doc, &defaults);
-    }
-    let issues = validate::profile(&mut doc);
+    let issues = validate::prepare_profile(&mut doc, defaults);
     if validate_only {
         Ok(validation("profile", path, doc, issues, None))
     } else if issues.is_empty() {
         Ok(doc)
     } else {
         Err(invalid("profile", path, issues))
-    }
-}
-
-// Only fill missing fields. Explicit values must still pass profile validation.
-// Each rule replaces its default as a unit, including its enabled state.
-fn fill_defaults(doc: &mut Value, defaults: &Value) {
-    if let (Some(map), Some(base)) = (doc.as_object_mut(), defaults.as_object()) {
-        for (key, value) in base {
-            if let Some(entry) = map.get_mut(key) {
-                if matches!(
-                    key.as_str(),
-                    "ownership" | "health" | "statusThresholds" | "rules"
-                ) {
-                    fill_defaults(entry, value);
-                }
-            } else {
-                map.insert(key.clone(), value.clone());
-            }
-        }
     }
 }
 

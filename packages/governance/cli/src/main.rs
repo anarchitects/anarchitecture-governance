@@ -3,7 +3,7 @@ mod args;
 mod input;
 mod native;
 mod report;
-mod validate;
+use anarchitects_governance_runtime::validate;
 
 use anarchitects_governance_core::assessment::assessment_artifacts;
 use serde_json::{Value, json};
@@ -132,8 +132,12 @@ fn execute(request: &args::Request) -> Result<Value> {
             (input::workspace(path, validate)?, profile, None)
         }
         args::Source::Integration(host) => {
-            let (workspace, defaults) = host.load(validate)?;
-            let profile = if matches!(command, "workspace validate" | "inspect" | "dependencies") {
+            native::enable_cancellation()?;
+            if validate {
+                return native::check_workspace(host);
+            }
+            let (workspace, defaults) = host.load()?;
+            let profile = if matches!(command, "inspect" | "dependencies") {
                 None
             } else {
                 Some(native::profile(request.profile.as_deref(), defaults)?)

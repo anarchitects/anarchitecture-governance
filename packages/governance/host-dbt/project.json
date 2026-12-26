@@ -1,0 +1,66 @@
+{
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "name": "governance-host-dbt",
+  "projectType": "library",
+  "sourceRoot": "packages/governance/host-dbt/src",
+  "tags": ["scope:governance", "type:host", "platform:python", "integration:dbt"],
+  "implicitDependencies": ["governance-dbt-rust"],
+  "targets": {
+    "lock": {
+      "executor": "@nxlv/python:lock",
+      "options": {
+        "update": false
+      },
+      "cache": false
+    },
+    "sync": {
+      "executor": "@nxlv/python:sync",
+      "options": {
+        "args": "--locked"
+      },
+      "cache": false
+    },
+    "lint": {
+      "executor": "@nxlv/python:ruff-check",
+      "dependsOn": ["sync"],
+      "options": {
+        "lintFilePatterns": ["src", "tests"]
+      },
+      "cache": false
+    },
+    "format": {
+      "executor": "@nxlv/python:ruff-format",
+      "dependsOn": ["sync"],
+      "options": {
+        "filePatterns": ["src", "tests"]
+      },
+      "cache": false
+    },
+    "test": {
+      "executor": "@nxlv/python:run-commands",
+      "dependsOn": [
+        {
+          "projects": ["governance-dbt-rust"],
+          "target": "cargo-build"
+        },
+        "cargo-format",
+        "cargo-lint",
+        "lint"
+      ],
+      "options": {
+        "command": "uv run --locked python -m unittest discover -s tests",
+        "cwd": "{projectRoot}"
+      },
+      "cache": false
+    },
+    "build": {
+      "executor": "@nxlv/python:run-commands",
+      "options": {
+        "command": "uv build --no-sources",
+        "cwd": "{projectRoot}"
+      },
+      "outputs": ["{projectRoot}/dist"],
+      "cache": false
+    }
+  }
+}

@@ -29,9 +29,10 @@ executable and public exports determine the baseline.
   `runAgovCli`, parsing and resolution helpers, workspace and profile loaders,
   failure classes, exit constants and TypeScript types. Keep that route for
   in-process consumers, injected adapters, callbacks and executable extensions.
-- The Python dbt host uses its pinned runtime and JSON handoff independently
-  of agov. It does not import the CLI. Keep this workflow intact. Nx execution
-  and integration stay in Plugins.
+- The published Python dbt host retains its pinned npm runtime. The
+  [standalone Python host](../packages/governance/host-dbt/README.md)
+  embeds the shared Rust runtime through PyO3 and supports explicit rollback.
+  Neither host requires the other. Nx integration stays in Plugins.
 
 ## Migration and known differences
 
@@ -113,7 +114,7 @@ discarded. Return diagnostics in the JSON reply.
 1. **Extract** receives absolute project root, config directory (or working
    directory) and `adapterOptions[id]`. Return a Core adapter result with
    unique node IDs, known relation endpoints and diagnostics. An optional
-   `result.defaultProfile` supplies defaults that agov validates and applies
+   `result.defaultProfile` supplies defaults that the runtime validates and applies
    before validating the resolved policy. Core normalizes the evidence.
    Workspace validation, inspection and dependency queries stop here.
 2. **Interpret** uses the same envelope with `operation` set to `interpret`.
@@ -132,6 +133,13 @@ optional `diagnostics`. Use `invalid_config` for setup errors (2),
 for interpretation failures (3). Workspace validation reports invalid
 evidence with diagnostics on stdout and exit 2. Integration protocol version,
 dbt expansion version and the Python runtime contract evolve independently.
+
+The [shared runtime](../packages/governance/runtime) limits each process
+exchange to 30 seconds and 64 MiB of stdout, including time spent writing
+the request. Cancellation, timeout or excessive output terminates and reaps
+the worker. The CLI returns exit 3 with `agov.cli.adapter_cancelled`,
+`agov.cli.adapter_timeout` or `agov.cli.adapter_output_limit`. Python maps
+these execution failures to exit 2. Neither host reports a completed check.
 
 ## Verify locally
 
@@ -177,8 +185,9 @@ Both produced the same node IDs as the dbt CLI assessment.
 
 The [compatibility workflow](../.github/workflows/compatibility.yml) checks
 Linux, macOS and Windows on x64 and ARM64. Each of the six runners tests the
-Rust Core and CLI packages together, then unpacks the CLI crate outside
-the workspace. It tests and installs `agov` against published Core, installs
+Rust Core and CLI packages together, then unpacks the CLI and runtime crates
+outside the workspace. A local Cargo patch selects the packaged runtime
+while keeping Core on the registry. The job tests and installs `agov`, installs
 the dbt process separately from source and builds
 a temporary Node-API binding from source. Node.js [LTS lines](https://github.com/nodejs/Release#release-schedule)
 22, 24 and 26 each run against the same binaries on that host. Each step
@@ -206,8 +215,10 @@ Only the CLI manifest permits publication to crates.io. Packaging directly
 from the reviewed commit preserves the Git revision in the archive.
 No CI job tags or uploads the crate.
 
-From a clean checkout without publishing credentials, rehearse packaging
-and verification without uploading anything.
+The current source CLI also depends on the unpublished runtime. The
+workflow patch verifies package contents locally. A new crates.io release
+requires a resolvable runtime dependency. Once available, rehearse from a
+clean checkout without publishing credentials.
 
 ```sh
 cargo publish --dry-run --locked --registry crates-io -p anarchitects-governance-cli
