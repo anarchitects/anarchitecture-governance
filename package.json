@@ -15,6 +15,7 @@
     "@nx/oxlint": "24.1.1",
     "@nx/vite": "24.1.1",
     "@nx/vitest": "24.1.1",
+    "@nxlv/python": "23.6.0",
     "@swc/helpers": "~0.5.18",
     "@types/node": "20.19.9",
     "@vitest/coverage-v8": "4.1.12",

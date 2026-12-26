@@ -38,8 +38,18 @@
       "include": [
         "packages/governance/core/**/Cargo.toml",
         "packages/governance/cli/Cargo.toml",
+        "packages/governance/runtime/Cargo.toml",
+        "packages/governance/host-dbt/Cargo.toml",
         "packages/governance/dbt/Cargo.toml"
       ]
+    },
+    {
+      "plugin": "@nxlv/python",
+      "include": [
+        "packages/governance/host-dbt/pyproject.toml",
+        "packages/governance/host-dbt/uv.lock"
+      ],
+      "options": { "packageManager": "uv", "externalNodes": true }
     },
     {
       "plugin": "@nx/js/typescript",

@@ -2,6 +2,17 @@
 
 Submit Core, native agov, npm CLI and native dbt changes here and run the [local checks](README.md#verify-the-workspace).
 Use `governance-cli` for the JavaScript API and Node.js host.
+Use `governance-host-dbt` for the standalone Python host and its private
+PyO3 binding. The CLI and Python host share `governance-runtime-rust`.
+Keep artifact handling and reports in the hosts and dbt logic in the integration.
+
+Use `@nxlv/python` for uv, Ruff, tests and packaging. Run
+`yarn nx run governance-host-dbt:sync` for locked setup. The plugin's
+`build` executor stages a copy without the parent Cargo workspace or
+sibling crates. Its `run-commands` executor runs `uv build --no-sources`
+in the project so Maturin can include path dependencies in the sdist.
+See [Plugins #777](https://github.com/anarchitects/anarchitecture-plugins/issues/777#issuecomment-8098874867).
+
 Follow the [ownership boundaries](OWNERSHIP.md) established at cutover.
 Community maintains the existing non-Nx integrations during migration. Plugins maintains Nx integration.
 
@@ -19,8 +30,8 @@ workspace library does not require independent publication.
 Use a Conventional Commit PR title. For repository-wide changes use an unscoped
 header such as `build: align the workspace toolchain`. Any scope must match a name
 from `yarn nx show projects`. The allowed types and bumps live in `nx.json`.
-Use `init(governance-dbt-rust)` for the unreleased native dbt integration.
-It carries no version bump or breaking change. Core and both CLI distributions
+Use `init(governance-dbt-rust)` or `init(governance-runtime-rust)` for the
+unreleased integration or runtime. The `init` type carries no version bump or breaking change. Core and both CLI distributions
 have shipped and cannot use `init`. Use `governance-cli-rust` for native CLI changes.
 CI checks the title
 and the resulting main commit. For a history-preserving GitHub merge, keep

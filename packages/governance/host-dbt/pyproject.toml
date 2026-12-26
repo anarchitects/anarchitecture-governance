@@ -1,0 +1,76 @@
+[tool.coverage.run]
+branch = true
+source = ["src"]
+
+[tool.coverage.report]
+exclude_lines = ['if TYPE_CHECKING:']
+show_missing = true
+
+[tool.pytest.ini_options]
+addopts = """
+ --cov
+ --cov-report html:'../../../coverage/packages/governance/host-dbt/html'
+ --cov-report xml:'../../../coverage/packages/governance/host-dbt/coverage.xml'
+ --html='../../../reports/packages/governance/host-dbt/unittests/html/index.html'
+ --junitxml='../../../reports/packages/governance/host-dbt/unittests/junit.xml'
+"""
+
+[project]
+name = "anarchitecture-dbt-governance"
+version = "0.0.11"
+description = "dbt-native Python CLI for running Anarchitects Governance checks against dbt projects."
+requires-python = ">=3.9,<4"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+readme = "README.md"
+dependencies = ["PyYAML>=6.0.2"]
+
+[project.scripts]
+dbt-governance = "anarchitecture_dbt_governance.cli:main"
+
+[project.urls]
+Repository = "https://github.com/anarchitects/anarchitecture-governance"
+Issues = "https://github.com/anarchitects/anarchitecture-governance/issues"
+
+[dependency-groups]
+dev = [
+  "autopep8>=2.3.1",
+  "pytest>=8.3.4",
+  "pytest-cov>=6.0.0",
+  "pytest-html>=4.1.1",
+  "pytest-sugar>=1.0.0",
+  "ruff>=0.8.2",
+]
+
+[build-system]
+requires = ["maturin>=1.9,<2"]
+build-backend = "maturin"
+
+[tool.maturin]
+python-source = "src"
+module-name = "anarchitecture_dbt_governance._native"
+bindings = "pyo3"
+locked = true
+exclude = ["dist/**", "**/dist/**"]
+
+[tool.uv]
+cache-keys = [
+  { file = "pyproject.toml" },
+  { file = "Cargo.toml" },
+  { file = "src/**/*.rs" },
+  { file = "../runtime/src/**/*.rs" },
+  { file = "../runtime/Cargo.toml" },
+  { file = "../core/rust/src/**/*.rs" },
+  { file = "../../../Cargo.lock" },
+]
+
+[tool.ruff]
+exclude = [".ruff_cache", ".svn", ".tox", ".venv", "dist"]
+line-length = 88
+indent-width = 4
+
+[tool.ruff.lint]
+select = ["E", "F", "UP", "B", "SIM", "I"]
+ignore = []
+fixable = ["ALL"]
+unfixable = []

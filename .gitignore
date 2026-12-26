@@ -48,3 +48,13 @@ Thumbs.db
 /target/
 **/test-output/
 .yarn/install-state.gz
+
+# Python host development
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.coverage
+/reports/
+/packages/governance/host-dbt/src/anarchitecture_dbt_governance/_native*.so
+/packages/governance/host-dbt/src/anarchitecture_dbt_governance/_native*.pyd

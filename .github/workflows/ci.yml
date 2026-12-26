@@ -26,6 +26,9 @@ jobs:
           node-version-file: .node-version
           package-manager-cache: false
       - run: corepack enable
+      - uses: astral-sh/setup-uv@08807647e7069bb48b6ef5acd8ec9567f424441b # v8.1.0
+        with:
+          enable-cache: false
       - run: rustup toolchain install 1.100.1 --profile minimal --component clippy --component rustfmt
       - run: yarn install --immutable
       - if: hashFiles('packages/governance/core/rust/Cargo.toml') != ''

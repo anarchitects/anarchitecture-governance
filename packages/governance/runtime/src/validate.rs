@@ -1,6 +1,6 @@
-//! File schemas belong to the standalone host. Preserve opaque evidence, rule
+//! Shared standalone document schemas. Preserve opaque evidence, rule
 //! options and metadata for Core, including partially classified nodes.
-use crate::input::list;
+use crate::list;
 use serde_json::{Value, json};
 use std::collections::HashSet;
 
@@ -482,4 +482,30 @@ pub fn profile(doc: &mut Value) -> Vec<Value> {
         sections.iter().position(|k| *k == key)
     });
     errors.1
+}
+
+pub fn prepare_profile(doc: &mut Value, defaults: Option<Value>) -> Vec<Value> {
+    if let Some(defaults) = defaults {
+        fill_defaults(doc, &defaults);
+    }
+    profile(doc)
+}
+
+// Only fill missing fields. Explicit values must still pass profile validation.
+// Each rule replaces its default as a unit, including its enabled state.
+fn fill_defaults(doc: &mut Value, defaults: &Value) {
+    if let (Some(map), Some(base)) = (doc.as_object_mut(), defaults.as_object()) {
+        for (key, value) in base {
+            if let Some(entry) = map.get_mut(key) {
+                if matches!(
+                    key.as_str(),
+                    "ownership" | "health" | "statusThresholds" | "rules"
+                ) {
+                    fill_defaults(entry, value);
+                }
+            } else {
+                map.insert(key.clone(), value.clone());
+            }
+        }
+    }
 }

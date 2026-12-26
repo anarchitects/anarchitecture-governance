@@ -1,0 +1,169 @@
+# dbt-governance
+
+Use `dbt-governance` to check a dbt project from Python or CI. The Python
+host locates artifacts, optionally runs `dbt parse`, prepares configuration and
+renders reports. The wheel includes the same Rust runtime that powers
+`agov`. Register the separate dbt integration and supply an existing manifest
+to run checks without installing `agov`, dbt, Node.js, npm, Nx or Rust.
+
+## Install from a Governance checkout
+
+This is the source candidate for `anarchitecture-dbt-governance` 0.0.11.
+The published Python 0.0.10 uses the older Node.js runtime.
+Keep your existing installation until you have compared the results.
+
+Use Python 3.9 or later in the 3.x series, uv and the repository's Rust
+toolchain to build from source. These POSIX commands build a wheel and
+install it and the adapter in a separate directory. Run them from the
+Governance repository root.
+
+```sh
+prefix="$(mktemp -d)"
+cargo install --locked --path packages/governance/dbt --root "$prefix"
+uv build --no-sources packages/governance/host-dbt --out-dir "$prefix/dist"
+uv venv "$prefix/python"
+uv pip install --python "$prefix/python/bin/python" "$prefix"/dist/*.whl
+export AGOV_ADAPTER_DBT="$prefix/bin/agov-adapter-dbt"
+host="$prefix/python/bin/dbt-governance"
+"$host" setup
+"$host" doctor
+
+project="$prefix/project"
+mkdir -p "$project/target"
+sample=packages/governance/dbt/tests/fixtures/simple-project
+cp "$sample/dbt_project.yml" "$project/"
+cp "$sample/manifest.json" "$project/target/"
+"$host" check --project-dir "$project" --json
+"$host" report --project-dir "$project" --format markdown --report-path "$prefix/report.md"
+```
+
+Expect a successful check, one node, health score 62 and a Markdown report.
+Repeat with both files from `layered-project` for a blocking finding, health
+score 45 and check exit 1. Reports can include local paths and project
+evidence. Review them before sharing.
+
+Set `AGOV_ADAPTER_DBT` to the absolute path of a trusted adapter. On
+Windows use the corresponding `.exe` and the Python environment's
+`Scripts` directory. The adapter runs with your permissions. Each
+extraction or interpretation has a 30-second timeout and a 64 MiB response
+limit. Cancellation and limit violations stop the worker and fail the check.
+Native failures never invoke npm or try another runtime.
+
+## Commands and artifact handling
+
+- `dbt-governance setup` and `doctor` verify the binding and registered
+  adapter on a temporary empty project. They accept `--config`, require no warehouse
+  and perform no downloads in native mode.
+- `dbt-governance init` writes a starter `governance.yml`. Use
+  `--project-dir` or `--config` to select its location and `--force` to
+  replace an existing file.
+- `dbt-governance check` prints a summary. `--json` prints a single report
+  document. `--report-path` writes JSON even when stdout is human-readable.
+- `dbt-governance report` defaults to Markdown unless the configured output
+  is JSON. Use `--format json` or `--format markdown` to override it.
+  `--report-path` writes the selected format. Existing output files are
+  replaced.
+
+Both assessment commands use the current directory or `--project-dir`.
+They reuse an existing manifest even when `--parse` is set. By default a
+missing manifest fails. Only enable `--parse` or set
+`host.artifactMode: use-existing-or-parse` for trusted projects where dbt
+and the appropriate adapter are installed. Parsing can execute project code.
+Use `--use-existing-artifacts` to prohibit parsing for an invocation.
+`--profiles-dir`, `--target` and `--target-path` select dbt paths and target.
+
+## Configuration
+
+CLI flags take precedence over `governance.yml`, then defaults. Use
+`--config` to select a different file. Relative configuration paths resolve
+beside that file. An example for existing artifacts follows.
+
+```yaml
+profile:
+  document:
+    name: analytics
+adapter:
+  paths:
+    projectDir: .
+    manifestPath: target/manifest.json
+  options:
+    validationMode: strict
+extension:
+  options: {}
+runtime:
+  reportPath: target/governance-report.json
+host:
+  artifactMode: require-existing
+  output: human
+  ci:
+    failOnBlockingViolations: true
+```
+
+Use `profile.path` for YAML or JSON. Inline `profile.document` overrides
+matching fields recursively. Arrays replace whole arrays. The runtime
+applies defaults and validates the resolved profile. Keep adapter and extension
+options outside Core policy. The binding receives explicit inputs in memory.
+Project `agov.config.json` files cannot reroute the check.
+
+Additional `adapter.paths` keys include `dbtProjectPath`, `targetPath`,
+`catalogPath`, `runResultsPath` and `sourcesPath`. Both `strict` and
+`lenient` validation require valid project and manifest documents.
+`host.artifactMode` also accepts `use-existing-only` and
+`use-existing-or-parse`. Set `host.output` to `json` for automation.
+`runtime.cacheDir` applies only to the legacy Node host.
+
+## Reports and exit codes
+
+| Exit | Meaning                                                                       |
+| ---- | ----------------------------------------------------------------------------- |
+| 0    | Completed without a blocking finding, or blocking disabled by policy          |
+| 1    | Blocking violations                                                           |
+| 2    | Invocation, missing input, setup, parsing, malformed output or report failure |
+| 3    | Incompatible runtime, adapter protocol or runtime metadata                    |
+
+The shared runtime checks the adapter’s exit status and the
+`agov.integration/1` response. Python validates the binding result.
+The host report retains the `1.0.0` handoff shape with `host`, `diagnostics`,
+`result`, and available `artifacts` and `runtime` metadata. Runtime identity
+now names `anarchitects-governance-runtime`. A completed check with violations has
+`result.ok: true`. Inspect `result.assessment.violations` and `host.exitCode`.
+Setting `host.ci.failOnBlockingViolations` to `false` preserves the findings
+and changes only the blocking exit. Setup or execution failures still fail.
+
+## Migration and rollback
+
+Compare both installations on the same artifacts and profile, including
+scores, diagnostics, violations and exit codes. Generated timestamps and
+graph signal IDs may vary. Keep separate report paths while comparing.
+
+To roll back to the published pair, run your previous Python 0.0.10
+executable with its pinned npm runtime 0.1.8. For an existing Community
+source installation with the pinned 0.1.9 runtime cache, this candidate
+also supports explicit legacy mode using Node.js 20–24.
+
+```sh
+DBT_GOVERNANCE_RUNTIME=node "$host" doctor
+DBT_GOVERNANCE_RUNTIME=node "$host" check --project-dir "$project" --json
+```
+
+Only legacy `setup` may install the source pin through the package manager.
+Use it only where that exact version is available. Unset
+`DBT_GOVERNANCE_RUNTIME` to return to the native path.
+
+## Optional dbt companion
+
+The [Community companion](https://github.com/anarchitects/anarchitecture-community/tree/governance-dbt-package%400.0.3/packages/governance/dbt-package)
+provides separately installed dbt macros and tests. Preserve your existing
+pin when migrating. Preview a Git dependency with
+`dbt-governance companion install --print --revision governance-dbt-package@0.0.3`.
+Use `--write` to update `packages.yml` and `--run-dbt-deps` only when you
+intend to install dependencies. `--git`, `--subdirectory` and
+`--packages-file` override the defaults.
+
+## Source and support
+
+Adapted from the [Community Python host](https://github.com/anarchitects/anarchitecture-community/tree/1e2e29ba7e5283fff1a0ceb30391b436e1075d93/packages/governance/host-dbt).
+See LICENSE and NOTICE for Apache-2.0 terms and attribution. Report
+issues in [Governance](https://github.com/anarchitects/anarchitecture-governance/issues)
+and follow the [security policy](https://github.com/anarchitects/anarchitecture-governance/blob/main/SECURITY.md)
+for sensitive reports.

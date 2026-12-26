@@ -1,0 +1,18 @@
+[package]
+name = "anarchitects-governance-host-dbt"
+version = "0.0.11"
+description = "Private Python binding for the dbt Governance host"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lib]
+name = "_native"
+crate-type = ["cdylib"]
+
+[dependencies]
+anarchitects-governance-runtime = { path = "../runtime" }
+pyo3 = { version = "0.28", features = ["abi3-py39"] }
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
