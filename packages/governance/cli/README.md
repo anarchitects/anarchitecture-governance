@@ -1,16 +1,21 @@
 # agov
 
-Assess one workspace against a standalone governance profile. The native
-`anarchitects-governance-cli` binary reads documents and calls Rust Governance
-Core directly. You need Node.js only for the optional npm integration path.
+Use `agov` to inspect dependencies and check a workspace against a governance
+profile locally or in CI. The `anarchitects-governance-cli` crate installs a single
+executable that embeds `anarchitects-governance-core` 0.0.1. You only need
+Node.js for [JavaScript integrations](#use-existing-javascript-integrations).
 
 ## Install agov 0.0.1
 
-Use Rust 1.100.1, Cargo and a system linker. The registry package is
-`anarchitects-governance-cli`. It installs one executable named `agov`.
-The following POSIX shell commands install it in a fresh directory so an
-existing npm command stays available. Use this command once version 0.0.1
-is available on crates.io.
+Use Rust 1.100.1, Cargo and a system linker. The native CLI targets Linux
+(glibc), macOS and Windows on x64 and ARM64. These POSIX shell commands use
+a fresh directory so you can keep an existing npm installation.
+
+**Before publication**, run the example from the
+[Governance repository](https://github.com/anarchitects/anarchitecture-governance)
+root and replace the `cargo install` line with
+`cargo install --locked --path packages/governance/cli --root "$prefix"`.
+Use the registry command below once 0.0.1 is available on crates.io.
 
 ```sh
 prefix="$(mktemp -d)"
@@ -20,12 +25,7 @@ agov="$prefix/bin/agov"
 ```
 
 Expect `0.0.1`. On Windows use a fresh directory for `--root` and run
-`bin\agov.exe` under that directory. The native CLI targets Linux (glibc),
-macOS and Windows on x64 and ARM64. The optional JavaScript bridge supports
-Node.js 22, 24 and 26 LTS, subject to the requirements of your integrations.
-To build before publication, substitute
-`cargo install --locked --path packages/governance/cli --root "$prefix"`
-from the [Governance repository](https://github.com/anarchitects/anarchitecture-governance).
+`bin\agov.exe` under that directory.
 
 ## Check a workspace
 
@@ -59,8 +59,9 @@ JSON
 "$agov" check --format json --output result.json
 ```
 
-Both validators should report `valid`. Inspection should list `cart` and the
-check should exit 0 with `"success": true` in `result.json`. To see a validation
+Both validators should report `valid`. Inspection should list `cart`.
+Expect a documentation warning for `cart` and exit 0 from `check`, with
+`"success": true` in `result.json`. To see a validation
 failure, change `schemaVersion` to 2 and run `"$agov" workspace validate`.
 Expect exit 2 with an error at `/schemaVersion`. Restore version 1 to continue.
 
@@ -95,7 +96,10 @@ Choose an unused output path because overwrites have no undo.
 Use `--workspace <path>` for JSON, YAML or YML and `--profile <path>` for JSON.
 Workspace commands accept `--root <dir>` or default to the current directory.
 Command-line paths are relative to the current directory. Config paths are
-relative to the config file. Flags override config values.
+relative to the config file. Flags override matching config values.
+Choose one workspace source. Passing both `--workspace` and `--adapter`, or
+passing `--adapter` while the config specifies `workspace`, exits with code 2.
+Remove `workspace` from the config before selecting an adapter.
 
 1. Pass `--config` or let agov look for `agov.config.json`, then
    `governance.config.json` at the explicit root, then in the current directory.
@@ -140,9 +144,19 @@ timestamps, generated signal IDs or human-readable text.
 
 ## Use existing JavaScript integrations
 
-Keep the npm CLI and its packages installed in a trusted environment. To
-opt in for one invocation, supply the absolute path of the installed npm
-entry point. For example, from a configured TypeScript project run
+Use Node.js 22, 24 or 26 LTS on PATH and check the requirements of your
+integrations. The npm host handles the entire request, including assessment.
+We tested these integrations on Node.js 24.24.0 with
+`@anarchitects/governance-cli` 0.6.1 and `@anarchitects/governance-core` 0.4.4.
+
+| Integration | npm adapter                                         | npm extension                                         |
+| ----------- | --------------------------------------------------- | ----------------------------------------------------- |
+| TypeScript  | `@anarchitects/governance-adapter-typescript` 0.4.2 | `@anarchitects/governance-extension-typescript` 0.2.2 |
+| dbt         | `@anarchitects/governance-adapter-dbt` 0.1.10       | `@anarchitects/governance-extension-dbt` 0.1.11       |
+
+Set `AGOV_NODE_CLI` to the absolute path of the installed npm entry point
+for one invocation. For example, from a trusted TypeScript project with the
+npm packages installed locally and a `governance.profile.json` file, run
 
 ```sh
 AGOV_NODE_CLI="$PWD/node_modules/@anarchitects/governance-cli/dist/bin/agov.js" \
@@ -152,15 +166,33 @@ AGOV_NODE_CLI="$PWD/node_modules/@anarchitects/governance-cli/dist/bin/agov.js" 
 
 The same route handles `adapter`, `adapters`, `extensions`, `adapterOptions`
 and `extensionOptions` in config, and `agov.adapters` or `governance.adapters`
-in package.json. Specify an adapter package or supported module, not a short
-technology name. Keep the existing dbt wrapper and Python runtime handoff.
+in package.json. Specify an adapter package or module that implements the
+host's `loadWorkspace` contract. We tested dbt with a wrapper to load and
+normalize dbt artifacts. Keep your existing wrapper and Python runtime
+handoff when migrating.
 
-Only enable this route for trusted projects and dependencies. It runs the
-npm host with Node from PATH, the original arguments, current directory and
-environment. The npm host loads and executes the configured modules and owns
-the whole result. Without an available host, adapter or extension requests
-fail explicitly. Remove adapter selection and configured extensions to run
-a purely document-based assessment. Keep JS imports on the npm package.
+Only enable this route for trusted projects and dependencies. The npm host
+receives the original arguments, current directory and environment. It
+executes the configured modules with your permissions and returns its own
+exit status. Without an available host, adapter or extension requests fail
+explicitly. To run locally without Node, pass `--workspace` with a document
+path, omit `--adapter` and remove any configured extensions.
+
+## Upgrades and migration from npm
+
+See the
+[0.0.1 release notes](https://github.com/anarchitects/anarchitecture-governance/blob/6704351afb5fb5b8556dafe4420e7d44f38ce114/packages/governance/cli/CHANGELOG.md)
+for the first native version. Before 1.0, minor releases can introduce
+breaking changes. Pin the version in automation and review the target
+version’s release notes before upgrading.
+
+If you use `@anarchitects/governance-cli`, run both commands on the same
+inputs. Compare exit codes, diagnostics and JSON results, allowing for
+timestamps and generated signal IDs. Switch the executable path in CI when
+the results agree. Restore the npm path to roll back. Installing the crate
+leaves `npx agov` and JavaScript imports unchanged. Keep the npm package
+for in-process APIs, adapters and extensions. See
+[migration and known differences](https://github.com/anarchitects/anarchitecture-governance/blob/6704351afb5fb5b8556dafe4420e7d44f38ce114/docs/agov-compatibility.md#migration-and-known-differences).
 
 ## Troubleshooting and support
 
