@@ -1,9 +1,4 @@
-import {
-  type TargetConfiguration,
-  readCachedProjectGraph,
-  readJsonFile,
-  workspaceRoot,
-} from '@nx/devkit';
+import { readCachedProjectGraph, readJsonFile, workspaceRoot } from '@nx/devkit';
 import { readFileMapCache } from '@nx/devkit/internal';
 import { findNpmDependencies } from '@nx/js/internal';
 import assert from 'node:assert/strict';
@@ -212,29 +207,7 @@ test('Cargo membership agrees with the Nx graph and the Core package contract', 
   const integration = graph.nodes[dbt].data;
   assert.equal(integration.root, 'packages/governance/dbt');
   assert.equal(integration.projectType, 'library');
-  assert.deepEqual(integration.targets?.test.dependsOn, [
-    'cargo-test',
-    'cargo-format',
-    'cargo-lint',
-  ]);
-  const binary = graph.nodes[cli].data;
-  assert.equal(binary.root, 'packages/governance/cli');
-  for (const action of ['build-release', 'check', 'lint', 'format']) {
-    const target = binary.targets?.['cargo-' + action];
-    assert.equal(target?.executor, '@anarchitects/nx-rust:cargo');
-    assert.equal(target?.cache, false);
-  }
-  assert.deepEqual(binary.targets?.test.dependsOn, ['cargo-test', 'cargo-format', 'cargo-lint']);
-  // Cargo compiles Core directly. Its separate staged producer requires the Apple SDK.
-  for (const action of ['build', 'test']) {
-    const target: TargetConfiguration | undefined = binary.targets?.['cargo-' + action];
-    assert.equal(
-      target?.options?.command,
-      `cargo ${action} --frozen -p anarchitects-governance-cli`,
-    );
-    assert.equal(target?.cache, false);
-    assert.deepEqual(target?.dependsOn ?? [], []);
-  }
+  assert.equal(graph.nodes[cli].data.root, 'packages/governance/cli');
   assert.equal(config.release.conventionalCommits.types.init.semverBump, 'none');
 
   // Oxlint does not parse package.json. Use the same Nx resolver as dependency-checks.
@@ -271,6 +244,48 @@ test('Cargo membership agrees with the Nx graph and the Core package contract', 
     }),
     {},
   );
+});
+
+test('Rust development tasks stay independent of Apple SDK staging', () => {
+  function inferred(project: string, name: string) {
+    const target = graph.nodes[project].data.targets?.[name];
+    assert.ok(target, `${project}:${name}`);
+    assert.equal(target.executor, '@anarchitects/nx-rust:cargo');
+    assert.equal(target.cache, false);
+    return target;
+  }
+
+  const coreBuild = { projects: [rust], target: 'cargo-build-dev' };
+  const runtimeBuild = { projects: [runtime], target: 'cargo-build' };
+  assert.deepEqual(inferred(rust, 'cargo-build-dev').dependsOn, []);
+  assert.deepEqual(inferred(runtime, 'cargo-build').dependsOn, [coreBuild]);
+  for (const project of [cli, runtime, dbt]) {
+    for (const action of ['build-release', 'check', 'lint', 'format'])
+      inferred(project, 'cargo-' + action);
+    assert.deepEqual(
+      inferred(project, 'cargo-test').dependsOn,
+      project === cli ? [coreBuild, runtimeBuild] : [coreBuild],
+    );
+    assert.deepEqual(graph.nodes[project].data.targets?.test.dependsOn, [
+      'cargo-test',
+      'cargo-format',
+      'cargo-lint',
+    ]);
+  }
+
+  // The CLI parity checks and Python host consume binaries from target/debug.
+  for (const [project, crate] of [
+    [cli, 'cli'],
+    [dbt, 'dbt'],
+  ]) {
+    const build = graph.nodes[project].data.targets?.['cargo-build'];
+    assert.equal(
+      build?.options?.command,
+      `cargo build --frozen -p anarchitects-governance-${crate}`,
+    );
+    assert.equal(build?.cache, false);
+    assert.deepEqual(build?.dependsOn ?? [], []);
+  }
 });
 
 // Preserve the Core-only rules from Community's family validator.

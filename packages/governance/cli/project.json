@@ -7,10 +7,6 @@
       "command": "cargo build --frozen -p anarchitects-governance-cli",
       "cache": false
     },
-    "cargo-test": {
-      "command": "cargo test --frozen -p anarchitects-governance-cli",
-      "cache": false
-    },
     "test": {
       "executor": "nx:noop",
       "dependsOn": ["cargo-test", "cargo-format", "cargo-lint"],

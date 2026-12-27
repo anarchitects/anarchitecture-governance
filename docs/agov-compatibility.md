@@ -155,10 +155,13 @@ yarn nx run governance-cli-rust:test
 yarn nx run governance-cli-rust:cargo-build
 ```
 
-Nx infers the Core dependency and Rust check, lint, format and release build
-targets. The CLI's uncached dev build and test use frozen Cargo directly to
-avoid Core's separate Apple SDK staging task. The root Cargo default remains
-Core. With locked dependencies available, the native suite alone runs with
+The Rust plugin infers the CLI, runtime and dbt tests and the runtime build.
+These tasks use Core's portable `cargo-build-dev` target. Core's separate
+`cargo-build` stages the release library for the Apple SDK build.
+The CLI and dbt adapter keep explicit frozen Cargo builds so the parity checks
+and Python host tests can run their binaries from `target/debug`.
+The root Cargo default remains Core. With locked dependencies available,
+the native CLI suite alone runs with
 `cargo test --frozen -p anarchitects-governance-cli`.
 
 For the optional reference comparison, point `NPM_AGOV` at the trusted
