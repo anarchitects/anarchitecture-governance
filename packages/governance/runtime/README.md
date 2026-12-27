@@ -74,9 +74,9 @@ configuration and execution errors before deciding the policy exit.
 
 ## Load independent workspace artifacts (unreleased)
 
-The development version adds `load_environment` for Rust hosts. Runtime
-0.0.1 on crates.io does not include it. Single-workspace calls still
-work without an environment.
+The development versions of the runtime and Core support composed
+assessments. The example below needs both development versions. Runtime
+and Core 0.0.1 on crates.io lack this API.
 
 Select one JSON file per inventory. Use a canonical workspace (`id`) or
 a flat adapter result (`workspaceId`), each with `nodes` and `relations`.
@@ -85,7 +85,7 @@ as `plan.json` and `{"workspaceId":"app","nodes":[{"id":"orders"}],"relations":[
 as `app.json` in the program's working directory.
 
 ```rust
-use anarchitects_governance_runtime::{WorkspaceArtifact, load_environment};
+use anarchitects_governance_runtime::{WorkspaceArtifact, assess_subject, load_environment};
 use serde_json::json;
 use std::path::Path;
 
@@ -104,23 +104,50 @@ fn main() {
             revision: "commit-7", authority: "discovered",
         },
     ];
-    let environment = load_environment(header, &sources).expect("check selected files");
-    for member in environment["inventories"].as_array().unwrap() {
-        println!("{}", member["workspace"]["id"].as_str().unwrap());
-    }
+    let mut environment = load_environment(header, &sources).expect("check selected files");
+    let app = environment["inventories"].as_array_mut().unwrap().iter_mut()
+        .find(|member| member["workspace"]["id"] == "app").expect("missing app");
+    app["profile"] = json!({
+        "name": "app-policy", "layers": [], "allowedDomainDependencies": {},
+        "ownership": {"required": true}, "metrics": {},
+        "health": {"statusThresholds": {"goodMinScore": 85, "warningMinScore": 70}}
+    });
+    let report = assess_subject(json!({"environment": environment})).expect("check input");
+    assert_eq!(report["assessments"].as_array().unwrap().len(), 1);
+    assert_eq!(report["assessments"][0]["workspaceId"], "app");
+    println!("{}", report["status"].as_str().unwrap());
 }
 ```
 
-Expect `app` then `plan` on separate lines. Each keeps its own `orders`
-node. Only explicit links connect workspaces. Pass the environment to
-Core's `composition::assess_subject` under the `environment` key for
-[reference checks and assessment](https://github.com/anarchitects/anarchitecture-governance/blob/main/docs/adr/0001-composed-assessment-subjects.md).
+Run `cargo run --quiet`. Expect `not-assessed` because the example requests
+no evidence checks. Only `app` receives a policy assessment and health score.
+`plan` remains available for evidence. Each keeps its own `orders` node.
+Only explicit links connect workspaces.
 
 Supply distinct workspace IDs and stable IDs within each workspace's
 node, relation and capability lists. A source error stops the entire
 load. Check `workspace_load_failed` details for `sourceId` and `filePath`.
 For `invalid_config`, check the header and supply at least one source.
 The loader fills in `inventories` itself.
+
+### Choose the assessment subject
+
+Pass exactly one subject to `assess_subject`.
+
+- For one inventory, pass `workspace` or `workspaceAdapterResult` with a
+  resolved standalone `profile` and any existing Core assessment options.
+  The result has the usual single-workspace artifacts. Keep using
+  `Integration::assess` for registered integrations that interpret findings.
+- For a [composed assessment](https://github.com/anarchitects/anarchitecture-governance/blob/main/docs/adr/0001-composed-assessment-subjects.md),
+  pass only `environment`. Select a profile on each inventory you want to
+  assess. An empty `layers` array is valid here. Omit `profile` for evidence
+  alone. If a profile fails validation, inspect `invalid_profile` details
+  for `issues`, `workspaceId` and `sourceId`.
+
+For `invalid`, inspect `diagnostics` before using any results. For valid
+environments, check `coverage` for missing or ambiguous evidence and
+`assessments` for local policy findings. Even `covered` can accompany a
+policy failure. Scores belong to individual workspaces.
 
 ## Host responsibilities
 

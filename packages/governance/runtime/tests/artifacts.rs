@@ -80,16 +80,10 @@ fn loads_independent_files_into_the_same_core_subject_in_either_order() {
         include_str!("../../core/rust/tests/fixtures/core-migration.json"),
     ] {
         let files = Files::new();
-        let mut expected: Value = serde_json::from_str(fixture).unwrap();
+        let expected: Value = serde_json::from_str(fixture).unwrap();
         let mut header = expected["environment"].clone();
         header.as_object_mut().unwrap().remove("inventories");
-        let inventories = expected["environment"]["inventories"]
-            .as_array_mut()
-            .unwrap();
-        // Profile selection happens after loading, in the host.
-        for inventory in inventories.iter_mut() {
-            inventory.as_object_mut().unwrap().remove("profile");
-        }
+        let inventories = expected["environment"]["inventories"].as_array().unwrap();
         let paths: Vec<_> = inventories
             .iter()
             .enumerate()
@@ -105,11 +99,24 @@ fn loads_independent_files_into_the_same_core_subject_in_either_order() {
                 authority: m["authority"].as_str().unwrap(),
             })
             .collect();
-        let loaded = load_environment(header.clone(), &sources).unwrap();
+        let mut loaded = load_environment(header.clone(), &sources).unwrap();
         sources.reverse();
         assert_eq!(load_environment(header, &sources).unwrap(), loaded);
-        let report = assess_subject(&json!({"environment": loaded})).unwrap();
+        // The host selects by workspace ID after loading, independent of file order.
+        for member in loaded["inventories"].as_array_mut().unwrap() {
+            let original = inventories
+                .iter()
+                .find(|m| m["workspace"]["id"] == member["workspace"]["id"])
+                .unwrap();
+            if let Some(profile) = original.get("profile") {
+                member["profile"] = profile.clone();
+            }
+        }
+        let report =
+            anarchitects_governance_runtime::assess_subject(json!({"environment": loaded}))
+                .unwrap();
         assert_eq!(report["status"], "covered");
+        assert_eq!(report["assessments"].as_array().unwrap().len(), 1);
         assert_eq!(report, assess_subject(&expected).unwrap());
     }
 }
