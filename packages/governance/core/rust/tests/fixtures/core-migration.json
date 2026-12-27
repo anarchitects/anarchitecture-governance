@@ -1,0 +1,281 @@
+{
+  "environment": {
+    "version": 1,
+    "id": "core-migration",
+    "asOf": "2026-01-02T00:00:00Z",
+    "inventories": [
+      {
+        "sourceId": "design",
+        "revision": "plan-3",
+        "authority": "intended",
+        "workspace": {
+          "id": "architecture",
+          "name": "Approved design",
+          "root": "architecture",
+          "nodes": [
+            {
+              "id": "core",
+              "kind": "capability",
+              "name": "Assess data quality",
+              "tags": [],
+              "metadata": {}
+            },
+            {
+              "id": "quality",
+              "kind": "data-product",
+              "name": "Quality results",
+              "tags": [],
+              "metadata": {}
+            }
+          ],
+          "relations": []
+        }
+      },
+      {
+        "sourceId": "github-actions",
+        "revision": "run-42",
+        "authority": "discovered",
+        "workspace": {
+          "id": "ci",
+          "name": "Package checks",
+          "root": "ci",
+          "nodes": [
+            {
+              "id": "check",
+              "kind": "workflow",
+              "name": "Check Core",
+              "tags": [],
+              "metadata": {}
+            },
+            {
+              "id": "run-42",
+              "kind": "workflow-run",
+              "name": "Check Core at commit-7",
+              "tags": [],
+              "metadata": {},
+              "evidence": [
+                {
+                  "id": "result",
+                  "type": "test-report",
+                  "source": "github-actions",
+                  "reference": "run-42/tests",
+                  "metadata": {
+                    "revision": "commit-7",
+                    "conclusion": "failure"
+                  }
+                }
+              ]
+            }
+          ],
+          "relations": [
+            {
+              "id": "execution",
+              "kind": "execution",
+              "sourceNodeId": "check",
+              "targetNodeId": "run-42",
+              "metadata": {}
+            }
+          ],
+          "capabilities": [
+            { "id": "tests", "version": "1", "producer": "github-actions" }
+          ]
+        }
+      },
+      {
+        "sourceId": "nx",
+        "revision": "commit-7",
+        "authority": "discovered",
+        "workspace": {
+          "id": "code",
+          "name": "Nx workspace",
+          "root": "code",
+          "nodes": [
+            {
+              "id": "core",
+              "kind": "project",
+              "name": "governance-core",
+              "tags": [],
+              "metadata": {},
+              "sourceSystem": "nx"
+            }
+          ],
+          "relations": []
+        },
+        "profile": {
+          "name": "project-ownership",
+          "layers": [],
+          "allowedDomainDependencies": {},
+          "ownership": { "required": true },
+          "metrics": {},
+          "health": {
+            "statusThresholds": { "goodMinScore": 85, "warningMinScore": 70 }
+          }
+        }
+      },
+      {
+        "sourceId": "dbt",
+        "revision": "manifest-2",
+        "authority": "discovered",
+        "workspace": {
+          "id": "data",
+          "name": "Data assets",
+          "root": "data",
+          "nodes": [
+            {
+              "id": "model.shop.quality",
+              "kind": "asset",
+              "name": "Quality results",
+              "tags": [],
+              "metadata": {},
+              "technology": "dbt"
+            }
+          ],
+          "relations": []
+        }
+      },
+      {
+        "sourceId": "github-issues",
+        "revision": "issues-5",
+        "authority": "documented",
+        "workspace": {
+          "id": "issues",
+          "name": "Migration issues",
+          "root": "issues",
+          "nodes": [
+            {
+              "id": "17",
+              "kind": "issue",
+              "name": "Migrate the Core package",
+              "tags": [],
+              "metadata": {}
+            }
+          ],
+          "relations": []
+        }
+      },
+      {
+        "sourceId": "github-projects",
+        "revision": "board-9",
+        "authority": "documented",
+        "workspace": {
+          "id": "planning",
+          "name": "Migration board",
+          "root": "planning",
+          "nodes": [
+            {
+              "id": "17",
+              "kind": "project-item",
+              "name": "Core migration",
+              "tags": [],
+              "metadata": {}
+            }
+          ],
+          "relations": []
+        }
+      },
+      {
+        "sourceId": "git",
+        "revision": "commit-7",
+        "authority": "discovered",
+        "workspace": {
+          "id": "repository",
+          "name": "Package manifests",
+          "root": "repository",
+          "nodes": [
+            {
+              "id": "core",
+              "kind": "package",
+              "name": "governance-core",
+              "tags": [],
+              "metadata": {},
+              "evidence": [
+                {
+                  "id": "manifest",
+                  "type": "package-manifest",
+                  "source": "git",
+                  "reference": "core/Cargo.toml"
+                }
+              ]
+            }
+          ],
+          "relations": [],
+          "capabilities": [
+            { "id": "packages", "version": "1", "producer": "git" }
+          ]
+        }
+      }
+    ],
+    "links": [
+      {
+        "id": "delivery",
+        "kind": "implemented-by",
+        "from": { "workspaceId": "architecture", "nodeId": "core" },
+        "to": { "workspaceId": "code", "nodeId": "core" },
+        "sourceId": "design",
+        "revision": "plan-3",
+        "authority": "intended"
+      },
+      {
+        "id": "manifest",
+        "kind": "packaged-as",
+        "from": { "workspaceId": "code", "nodeId": "core" },
+        "to": { "workspaceId": "repository", "nodeId": "core" },
+        "sourceId": "nx",
+        "revision": "commit-7",
+        "authority": "discovered"
+      },
+      {
+        "id": "migration",
+        "kind": "migrates",
+        "from": { "workspaceId": "issues", "nodeId": "17" },
+        "to": { "workspaceId": "repository", "nodeId": "core" },
+        "sourceId": "github-issues",
+        "revision": "issues-5",
+        "authority": "documented"
+      },
+      {
+        "id": "planning",
+        "kind": "tracks",
+        "from": { "workspaceId": "planning", "nodeId": "17" },
+        "to": { "workspaceId": "issues", "nodeId": "17" },
+        "sourceId": "github-projects",
+        "revision": "board-9",
+        "authority": "documented"
+      },
+      {
+        "id": "product",
+        "kind": "supplies",
+        "from": { "workspaceId": "data", "nodeId": "model.shop.quality" },
+        "to": { "workspaceId": "architecture", "nodeId": "quality" },
+        "sourceId": "design",
+        "revision": "plan-3",
+        "authority": "intended"
+      },
+      {
+        "id": "validation",
+        "kind": "tested-by",
+        "from": { "workspaceId": "repository", "nodeId": "core" },
+        "to": { "workspaceId": "ci", "nodeId": "run-42" },
+        "sourceId": "github-actions",
+        "revision": "run-42",
+        "authority": "discovered"
+      }
+    ],
+    "requirements": [
+      {
+        "id": "package",
+        "reference": { "workspaceId": "repository", "nodeId": "core" },
+        "capabilityId": "packages",
+        "version": "1",
+        "evidenceId": "manifest"
+      },
+      {
+        "id": "tests",
+        "reference": { "workspaceId": "ci", "nodeId": "run-42" },
+        "capabilityId": "tests",
+        "version": "1",
+        "evidenceId": "result"
+      }
+    ]
+  }
+}
