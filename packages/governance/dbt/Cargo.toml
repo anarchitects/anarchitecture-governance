@@ -1,6 +1,6 @@
 [package]
 name = "anarchitects-governance-dbt"
-version = "0.0.1"
+version = "0.0.2"
 description = "Native dbt integration for Governance Foundation"
 readme = "README.md"
 include = ["src/**", "tests/**", "README.md", "CHANGELOG.md", "LICENSE", "NOTICE", "Cargo.toml"]
@@ -8,7 +8,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-publish = false
+publish = ["crates-io"]
 
 [[bin]]
 name = "agov-adapter-dbt"

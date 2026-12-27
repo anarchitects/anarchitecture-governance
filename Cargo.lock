@@ -46,7 +46,7 @@ dependencies = [
 
 [[package]]
 name = "anarchitects-governance-dbt"
-version = "0.0.1"
+version = "0.0.2"
 dependencies = [
  "anarchitects-governance-core",
  "chrono",

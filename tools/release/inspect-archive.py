@@ -57,8 +57,12 @@ def inspect(line, name, version, commit, repository, source):
         # The registry restriction must already be part of the reviewed commit.
         require(original["publish"] == package["publish"] == ["crates-io"]
                 and package["repository"] == repository, "Wrong Cargo destination")
+        paths = {
+            "anarchitects-governance-core": "packages/governance/core/rust",
+            "anarchitects-governance-dbt": "packages/governance/dbt",
+        }
         require(json.loads(files[".cargo_vcs_info.json"]) == {
-            "git": {"sha1": commit}, "path_in_vcs": "packages/governance/core/rust"
+            "git": {"sha1": commit}, "path_in_vcs": paths[name]
         }, "Wrong or dirty Cargo revision")
         require(files["Cargo.toml.orig"] == source, "Unexpected Cargo staging")
     for manifest in (original, package):

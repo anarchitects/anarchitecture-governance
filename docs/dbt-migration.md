@@ -1,7 +1,7 @@
 # Migrating dbt Governance checks
 
 Keep the current installation available while comparing the same artifacts and
-policy. Install the [dbt adapter](https://crates.io/crates/anarchitects-governance-dbt/0.0.1)
+policy. Install the [dbt adapter](https://crates.io/crates/anarchitects-governance-dbt)
 separately. Native integration starts with `agov` 0.0.2 or Python host 0.0.11.
 Check [crates.io](https://crates.io/crates/anarchitects-governance-cli) or
 [PyPI](https://pypi.org/project/anarchitecture-dbt-governance/) before switching.
@@ -98,12 +98,13 @@ Keep the JS route if it requires the original report.
 
 ## Check contract enforcement when upgrading from adapter 0.0.1
 
-The [source build](#try-the-source-builds) checks the value of
+Adapter 0.0.2 checks the value of
 `config.contract.enforced`. Adapter 0.0.1 counted dbt's default contract
 object as enabled. A public or governed model with no contract or with
 `enforced: false` now triggers `dbt/public-models-require-contract`.
 Check the rule's configured severity before upgrading. The default warning
-appears in the report even when the host exits 0.
+appears in the report even when the host exits 0. Until 0.0.2 is available
+on crates.io, use the [source build](#try-the-source-builds) to preview it.
 
 The `dbt-contract-adoption-ratio` measurement counts enforced contracts
 across all models, including private models. This can lower the ratio and

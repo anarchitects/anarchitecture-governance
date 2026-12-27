@@ -1,3 +1,17 @@
+## 0.0.2
+
+### 🩹 Fixes
+
+- **governance-dbt-rust:** require enforced contracts for public dbt models
+
+### 🏡 Chore
+
+- **governance-core-rust:** prepare 0.0.2 for crates.io
+
+### ❤️ Thank You
+
+- Johan Vrolix
+
 ## 0.0.1
 
 ### 🚀 Features

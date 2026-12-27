@@ -1,8 +1,10 @@
-# Governance Core release readiness
+# Governance release readiness
 
-**Johan accepted cutover readiness on 24 December 2026.** Follow the [decision boundaries for #6, #8 and #25](core-cutover.md#decision-boundaries). The dated rehearsals below are evidence for their recorded revisions. Reuse them unless a relevant input changes or a fresh check is mandatory. Community retired its Core release route in [#850](https://github.com/anarchitects/anarchitecture-community/pull/850). Governance Core publication stays disabled.
+**Johan accepted cutover readiness on 24 December 2026.** Follow the [decision boundaries for #6, #8 and #25](core-cutover.md#decision-boundaries). The dated rehearsals below are evidence for their recorded revisions. Reuse them unless a relevant input changes or a fresh check is mandatory. Community retired its Core release route in [#850](https://github.com/anarchitects/anarchitecture-community/pull/850). Rust Core [0.0.2](https://crates.io/crates/anarchitects-governance-core/0.0.2) shipped through [the original Core workflow](https://github.com/anarchitects/anarchitecture-governance/actions/runs/52104313714). Automatic publication remains disabled.
 
 ## Rust Core 0.0.2 preparation
+
+This section records the first Governance release. Use the [shared crates.io procedure](#publish-to-cratesio) for new releases. The original source checks expected no Governance Core tags.
 
 [#25](https://github.com/anarchitects/anarchitecture-governance/issues/25) starts with Rust Core. Nx Release selected 0.0.2 from [the integrated changes through #100](https://github.com/anarchitects/anarchitecture-governance/commit/8f4759123ba723141813874d72d019860236a43a). This adds composed assessment subjects and the shared calculations used by the Node binding. The CLI, Runtime and dbt adapter need matching workspace pins. Their versions stay unchanged. The npm 0.4.6 preview is independent. Leave both npm channels alone.
 
@@ -20,17 +22,29 @@ The no-op check uses cutover commit `9efdbf4`. For the prepared Rust crate the p
 
 The consumer check runs both README examples. The locked dry run checks the exact original manifest, clean Git revision and repository path, then compares the entire transport archive with the qualified crate. A local rehearsal proves the procedure for that checkout only. Repeat on the protected merge before release. The [authorization and recovery requirements](#from-rehearsal-to-an-authorized-release) still apply. The host publisher and source review workflow have no Core upload authority.
 
-### Publish Rust Core
+## Publish to crates.io
 
-The [manual workflow](../.github/workflows/publish-core.yml) covers the first Governance release after Community's 0.0.1. It refuses a changed registry baseline. Verify the [protected source and registry history](#rust-core-002-preparation) first. Run `NX_NO_CLOUD=true yarn nx run workspace-checks:verify-release-controls -- --public` before creating a tag. Confirm owner recovery access and that Community remains retired.
+The [manual workflow](../.github/workflows/publish-crates.yml) handles one independently versioned package per run. Nx selects the version and changelog in the release PR. Each package retains its own registry identity, release tag, candidate and checks.
 
-1. After review and merge, confirm the trusted publisher on [crates.io](https://crates.io/crates/anarchitects-governance-core) for owner `anarchitects`, repository `anarchitecture-governance`, workflow `publish-core.yml` and environment `cargo-release`. Keep the rehearsal workflow outside publisher trust.
-2. Johan dispatches **Publish Rust Core** from protected main with `publish` **unchecked**. This run prepares the candidate and finishes without requesting environment review.
-3. Download `core-candidate` from the successful preparation run and inspect the crate and `release.txt`. Verify the run URL, source, tree, checks, toolchain, workflow, lockfile and crate digests. Retain the record, crate and approvals in restricted storage before the seven-day artifact expires. Keep them through the supported release and recovery period.
-4. Obtain Johan's decisions for the exact tag and upload. Use the complete `release.txt` as the signed annotated tag message with `git tag -s --cleanup=verbatim -F release.txt governance-core-rust@0.0.2 <reviewed-commit>`. Use an authorized creation exception for that tag only, restore the freeze immediately and verify the tag and both protections. Update and deletion protection must stay active.
-5. While the artifact is available and protected main is still at the signed commit, Johan dispatches **Publish Rust Core** again with `publish` **checked**. The read-only `check-tag` job verifies Johan's signature and uses the signed run URL to retrieve the original candidate. A missing tag, failed preparation or mismatch stops the run before environment review.
-6. Confirm the tag, preparation run and crate digest in the job summary. Review `cargo-release` for this second run only. The upload job rechecks the tag object and both file digests, compares Cargo's transport bytes and checks the CI attempts and registry again before requesting short-lived credentials. A fresh job verifies the download, index, checksum, yank status and both examples using the exact registry dependency.
-7. Check the rendered README and links, retain the receipt and record the result in #25 and #37. If any step is inconclusive, [reconcile the original upload](#partial-completion-and-recovery) before taking another action. Never rerun an upload to retry a readback.
+| Input  | Package                                                                               | Tag prefix              | Checks on the archive and registry install |
+| ------ | ------------------------------------------------------------------------------------- | ----------------------- | ------------------------------------------ |
+| `core` | [anarchitects-governance-core](https://crates.io/crates/anarchitects-governance-core) | `governance-core-rust@` | Both Rust README examples                  |
+| `dbt`  | [anarchitects-governance-dbt](https://crates.io/crates/anarchitects-governance-dbt)   | `governance-dbt-rust@`  | README extraction and contract enforcement |
+
+### Publisher setup
+
+After merge, the registry owner configures the selected crate's trusted publisher with GitHub owner `anarchitects`, repository `anarchitecture-governance`, workflow **`publish-crates.yml`** and environment **`cargo-release`**. Confirm the saved values on that crate before signing. Keep recovery access and verify there is only one active publication path.
+
+The filename is part of registry trust. Replace Core's `publish-core.yml` binding with `publish-crates.yml` before its next release and register dbt independently. A Git rename cannot change crates.io settings. Neither operation authorizes an upload. The [existing agov and Python publishers](host-releases.md) stay in place until their respective migrations. Runtime and npm are outside this workflow.
+
+### Release one crate
+
+1. Confirm the signed previous tag, latest non-yanked registry version and checksum for the selected package. The workflow pins that previous release in its `source` job. Refresh only the selected entry when preparing a subsequent version. Check the reviewed manifest, lock, changelog, protected main SHA, successful CI and compatibility runs, owner review on `cargo-release`, and active tag creation, update and deletion rules.
+2. Johan dispatches **Publish to crates.io** on protected main, selects the crate and leaves `publish` unchecked. Download `core-candidate` or `dbt-candidate` from the successful run. This dispatch never opens environment review.
+3. Inspect the archive, README, links, license, notices and clean consumer results. Verify the source, tree, previous release, checks, toolchain, workflow, lock and crate digests in `release.txt`. Retain the record, archive and approvals in restricted storage before the seven-day artifact expires and keep them through the support and recovery period.
+4. Obtain Johan's authorization for the exact tag and upload. Use the complete record as the signed annotated tag message with `git tag -s --cleanup=verbatim -F release.txt <tag-from-record> <reviewed-commit>`. Use an authorized creation exception for that tag only. Restore the freeze immediately and verify the tag and both protections. Keep update and deletion protection active throughout.
+5. On the same protected commit, select the same crate and dispatch again with `publish` checked. The read-only job verifies the signature and fetches the original artifact using the signed preparation run URL. Confirm the tag, run and digest in its summary before approving `cargo-release`. The upload job repeats the tag, file, Cargo transport, CI and registry checks before authentication.
+6. Verify the registry receipt, workflow identity, download, index, checksum, yank status, rendered README and installed examples. Retain the receipt and update the delivery issue and [#37](https://github.com/anarchitects/anarchitecture-governance/issues/37). If a result is inconclusive, [reconcile the original operation](#partial-completion-and-recovery). Never rerun an upload to retry a readback.
 
 ## Scope and preflight, 23 December 2026
 
