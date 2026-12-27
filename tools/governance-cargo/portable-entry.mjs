@@ -24,11 +24,13 @@ if (qualified) {
 
 export const {
   buildGovernanceAssessmentArtifacts,
+  normalizeGovernanceGraph,
   buildGovernanceWorkspace,
   buildGovernanceInventory,
   buildGovernanceWorkspaceFromAdapterResult,
   normalizeGovernanceWorkspace,
   evaluateGovernancePolicies,
+  evaluateCoreBuiltInPolicyViolations,
   evaluateBuiltInGovernancePolicies,
   calculateGovernanceMetrics,
   calculateMetrics,
