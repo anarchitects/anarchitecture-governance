@@ -1,7 +1,7 @@
 //! Translate host-reviewed bindings and scoped conventions into Core v1 candidates.
 //! Inventory producers own discovery. This module never searches names or paths.
 use super::{Diagnostic, error};
-use anarchitects_governance_core::architecture::assess;
+use anarchitects_governance_core::architecture;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
@@ -141,6 +141,25 @@ pub fn evaluate(
     rules: &Value,
     expectations: &[Value],
 ) -> Result<Value, Diagnostic> {
+    let (request, plan) = prepare(environment, rules, expectations)?;
+    architecture::assess(&request, &plan).map_err(|e| error("invalid-assessment", e.to_string()))
+}
+
+/// Expand the same rules and return Core's reconciliation snapshot.
+pub fn reconcile(
+    environment: &Value,
+    rules: &Value,
+    expectations: &[Value],
+) -> Result<Value, Diagnostic> {
+    let (request, plan) = prepare(environment, rules, expectations)?;
+    architecture::reconcile(&request, &plan).map_err(|e| error("invalid-assessment", e.to_string()))
+}
+
+fn prepare(
+    environment: &Value,
+    rules: &Value,
+    expectations: &[Value],
+) -> Result<(Value, Value), Diagnostic> {
     let rules: Rules = serde_json::from_value(rules.clone())
         .map_err(|e| error("invalid-mapping", e.to_string()))?;
     if rules.version != 1 {
@@ -204,9 +223,8 @@ pub fn evaluate(
         }
         mappings.push(json!({"id":mapping.id,"from":mapping.from,"targetWorkspaceId":mapping.target_workspace_id,"candidateIds":ids}));
     }
-    assess(
-        &request,
-        &json!({"version":1,"mappings":mappings,"expectations":expectations}),
-    )
-    .map_err(|e| error("invalid-assessment", e.to_string()))
+    Ok((
+        request,
+        json!({"version":1,"mappings":mappings,"expectations":expectations}),
+    ))
 }
