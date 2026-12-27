@@ -1,5 +1,6 @@
-//! Operator-registered integrations. Never look up an executable in repository
-//! configuration, the working directory or PATH.
+//! Workspace artifacts and operator-registered integrations for Governance hosts.
+//! Never look up an executable in repository configuration, the working directory or PATH.
+mod artifacts;
 mod process;
 pub mod validate;
 use anarchitects_governance_core::{
@@ -8,6 +9,7 @@ use anarchitects_governance_core::{
     normalize_workspace,
     signals::merge_signals,
 };
+pub use artifacts::{WorkspaceArtifact, load_environment};
 use serde_json::{Value, json};
 use std::{
     env,
