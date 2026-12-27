@@ -35,13 +35,14 @@
   "plugins": [
     {
       "plugin": "@anarchitects/nx-rust",
-      "include": [
-        "packages/governance/core/**/Cargo.toml",
-        "packages/governance/cli/Cargo.toml",
-        "packages/governance/runtime/Cargo.toml",
-        "packages/governance/host-dbt/Cargo.toml",
-        "packages/governance/dbt/Cargo.toml"
-      ]
+      "include": ["packages/governance/**/Cargo.toml"],
+      "options": {
+        "members": {
+          "packages/governance/core/rust/Cargo.toml": {
+            "targetNames": { "build": "cargo-build-dev" }
+          }
+        }
+      }
     },
     {
       "plugin": "@nxlv/python",

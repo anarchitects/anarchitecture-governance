@@ -3,14 +3,6 @@
   "name": "governance-runtime-rust",
   "projectType": "library",
   "targets": {
-    "cargo-build": {
-      "command": "cargo build --frozen -p anarchitects-governance-runtime",
-      "cache": false
-    },
-    "cargo-test": {
-      "command": "cargo test --frozen -p anarchitects-governance-runtime",
-      "cache": false
-    },
     "test": {
       "executor": "nx:noop",
       "dependsOn": ["cargo-test", "cargo-format", "cargo-lint"],
