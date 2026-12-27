@@ -378,6 +378,12 @@ fn profile_map(name: &str, value: &mut Value, layers: &[Value], errors: &mut Iss
 }
 
 pub fn profile(doc: &mut Value) -> Vec<Value> {
+    check_profile(doc, true)
+}
+
+// Standalone hosts require at least one layer. The Core composition contract
+// also supports inventories with no architectural layers (e.g. ownership only).
+pub(super) fn check_profile(doc: &mut Value, require_layer: bool) -> Vec<Value> {
     let mut errors = Issues("profile", vec![]);
     let legacy = [
         "architecturalEntropyWeight",
@@ -420,7 +426,7 @@ pub fn profile(doc: &mut Value) -> Vec<Value> {
     }
     if let Some(layers) = doc.get_mut("layers") {
         strings(layers, "/layers", &mut errors, true);
-        if layers == &json!([]) {
+        if require_layer && layers.as_array().is_some_and(Vec::is_empty) {
             errors.bad("/layers", "At least one layer is required.");
         }
     }

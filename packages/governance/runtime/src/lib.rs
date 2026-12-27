@@ -2,6 +2,7 @@
 //! Never look up an executable in repository configuration, the working directory or PATH.
 mod artifacts;
 mod process;
+mod subject;
 pub mod validate;
 use anarchitects_governance_core::{
     assessment::{assess_policy, assessment_signals, finish_assessment},
@@ -15,6 +16,7 @@ use std::{
     env,
     path::{Path, PathBuf},
 };
+pub use subject::assess_subject;
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 pub const PACKAGE: &str = env!("CARGO_PKG_NAME");
