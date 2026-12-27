@@ -314,7 +314,7 @@ test('Host publication is manual and only the protected upload can request OIDC'
   }
 });
 
-test('Core upload requires the owner, signed record, matching crate and protected main', () => {
+test('Core environment review requires a verified signed tag and its prepared crate', () => {
   const { parse } = createRequire(require.resolve('nx/package.json'))('yaml');
   const workflow = parse(readFileSync('.github/workflows/publish-core.yml', 'utf8'));
   assert.deepEqual(Object.keys(workflow.on), ['workflow_dispatch']);
@@ -328,20 +328,24 @@ test('Core upload requires the owner, signed record, matching crate and protecte
     group: 'governance-core-release',
     'cancel-in-progress': false,
   });
-  const { prepare, publish, verify } = workflow.jobs;
-  assert.deepEqual(Object.keys(workflow.jobs), ['prepare', 'publish', 'verify']);
-  for (const job of [prepare, publish]) {
+  const { prepare, 'check-tag': checkTag, publish, verify } = workflow.jobs;
+  assert.deepEqual(Object.keys(workflow.jobs), ['prepare', 'check-tag', 'publish', 'verify']);
+  for (const job of [prepare, checkTag, publish]) {
     assert.match(job.if, /github.actor_id == '5003361'/);
     assert.match(job.if, /github.ref == 'refs\/heads\/main' && github.ref_protected/);
     assert.match(job.if, /github.run_attempt == 1/);
   }
-  assert.match(publish.if, /^inputs.publish &&/);
-  assert.equal(publish.needs, 'prepare');
+  assert.match(prepare.if, /&& !inputs\.publish$/);
+  assert.match(checkTag.if, /^inputs\.publish &&/);
+  assert.equal(checkTag.needs, undefined);
+  assert.match(publish.if, /^inputs\.publish &&/);
+  assert.doesNotMatch(publish.if, /always\(|failure\(|cancelled\(/);
+  assert.equal(publish.needs, 'check-tag');
   assert.equal(publish.environment, 'cargo-release');
   assert.deepEqual(publish.permissions, { contents: 'read', actions: 'read', 'id-token': 'write' });
-  assert.deepEqual(verify.needs, ['prepare', 'publish']);
+  assert.deepEqual(verify.needs, ['check-tag', 'publish']);
   const commands: string[] = [];
-  for (const job of [prepare, publish, verify]) {
+  for (const job of [prepare, checkTag, publish, verify]) {
     if (job !== publish) {
       assert.equal(job.permissions, undefined);
       assert.equal(job.environment, undefined);
@@ -355,8 +359,20 @@ test('Core upload requires the owner, signed record, matching crate and protecte
       }
     }
   }
-  assert.match(commands[0], /VALIDSIG 4CB58E81A63C37FC933C578B53A258C0E458B590 /);
-  assert.match(commands[0], /cmp release\.txt -/);
+  const gate = checkTag.steps.at(-1).run;
+  assert.match(gate, /VALIDSIG 4CB58E81A63C37FC933C578B53A258C0E458B590 /);
+  assert.match(gate, /\.object\.sha == \$sha/);
+  assert.match(gate, /\.head_sha == \$sha and \.run_attempt == 1 and \.conclusion == "success"/);
+  assert.match(gate, /cmp signed\.txt reviewed\/release\.txt/);
+  assert.ok(gate.includes('grep -Fx "$digest  $file" signed.txt'));
+  const download = publish.steps[1].with;
+  assert.equal(download.name, prepare.steps.at(-1).with.name);
+  assert.equal(download['run-id'], '${{ needs.check-tag.outputs.run }}');
+  assert.equal(download['github-token'], '${{ github.token }}');
+  assert.equal(publish.env.TAG_OID, '${{ needs.check-tag.outputs.oid }}');
+  assert.match(commands[0], /test "\$oid" = "\$TAG_OID"/);
+  assert.ok(commands[0].includes('$RECORD  release.txt'));
+  assert.ok(commands[0].includes('$DIGEST  $CRATE-$VERSION.crate'));
   assert.match(commands[1], /publish --locked --dry-run --no-verify/);
   assert.match(commands[1], /cmp .*tmp-crate/);
   assert.match(commands[2], /\.run_attempt == \$attempt/);
