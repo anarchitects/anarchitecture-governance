@@ -1,6 +1,7 @@
 //! Portable Governance workspace normalization, policy evaluation and assessment.
 mod wire;
 pub use wire::EvaluationError;
+pub mod architecture;
 pub mod assessment;
 pub mod composition;
 pub mod exceptions;
