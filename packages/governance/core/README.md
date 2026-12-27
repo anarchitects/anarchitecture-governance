@@ -49,11 +49,12 @@ JavaScript too, with no claim of testing every combination. Both paths use
 the same named exports. You need neither a compiler nor Nx. Extension
 callbacks always run in JavaScript.
 
-**Source preview.** On the same supported macOS configuration, the next
-candidate also uses Rust for eligible `normalizeGovernanceGraph` and
-`evaluateCoreBuiltInPolicyViolations` calls and for built-in policies in
-assessments with exceptions or conformance findings. JavaScript preserves
-your original exception and finding objects. These changes are unreleased.
+**Source preview.** On the same supported macOS configuration, the
+unreleased candidate also uses Rust for eligible graph normalization,
+built-in policy evaluation, signal generation, report filtering, breakdowns,
+top issues and signals, health and recommendations. This includes assessments
+with active conformance findings. JavaScript preserves your original
+exception and finding objects, selected records and nested signal metadata.
 
 ## Quick Start
 

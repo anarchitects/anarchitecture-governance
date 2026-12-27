@@ -1,31 +1,14 @@
 import assert from 'node:assert/strict';
 import { cases } from './replay.ts';
 
-// Trace each call independently. A process-wide trace could pass even if the
-// direct exports silently fall back and only the assessment uses the addon.
-export async function verifyGraphPolicy(reference, core, binding) {
-  const calls = [];
-  const originals = {};
-  if (binding) {
-    for (const name of [
-      'assessmentWorkspace',
-      'assessPolicy',
-      'evaluatePolicies',
-    ]) {
-      originals[name] = binding[name];
-      binding[name] = (...args) => {
-        calls.push(name);
-        return originals[name](...args);
-      };
-    }
-  }
-  try {
-    await compare(reference, core, (...expected) =>
-      assert.deepEqual(calls.splice(0), binding ? expected : []),
-    );
-  } finally {
-    if (binding) Object.assign(binding, originals);
-  }
+import { traceDispatch } from './trace-dispatch.mjs';
+
+export function verifyGraphPolicy(reference, core, binding) {
+  return traceDispatch(
+    binding,
+    ['assessmentWorkspace', 'assessPolicy', 'evaluatePolicies'],
+    (dispatched) => compare(reference, core, dispatched),
+  );
 }
 
 async function compare(reference, core, dispatched) {

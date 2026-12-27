@@ -14,6 +14,7 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { verifyCoreSurface } from '../fixtures/verify-core-surface.mjs';
 import { verifyCallbackBoundary } from '../../packages/governance/core/tests/conformance/callbacks.mjs';
+import { verifySignalsAndReports } from '../../packages/governance/core/tests/conformance/signals-reports.mjs';
 import { verifyGraphPolicy } from '../../packages/governance/core/tests/conformance/graph-policy.mjs';
 
 const read = (file) => readFileSync(file, 'utf8');
@@ -113,11 +114,11 @@ try {
   const installed = await import(pathToFileURL(entry));
   const verified = await verifyCoreSurface(root, manifest, installed);
   const js = await import(pathToFileURL(join(root, 'dist/index.js')));
-  await verifyGraphPolicy(
-    js,
-    installed,
-    require(join(root, 'bindings/napi/dist/native/governance-core.node')),
+  const binding = require(
+    join(root, 'bindings/napi/dist/native/governance-core.node'),
   );
+  await verifyGraphPolicy(js, installed, binding);
+  await verifySignalsAndReports(js, installed, binding);
   await verifyCallbackBoundary(
     js,
     installed,
@@ -141,9 +142,18 @@ try {
     'assessmentMeasurements',
     'assessmentSignals',
     'assessmentWorkspace',
+    'calculateHealth',
+    'conformanceSignals',
     'evaluatePolicies',
     'finishAssessment',
+    'graphSignals',
     'mergeAssessmentSignals',
+    'metricBreakdown',
+    'policySignals',
+    'recommendations',
+    'reportIndices',
+    'signalBreakdown',
+    'topGroups',
   ]);
   console.log(
     `Native passed ${verified.exports} exports, ${verified.cases} cases and ${calls.length} traced operations`,

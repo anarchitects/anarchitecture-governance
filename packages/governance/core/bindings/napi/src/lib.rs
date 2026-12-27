@@ -63,9 +63,35 @@ pub fn assess_policy(env: Env, input: String) -> Result<String> {
 #[napi]
 pub fn assessment_signals(env: Env, input: String) -> Result<String> {
     let data = decode(&input)?;
-    let signals = assessment::assessment_signals(&data, &data["workspace"], &data["application"])
-        .map_err(|error| evaluation_error(env, error))?;
+    let signals =
+        assessment::indexed_assessment_signals(&data, &data["workspace"], &data["application"])
+            .map_err(|error| evaluation_error(env, error))?;
     Ok(json!(signals).to_string())
+}
+
+#[napi]
+pub fn graph_signals(input: String) -> Result<String> {
+    let data = decode(&input)?;
+    Ok(json!(signals::graph_signals(
+        &data["snapshot"],
+        &data["options"]["allowedDomainDependencies"]
+    ))
+    .to_string())
+}
+
+#[napi]
+pub fn conformance_signals(input: String) -> Result<String> {
+    Ok(json!(signals::indexed_conformance_signals(&decode(&input)?)).to_string())
+}
+
+#[napi]
+pub fn policy_signals(input: String) -> Result<String> {
+    let data = decode(&input)?;
+    Ok(json!(signals::indexed_policy_signals(
+        array(&data, "violations")?,
+        data["createdAt"].as_str().unwrap_or_default()
+    ))
+    .to_string())
 }
 
 #[napi]
@@ -81,6 +107,59 @@ pub fn assessment_measurements(input: String) -> Result<String> {
         &data["workspace"],
         array(&data, "signals")?,
         &data["profile"]
+    ))
+    .to_string())
+}
+
+#[napi]
+pub fn report_indices(input: String) -> Result<String> {
+    let data = decode(&input)?;
+    Ok(json!(assessment::report_indices(
+        array(&data, "records")?,
+        data["reportType"].as_str().unwrap_or_default(),
+        data["metric"] == true
+    ))
+    .to_string())
+}
+
+#[napi]
+pub fn top_groups(input: String) -> Result<String> {
+    let data = decode(&input)?;
+    Ok(json!(assessment::top_groups(
+        array(&data, "signals")?,
+        data["issuesOnly"] == true
+    ))
+    .to_string())
+}
+
+#[napi]
+pub fn signal_breakdown(input: String) -> Result<String> {
+    Ok(assessment::signal_breakdown(array(&decode(&input)?, "signals")?).to_string())
+}
+
+#[napi]
+pub fn metric_breakdown(input: String) -> Result<String> {
+    Ok(assessment::metric_breakdown(array(&decode(&input)?, "measurements")?).to_string())
+}
+
+#[napi]
+pub fn calculate_health(input: String) -> Result<String> {
+    let data = decode(&input)?;
+    Ok(metrics::calculate_health(
+        array(&data, "measurements")?,
+        &data["weights"],
+        &data["thresholds"],
+        &data["explain"],
+    )
+    .to_string())
+}
+
+#[napi]
+pub fn recommendations(input: String) -> Result<String> {
+    let data = decode(&input)?;
+    Ok(json!(metrics::recommendations(
+        array(&data, "violations")?,
+        array(&data, "measurements")?
     ))
     .to_string())
 }

@@ -1,4 +1,3 @@
-import { createRequire } from 'node:module';
 import { types } from 'node:util';
 import {
   evaluateGovernancePolicies as evaluateInJs,
@@ -11,60 +10,14 @@ import {
   runAssessment,
 } from '../dist/assessment-runtime.js';
 
-const binding = createRequire(import.meta.url)(
-  '../bindings/napi/dist/native/governance-core.node',
-);
-
-// Select the implementation before encoding. A fallback never replays a
-// callback. Accessors, custom serializers and cyclic objects stay in JS.
-function portable(value, ancestors = new Set()) {
-  if (typeof value === 'string') return value.isWellFormed();
-  if (value === null || typeof value === 'boolean') return true;
-  if (typeof value === 'number')
-    return Number.isFinite(value) && !Object.is(value, -0);
-  if (typeof value !== 'object' || types.isProxy(value) || ancestors.has(value))
-    return false;
-  const array = Array.isArray(value);
-  const prototype = Object.getPrototypeOf(value);
-  if (
-    prototype !== (array ? Array.prototype : Object.prototype) &&
-    prototype !== null
-  )
-    return false;
-  ancestors.add(value);
-  const descriptors = Object.getOwnPropertyDescriptors(value);
-  const keys = Reflect.ownKeys(descriptors);
-  const result =
-    (!array || keys.length === value.length + 1) &&
-    keys.every((key) => {
-      if (array && key === 'length') return true;
-      const field = descriptors[key];
-      return (
-        typeof key === 'string' &&
-        key.isWellFormed() &&
-        (!array || (String(key >>> 0) === key && Number(key) < value.length)) &&
-        field.enumerable &&
-        'value' in field &&
-        portable(field.value, ancestors)
-      );
-    });
-  ancestors.delete(value);
-  return result;
-}
-
-function stage(operation, data, fallback) {
-  if (!portable(data)) return fallback();
-  return invoke(operation, data);
-}
-
-function invoke(operation, data) {
-  try {
-    return JSON.parse(operation(JSON.stringify(data)));
-  } catch (error) {
-    if (error.code === 'InvalidArg') throw new TypeError(error.message);
-    throw error;
-  }
-}
+import { binding, dataRecord, invoke, portable, stage } from './native.mjs';
+import {
+  mergeGovernanceSignals,
+  restoreSignals,
+  validFindings,
+  validSnapshot,
+  wireSnapshot,
+} from './results.mjs';
 
 // The normalizer carries these fields through by reference. Use local handles
 // so Rust can select winning subjects without cloning a caller's evidence.
@@ -171,18 +124,6 @@ export function buildGovernanceWorkspace(input) {
   return normalize(input, false);
 }
 
-// Inspect the envelope without invoking getters or walking callback registries.
-function dataRecord(value) {
-  if (!value || typeof value !== 'object' || types.isProxy(value)) return false;
-  const prototype = Object.getPrototypeOf(value);
-  return (
-    (prototype === Object.prototype || prototype === null) &&
-    Object.values(Object.getOwnPropertyDescriptors(value)).every(
-      (field) => 'value' in field,
-    )
-  );
-}
-
 function policyStage(operation, workspace, profile, fallback, present) {
   const data = { workspace, profile };
   // Prebuilt workspaces bypass normalization. JS rules may throw on a
@@ -275,28 +216,29 @@ const nativeStages = {
     );
   },
   coreSignals(input, workspace, application) {
-    // Derived conformance signals retain the finding's nested metadata values.
-    if (application.activeConformanceFindings.length)
+    const { activeConformanceFindings, activePolicyViolations } = application;
+    const data = {
+      ...(input.graphSnapshot
+        ? { graphSnapshot: input.graphSnapshot }
+        : { workspace }),
+      profile: input.profile,
+      application: { activeConformanceFindings, activePolicyViolations },
+    };
+    if (
+      !portable(data) ||
+      !validFindings(activeConformanceFindings) ||
+      (data.graphSnapshot && !validSnapshot(data.graphSnapshot))
+    )
       return js.coreSignals(input, workspace, application);
-    return stage(
-      binding.assessmentSignals,
-      {
-        workspace,
-        profile: input.profile,
-        ...(input.graphSnapshot && { graphSnapshot: input.graphSnapshot }),
-        application,
-      },
-      () => js.coreSignals(input, workspace, application),
+    if (data.graphSnapshot)
+      data.graphSnapshot = wireSnapshot(data.graphSnapshot);
+    return restoreSignals(
+      invoke(binding.assessmentSignals, data),
+      activeConformanceFindings,
+      activePolicyViolations,
     );
   },
-  mergeSignals(...groups) {
-    const signals = groups.flat();
-    if (!portable(signals)) return js.mergeSignals(...groups);
-    const indices = JSON.parse(
-      binding.mergeAssessmentSignals(JSON.stringify({ signals })),
-    );
-    return indices.map((index) => signals[index]);
-  },
+  mergeSignals: mergeGovernanceSignals,
   measurements(input) {
     return stage(binding.assessmentMeasurements, input, () =>
       js.measurements(input),
@@ -378,4 +320,3 @@ export function evaluateGovernancePolicies(
 }
 
 export const calculateGovernanceMetrics = nativeStages.measurements;
-export const mergeGovernanceSignals = nativeStages.mergeSignals;

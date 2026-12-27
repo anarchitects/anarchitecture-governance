@@ -211,19 +211,33 @@ export function buildGovernancePolicySignals(
     .sort(compareSignals);
 }
 
+const signalStages = {
+  buildGovernanceGraphSignals,
+  buildGovernanceConformanceSignals,
+  buildGovernancePolicySignals,
+  mergeGovernanceSignals,
+};
+
 export function buildGovernanceSignals(
   options: BuildGovernanceSignalsOptions,
 ): GovernanceSignal[] {
-  return mergeGovernanceSignals(
-    buildGovernanceGraphSignals(
+  return combineSignals(options, signalStages);
+}
+
+export function combineSignals(
+  options: BuildGovernanceSignalsOptions,
+  stages: typeof signalStages,
+): GovernanceSignal[] {
+  return stages.mergeGovernanceSignals(
+    stages.buildGovernanceGraphSignals(
       options.graphSnapshot,
       options.graphSignalOptions,
     ),
     options.conformanceSnapshot
-      ? buildGovernanceConformanceSignals(options.conformanceSnapshot)
+      ? stages.buildGovernanceConformanceSignals(options.conformanceSnapshot)
       : [],
     options.policyViolations
-      ? buildGovernancePolicySignals(options.policyViolations, {
+      ? stages.buildGovernancePolicySignals(options.policyViolations, {
           createdAt: options.graphSnapshot.extractedAt,
         })
       : [],
@@ -441,7 +455,7 @@ function hashSignalIdentity(value: unknown): string {
     .slice(0, 12);
 }
 
-function normalizeCreatedAt(value: string): string {
+export function normalizeCreatedAt(value: string): string {
   const parsed = Date.parse(value);
   return Number.isFinite(parsed)
     ? new Date(parsed).toISOString()

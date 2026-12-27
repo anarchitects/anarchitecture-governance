@@ -212,8 +212,16 @@ pub fn graph_signals(snapshot: &Value, allowed_domains: &Value) -> Vec<Value> {
 }
 /// Normalize conformance findings and derive IDs from their exact wire identities.
 pub fn conformance_signals(snapshot: &Value) -> Vec<Value> {
+    indexed_conformance_signals(snapshot)
+        .into_iter()
+        .map(|(_, signal)| signal)
+        .collect()
+}
+
+/// Keep the finding index through stable sorting for hosts that borrow metadata.
+pub fn indexed_conformance_signals(snapshot: &Value) -> Vec<(usize, Value)> {
     let mut out = vec![];
-    for f in list(&snapshot["findings"]) {
+    for (index, f) in list(&snapshot["findings"]).iter().enumerate() {
         let mut d = pick(
             f,
             &[
@@ -235,15 +243,23 @@ pub fn conformance_signals(snapshot: &Value) -> Vec<Value> {
         }
         merge(&mut m, &f["metadata"]);
         d["metadata"] = m;
-        out.push(finalize(&d, None));
+        out.push((index, finalize(&d, None)));
     }
-    out.sort_by(compare);
+    out.sort_by(|a, b| compare(&a.1, &b.1));
     out
 }
 /// Convert known policy violations into stable signals at the supplied timestamp.
 pub fn policy_signals(violations: &[Value], created_at: &str) -> Vec<Value> {
+    indexed_policy_signals(violations, created_at)
+        .into_iter()
+        .map(|(_, signal)| signal)
+        .collect()
+}
+
+/// Retain the original violation index even when unknown rules are skipped.
+pub fn indexed_policy_signals(violations: &[Value], created_at: &str) -> Vec<(usize, Value)> {
     let mut out = vec![];
-    for v in violations {
+    for (index, v) in violations.iter().enumerate() {
         let rule = field(v, "ruleId");
         let (kind, category) = match rule {
             "domain-boundary" => ("domain-boundary-violation", "boundary"),
@@ -278,19 +294,23 @@ pub fn policy_signals(violations: &[Value], created_at: &str) -> Vec<Value> {
         }
         d["metadata"] = m;
         let key = format!("{rule}|{}|{}", scope(&d), field(v, "message"));
-        out.push(finalize(&d, Some(key)));
+        out.push((index, finalize(&d, Some(key))));
     }
-    out.sort_by(compare);
+    out.sort_by(|a, b| compare(&a.1, &b.1));
     out
 }
 /// Select the first occurrence per ID in report order. A host can use the
 /// indices to keep the original signal objects returned by callbacks.
 pub fn merged_signal_indices(signals: &[Value]) -> Vec<usize> {
+    selected_indices(signals, |signal| signal)
+}
+
+pub(crate) fn selected_indices<T>(signals: &[T], value: impl Fn(&T) -> &Value) -> Vec<usize> {
     let mut seen = HashSet::new();
     let mut indices: Vec<_> = (0..signals.len())
-        .filter(|&i| seen.insert(&signals[i]["id"]))
+        .filter(|&i| seen.insert(&value(&signals[i])["id"]))
         .collect();
-    indices.sort_by(|&a, &b| compare(&signals[a], &signals[b]));
+    indices.sort_by(|&a, &b| compare(value(&signals[a]), value(&signals[b])));
     indices
 }
 
