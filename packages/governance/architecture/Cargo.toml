@@ -1,0 +1,20 @@
+[package]
+name = "anarchitects-governance-architecture"
+version = "0.0.0"
+description = "Optional architecture intent and realization integration for Governance"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[features]
+default = []
+modeling = ["dep:anarchitects-modeling-core", "dep:anarchitects-modeling-metamodel"]
+
+[dependencies]
+anarchitects-governance-core = { path = "../core/rust", version = "=0.0.2" }
+anarchitects-modeling-core = { version = "=0.0.2", optional = true }
+anarchitects-modeling-metamodel = { version = "=0.0.3", optional = true }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }

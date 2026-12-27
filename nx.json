@@ -38,6 +38,9 @@
       "include": ["packages/governance/**/Cargo.toml"],
       "options": {
         "members": {
+          "packages/governance/architecture/Cargo.toml": {
+            "targetNames": { "test": "cargo-test-modeling", "lint": "cargo-lint-modeling" }
+          },
           "packages/governance/core/rust/Cargo.toml": {
             "targetNames": { "build": "cargo-build-dev" }
           }
@@ -142,6 +145,8 @@
     }
   },
   "targetDefaults": {
+    "cargo-test-modeling": { "options": { "features": ["modeling"] } },
+    "cargo-lint-modeling": { "options": { "features": ["modeling"] } },
     "test": {
       "dependsOn": ["^build"]
     }

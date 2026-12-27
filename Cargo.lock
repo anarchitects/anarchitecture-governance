@@ -9,6 +9,17 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "57b212daf2e827b1ccdd778b7eb48ba433e58cb0e4f27b43cd6b7a608425a014"
 
 [[package]]
+name = "anarchitects-governance-architecture"
+version = "0.0.0"
+dependencies = [
+ "anarchitects-governance-core",
+ "anarchitects-modeling-core",
+ "anarchitects-modeling-metamodel",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "anarchitects-governance-cli"
 version = "0.0.2"
 dependencies = [
@@ -71,6 +82,21 @@ version = "0.0.1"
 dependencies = [
  "anarchitects-governance-core",
  "serde_json",
+]
+
+[[package]]
+name = "anarchitects-modeling-core"
+version = "0.0.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4bc3ef593ac53a637d8ccb436ae7053cbb7dca925499a710b944cabd8305fcea"
+
+[[package]]
+name = "anarchitects-modeling-metamodel"
+version = "0.0.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2371a79f5d032748b39022ab4767793beba6b9667f6cb7de07d0e5cadb151569"
+dependencies = [
+ "anarchitects-modeling-core",
 ]
 
 [[package]]

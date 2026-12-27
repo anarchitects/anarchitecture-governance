@@ -110,11 +110,11 @@ interface, invalidate observations and review an inferred proposal. They also
 reuse the [migration proof](../packages/governance/core/rust/tests/fixtures/core-migration.json)
 to show why coverage of a failed test cannot establish success.
 
-[Intent projection](https://github.com/anarchitects/anarchitecture-governance/issues/79)
-can supply the same subjects and approved expectations from an optional
-Modeling adapter, an ADR or another independent source.
-[Realization mapping](https://github.com/anarchitects/anarchitecture-governance/issues/80)
-owns discovery, validation and source-specific matching.
+The [optional Rust integration](../packages/governance/architecture/README.md)
+projects a reviewed Modeling snapshot or structured ADR into an intent inventory.
+Hosts supply normative expectations separately. The integration expands
+reviewed mappings, validated metadata, conventions and proposals into qualified
+candidates. Inventory producers retain responsibility for discovery.
 [Reconciliation](https://github.com/anarchitects/anarchitecture-governance/issues/39)
 can consume the selections and versioned outcomes. The public Rust
 `architecture::Predicate` and `architecture::Outcome` types provide the

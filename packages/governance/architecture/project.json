@@ -1,0 +1,12 @@
+{
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "name": "governance-architecture-rust",
+  "projectType": "library",
+  "targets": {
+    "test": {
+      "executor": "nx:noop",
+      "dependsOn": ["cargo-test-modeling", "cargo-format", "cargo-lint-modeling"],
+      "cache": false
+    }
+  }
+}
