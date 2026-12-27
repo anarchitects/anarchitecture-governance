@@ -20,6 +20,17 @@ The no-op check uses cutover commit `9efdbf4`. For the prepared Rust crate the p
 
 The consumer check runs both README examples. The locked dry run checks the exact original manifest, clean Git revision and repository path, then compares the entire transport archive with the qualified crate. A local rehearsal proves the procedure for that checkout only. Repeat on the protected merge before release. The [authorization and recovery requirements](#from-rehearsal-to-an-authorized-release) still apply. The host publisher and source review workflow have no Core upload authority.
 
+### Publish Rust Core
+
+The [manual workflow](../.github/workflows/publish-core.yml) covers the first Governance release after Community's 0.0.1. It refuses a changed registry baseline. Verify the [protected source and registry history](#rust-core-002-preparation) first. Run `NX_NO_CLOUD=true yarn nx run workspace-checks:verify-release-controls -- --public` before creating a tag. Confirm owner recovery access and that Community remains retired.
+
+1. After review and merge, confirm the trusted publisher on [crates.io](https://crates.io/crates/anarchitects-governance-core) for owner `anarchitects`, repository `anarchitecture-governance`, workflow `publish-core.yml` and environment `cargo-release`. Keep the rehearsal workflow outside publisher trust.
+2. Johan dispatches **Publish Rust Core** from protected main. The default prepares only. For a release, select `publish` on the initial dispatch. Wait for the upload job to request review. Keep it pending.
+3. Download `core-candidate` and inspect the crate and `release.txt`. Verify its source, tree, checks, toolchain, workflow, lockfile and crate digests. Retain the record, crate and approvals in restricted storage before the seven-day artifact expires. Keep them through the supported release and recovery period.
+4. Obtain Johan's decisions for the exact tag and upload. Use the complete `release.txt` as the signed annotated tag message with `git tag -s --cleanup=verbatim -F release.txt governance-core-rust@0.0.2 <reviewed-commit>`. Use an authorized creation exception for that tag only, restore the freeze immediately and verify the tag and both protections. Update and deletion protection must stay active.
+5. Review the environment for that run only. The workflow verifies the signed message against Johan's pinned fingerprint, compares Cargo's transport bytes and checks the CI attempts and registry again before requesting short-lived credentials. A fresh job verifies the download, index, checksum, yank status and both examples using the exact registry dependency.
+6. Check the rendered README and links, retain the receipt and record the result in #25 and #37. If any step is inconclusive, [reconcile the original upload](#partial-completion-and-recovery) before taking another action. Never rerun an upload to retry a readback.
+
 ## Scope and preflight, 23 December 2026
 
 Private rehearsal for [#6](https://github.com/anarchitects/anarchitecture-governance/issues/6) starts at Governance `174292171fb45e52e2ca4243e942af0058d3930d` (172 tracked files, no local ADR). Both parents of #12 are reachable and the tree matches the reviewed extraction. The new scope covers version calculation, distribution documentation, local archive and registry checks, trust, licensing and recovery. Community, Modeling and Plugins supply read-only references. No runtime, consumer, workflow authorization or registry mutation is in scope.

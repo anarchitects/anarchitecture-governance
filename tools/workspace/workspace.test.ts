@@ -314,6 +314,60 @@ test('Host publication is manual and only the protected upload can request OIDC'
   }
 });
 
+test('Core upload requires the owner, signed record, matching crate and protected main', () => {
+  const { parse } = createRequire(require.resolve('nx/package.json'))('yaml');
+  const workflow = parse(readFileSync('.github/workflows/publish-core.yml', 'utf8'));
+  assert.deepEqual(Object.keys(workflow.on), ['workflow_dispatch']);
+  const inputs = workflow.on.workflow_dispatch.inputs;
+  assert.deepEqual(Object.keys(inputs), ['publish']);
+  assert.equal(inputs.publish.type, 'boolean');
+  assert.equal(inputs.publish.default, false);
+  assert.deepEqual(workflow.permissions, { contents: 'read', actions: 'read' });
+  assert.equal(workflow.env.CRATE, 'anarchitects-governance-core');
+  assert.deepEqual(workflow.concurrency, {
+    group: 'governance-core-release',
+    'cancel-in-progress': false,
+  });
+  const { prepare, publish, verify } = workflow.jobs;
+  assert.deepEqual(Object.keys(workflow.jobs), ['prepare', 'publish', 'verify']);
+  for (const job of [prepare, publish]) {
+    assert.match(job.if, /github.actor_id == '5003361'/);
+    assert.match(job.if, /github.ref == 'refs\/heads\/main' && github.ref_protected/);
+    assert.match(job.if, /github.run_attempt == 1/);
+  }
+  assert.match(publish.if, /^inputs.publish &&/);
+  assert.equal(publish.needs, 'prepare');
+  assert.equal(publish.environment, 'cargo-release');
+  assert.deepEqual(publish.permissions, { contents: 'read', actions: 'read', 'id-token': 'write' });
+  assert.deepEqual(verify.needs, ['prepare', 'publish']);
+  const commands: string[] = [];
+  for (const job of [prepare, publish, verify]) {
+    if (job !== publish) {
+      assert.equal(job.permissions, undefined);
+      assert.equal(job.environment, undefined);
+    }
+    for (const step of job.steps) {
+      if (step.uses) assert.match(step.uses, /@[a-f0-9]{40}$/);
+      if (step.run) {
+        execFileSync('bash', ['-n'], { input: step.run });
+        if (job === publish) commands.push(step.run);
+        else assert.doesNotMatch(step.run, /cargo publish /);
+      }
+    }
+  }
+  assert.match(commands[0], /VALIDSIG 4CB58E81A63C37FC933C578B53A258C0E458B590 /);
+  assert.match(commands[0], /cmp release\.txt -/);
+  assert.match(commands[1], /publish --locked --dry-run --no-verify/);
+  assert.match(commands[1], /cmp .*tmp-crate/);
+  assert.match(commands[2], /\.run_attempt == \$attempt/);
+  assert.match(publish.steps.at(-2).uses, /^rust-lang\/crates-io-auth-action@/);
+  assert.equal(
+    publish.steps.at(-1).run,
+    'cargo publish --locked --no-verify --registry crates-io -p "$CRATE"',
+  );
+  assert.match(verify.steps.at(-1).run, /qualify-crate\.py --registry/);
+});
+
 test('Core and agov compatibility covers each supported host and Node LTS engine', () => {
   const { parse } = createRequire(require.resolve('nx/package.json'))('yaml');
   const workflow = parse(readFileSync('.github/workflows/compatibility.yml', 'utf8'));
