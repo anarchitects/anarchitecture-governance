@@ -1,7 +1,8 @@
-//! Version 1 realization selection and individual architecture predicates.
-//! Inputs are supplied by the caller. No discovery, reconciliation or aggregate
-//! compliance decision takes place here.
+//! Version 1 realization selection, architecture predicates and reconciliation.
+//! The caller supplies all inventories, observations and decisions.
 mod mapping;
+mod reconciliation;
+use reconciliation::{Stage, Trace};
 
 use crate::{
     composition::{Index, with_environment},
@@ -65,6 +66,8 @@ struct Evidence {
     source_id: String,
     revision: String,
     capability_id: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    max_age_seconds: Option<u32>,
     version: String,
 }
 
@@ -88,6 +91,8 @@ struct Expectation {
     target_workspace_id: String,
     authority: String,
     approval_state: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    effective_from: Option<String>,
     predicate: Predicate,
     evidence: Evidence,
     diagnostic_ref: String,
@@ -96,6 +101,11 @@ struct Expectation {
 }
 
 type Check<T> = Result<T, &'static str>;
+
+fn instant(s: &str) -> Result<DateTime<chrono::FixedOffset>, EvaluationError> {
+    DateTime::parse_from_rfc3339(s)
+        .map_err(|_| EvaluationError::invalid("Expected an RFC 3339 instant with offset."))
+}
 
 fn observed(record: &Value) -> bool {
     matches!(field(record, "authority"), "discovered" | "authoritative")
@@ -108,6 +118,7 @@ impl Evidence {
         coverage: &Value,
         link: &Value,
         env: &Value,
+        trace: &mut Trace,
     ) -> Check<&'a Value> {
         let requirement = &coverage["requirement"];
         if requirement.is_null() {
@@ -131,7 +142,12 @@ impl Evidence {
         if producer["revision"] != self.revision {
             return Err("stale-evidence");
         }
-        if coverage["status"] != "covered" {
+        let gap = coverage["status"] != "covered";
+        if gap
+            && (!trace.detailed
+                || strings(&coverage["gaps"])
+                    .any(|g| matches!(g, "missing-capability" | "version-mismatch")))
+        {
             return Err("coverage-gap");
         }
         // An unavailable adapter may still have left an old, structurally valid report.
@@ -148,6 +164,10 @@ impl Evidence {
                 _ => return Err("unavailable-capability"),
             }
         }
+        trace.stage = Stage::Evidence;
+        if gap {
+            return Err("coverage-gap");
+        }
         let item = list(&record["evidence"])
             .iter()
             .find(|e| e["id"] == self.evidence_id)
@@ -159,11 +179,45 @@ impl Evidence {
         if meta["environmentId"] != env["id"] || meta["subject"] != link["to"] {
             return Err("wrong-evidence-scope");
         }
+        if trace.detailed {
+            trace.observation = pick(item, &["id", "type", "reference", "source"]);
+            trace.observation["metadata"] = pick(
+                meta,
+                &[
+                    "environmentId",
+                    "subject",
+                    "revision",
+                    "observedAt",
+                    "status",
+                    "present",
+                    "conclusion",
+                ],
+            );
+            if let Some(kinds) = meta.get("completeRelations") {
+                trace.observation["metadata"]["completeRelations"] =
+                    json!(strings(kinds).collect::<BTreeSet<_>>());
+            }
+        }
         if meta["revision"] != link["qualification"]["targetRevision"] {
             return Err("stale-evidence");
         }
         match field(meta, "status") {
-            "complete" => Ok(item),
+            "complete" => {
+                if let Some(seconds) = self.max_age_seconds {
+                    let collected =
+                        instant(field(meta, "observedAt")).map_err(|_| "unknown-freshness")?;
+                    let age = trace.as_of - collected;
+                    if age < chrono::TimeDelta::zero() {
+                        return Err("future-evidence");
+                    }
+                    if age > chrono::TimeDelta::seconds(i64::from(seconds)) {
+                        return Err("stale-evidence");
+                    }
+                }
+                Ok(item)
+            }
+            "error" if trace.detailed => Err("retrieval-error"),
+            "unknown" if trace.detailed => Err("unknown-evidence"),
             "unsupported" => Err("unsupported-evidence"),
             "inaccessible" => Err("inaccessible-evidence"),
             "stale" => Err("stale-evidence"),
@@ -173,7 +227,13 @@ impl Evidence {
 }
 
 impl Predicate {
-    fn evaluate(&self, index: &Index, subject: &Value, observation: &Value) -> Check<Outcome> {
+    fn evaluate(
+        &self,
+        index: &Index,
+        subject: &Value,
+        observation: &Value,
+        trace: &mut Trace,
+    ) -> Check<Outcome> {
         use Outcome::*;
         let meta = &observation["metadata"];
         if let Self::RequiredEvidence { evidence_type } = self {
@@ -208,7 +268,10 @@ impl Predicate {
         {
             return Err("wrong-predicate-scope");
         }
-        let (inventory, _) = index.resolve(target)?;
+        let (inventory, endpoint) = index.resolve(target)?;
+        if trace.detailed && endpoint.get("authority").is_some() && !observed(endpoint) {
+            return Err("unobserved-target");
+        }
         let workspace = &inventory.original["workspace"];
         let kind = if forbidden { "dependency" } else { "exposes" };
         // Absence is meaningful only in an explicitly complete observation.
@@ -219,11 +282,12 @@ impl Predicate {
             r["sourceNodeId"] == subject["nodeId"] && r["targetNodeId"] == target["nodeId"]
         };
         let found = if forbidden {
-            dependencies(workspace).any(matches)
+            trace.matching_edges(workspace, dependencies(workspace).filter(|r| matches(r)))?
         } else {
-            list(&workspace["relations"])
+            let edges = list(&workspace["relations"])
                 .iter()
-                .any(|r| r["kind"] == kind && matches(r))
+                .filter(|r| r["kind"] == kind && matches(r));
+            trace.matching_edges(workspace, edges)?
         };
         Ok(if found == forbidden {
             Violated
@@ -240,19 +304,35 @@ impl Expectation {
         env: &Value,
         mapping: &Value,
         coverage: &Value,
+        planned: bool,
+        trace: &mut Trace,
     ) -> Check<Outcome> {
         if self.environment_id != env["id"] {
             return Ok(Outcome::NotApplicable);
         }
+        trace.stage = Stage::Intent;
         if self.authority != "authoritative" || self.approval_state != "approved" {
             return Err("unapproved-expectation");
         }
-        let (origin, _) = index.resolve(&self.subject)?;
+        let (origin, subject) = index.resolve(&self.subject)?;
+        let intended =
+            |record: &Value| matches!(field(record, "authority"), "intended" | "authoritative");
+        if trace.detailed
+            && (!intended(origin.original)
+                || (subject.get("authority").is_some() && !intended(subject)))
+        {
+            return Err("unapproved-intent");
+        }
         if origin.original["sourceId"] != self.source.source_id
             || origin.original["revision"] != self.source.revision
         {
             return Err("wrong-intent-revision");
         }
+        if planned {
+            trace.stage = Stage::Planned;
+            return Ok(Outcome::NotApplicable);
+        }
+        trace.stage = Stage::Mapping;
         if mapping["status"] != "verified" {
             return Err("unverified-mapping");
         }
@@ -266,8 +346,15 @@ impl Expectation {
         {
             return Err("unobserved-implementation");
         }
-        let observation = self.evidence.observation(index, coverage, link, env)?;
-        self.predicate.evaluate(index, &link["to"], observation)
+        trace.stage = Stage::Capability;
+        let observation = self
+            .evidence
+            .observation(index, coverage, link, env, trace)?;
+        let outcome = self
+            .predicate
+            .evaluate(index, &link["to"], observation, trace)?;
+        trace.stage = Stage::Complete;
+        Ok(outcome)
     }
 
     fn assess(
@@ -276,28 +363,30 @@ impl Expectation {
         env: &Value,
         mapping: &Value,
         coverage: &Value,
+        mut trace: Trace,
     ) -> Result<Value, EvaluationError> {
-        let result = self.check(index, env, mapping, coverage);
+        let start = self.effective_from.as_deref().map(instant).transpose()?;
+        let planned = start.is_some_and(|start| start > trace.as_of);
+        let result = self.check(index, env, mapping, coverage, planned, &mut trace);
         let base = result.unwrap_or(Outcome::Unverified);
         let mut status = base;
         if let Some(waiver) = &self.waiver {
-            let time = |s: &str| {
-                DateTime::parse_from_rfc3339(s).map_err(|_| {
-                    EvaluationError::invalid("Expected an RFC 3339 instant with offset.")
-                })
-            };
-            if time(&waiver.expires_at)? > time(field(env, "asOf"))?
+            if instant(&waiver.expires_at)? > trace.as_of
                 && waiver.authority == "authoritative"
                 && matches!(base, Outcome::Violated | Outcome::Partial)
             {
                 status = Outcome::Waived;
             }
         }
-        Ok(json!({
+        let mut outcome = json!({
             "expectation":self, "status":status, "baseStatus":base,
             "diagnostic":result.err(), "coverageGaps":coverage["gaps"],
             "linkId":mapping["selected"]["id"], "implementation":mapping["selected"]["to"]
-        }))
+        });
+        if trace.detailed {
+            trace.explain(&mut outcome, self, env, mapping);
+        }
+        Ok(outcome)
     }
 }
 
@@ -314,6 +403,17 @@ fn has_blank(value: &Value) -> bool {
 /// `environment`. Invalid compositions retain their original diagnostics.
 /// Results are ordered by mapping and expectation ID, independently of input order.
 pub fn assess(input: &Value, plan: &Value) -> Result<Value, EvaluationError> {
+    run(input, plan, false)
+}
+
+/// Reconcile v1 expectations with observed implementation facts. The report
+/// adds evidence references, coverage, gap categories and local metric snapshots
+/// without computing an aggregate score or mutating the subject.
+pub fn reconcile(input: &Value, plan: &Value) -> Result<Value, EvaluationError> {
+    run(input, plan, true)
+}
+
+fn run(input: &Value, plan: &Value, detailed: bool) -> Result<Value, EvaluationError> {
     if has_blank(plan) {
         return Err(EvaluationError::invalid(
             "Expected nonblank architecture identifiers.",
@@ -350,6 +450,7 @@ pub fn assess(input: &Value, plan: &Value) -> Result<Value, EvaluationError> {
             .map(|m| (m.id.as_str(), m.select(index, &links)))
             .collect();
         let mut outcomes = Vec::new();
+        let as_of = instant(field(env, "asOf"))?;
         for expectation in &plan.expectations {
             let mapping = mappings
                 .get(expectation.mapping_id.as_str())
@@ -358,15 +459,23 @@ pub fn assess(input: &Value, plan: &Value) -> Result<Value, EvaluationError> {
                 .get(expectation.evidence.requirement_id.as_str())
                 .copied()
                 .unwrap_or(&Value::Null);
-            outcomes.push(expectation.assess(index, env, mapping, evidence)?);
+            outcomes.push(expectation.assess(
+                index,
+                env,
+                mapping,
+                evidence,
+                Trace::new(detailed, as_of),
+            )?);
         }
         let findings: Vec<_> = outcomes
             .iter()
             .filter(|o| !matches!(field(o, "status"), "satisfied" | "not-applicable"))
             .collect();
-        Ok(
-            json!({"version":1,"environmentId":env["id"],"asOf":env["asOf"],
-            "mappings":mappings.values().collect::<Vec<_>>(), "outcomes":outcomes,"findings":findings}),
-        )
+        let mut output = json!({"version":1,"environmentId":env["id"],"asOf":env["asOf"],
+            "mappings":mappings.values().collect::<Vec<_>>(), "outcomes":outcomes,"findings":findings});
+        if detailed {
+            reconciliation::finish(&mut output, &report);
+        }
+        Ok(output)
     })
 }

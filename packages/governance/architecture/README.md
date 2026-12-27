@@ -89,6 +89,11 @@ its place. Matching display names have no effect.
 
 Cross-inventory realization uses Core's intent-to-artifact `implemented-by`
 direction. Local `realizes` and `exposes` retain their source meanings.
-Consumption and verification require separate producer semantics. The report
-is input for [reconciliation](https://github.com/anarchitects/anarchitecture-governance/issues/39).
-This increment adds no CLI command, production connector or model write-back.
+Consumption and verification require separate producer semantics.
+
+To obtain a [reconciliation snapshot](../../../docs/architecture-contracts.md#reconciliation-snapshot),
+call `mapping::reconcile(environment, rules, expectations)` with the same
+inputs. It expands the rules once and delegates to Governance Core. Both the
+ADR and Modeling examples produce five verified observations. A failed or
+missing observation leaves a diagnostic for the caller. The integration
+performs no discovery, model write-back or remediation.

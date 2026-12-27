@@ -2,7 +2,8 @@
 
 The [generation fixture](../packages/governance/core/rust/tests/fixtures/generation.json)
 contains two independent inputs to [the Rust example](../packages/governance/core/rust/README.md#checking-architecture-expectations-unreleased-preview).
-Pass `{"environment": …}` and `plan` separately to `architecture::assess`.
+Pass `{"environment": …}` and `plan` separately to `architecture::assess`
+for individual checks or `architecture::reconcile` for an explained snapshot.
 Both use version 1. An empty `expectations` array runs mapping selection alone.
 The host supplies the snapshots, approvals, validation results and observations.
 Core checks their consistency. It cannot authenticate the producer or discover
@@ -92,6 +93,56 @@ It needs an ID (`id`), `authority: authoritative` and an RFC 3339 `expiresAt`
 strictly later than the environment's `asOf`. It changes a violation or partial
 result to `waived` while retaining `baseStatus`. It cannot waive missing evidence.
 
+Two optional time constraints use the environment's explicit `asOf` instant.
+
+- Set `effectiveFrom` on an expectation to an RFC 3339 instant. An approved
+  expectation starts applying at that instant. Before then, reconciliation
+  reports a planned transition separately from an environment mismatch.
+- Set `evidence.maxAgeSeconds` to a nonnegative integer to require RFC 3339
+  `metadata.observedAt` on the selected evidence item. The exact age limit
+  is inclusive. Missing, invalid, future or expired observations cannot
+  establish compliance. Without an age limit, exact revision pins and the
+  producer's completion and availability declarations still apply.
+
+## Reconciliation snapshot
+
+`architecture::reconcile` uses the same composition, link selection and
+predicate evaluation as `assess`. It requires intended or authoritative
+intent records. An inferred endpoint or an inferred edge alone cannot prove
+a dependency or an interface. The report retains the original expectation
+and uses the tuple of environment ID, expectation ID and expectation version,
+encoded as a JSON string, as its stable outcome and finding ID.
+
+Read `status` and `baseStatus` alongside `category`. A waiver preserves
+the gap and the underlying verdict. A `hint` suggests a review action. It
+does not authorize a change. The report includes the following evidence.
+
+- `sources` identifies each workspace, producer, revision and authority.
+  `ruleVersion` pins the reconciliation rules independently of the schema.
+  Follow `linkId` to the selection in `mappings` for mapping provenance.
+- `relations` lists the observed, qualified edges behind the predicate.
+  `observation` includes the selected report's ID, type, scope and relevant
+  facts. The expectation pins its evidence workspace, record, capability,
+  version and revision. Unresolved links retain their mapping diagnostics.
+- `coverage` counts expectations by outcome and by stage. Each check records
+  `intent`, `mapping`, `capability` and `verification` as `verified`,
+  `unverified` or `not-checked`. A verified observation can prove a violation
+  or a partial result. A failed stage leaves later stages unchecked.
+  Out-of-scope and future expectations skip verification. Counts omit zero
+  entries. `requiredRealizations` counts the underlying realization outcomes
+  before waivers. A total of zero makes no conformance claim.
+- `localSnapshots` preserves the existing metric snapshot for each inventory
+  with a local profile. Architecture findings do not alter local health.
+
+In the [reconciliation tests](../packages/governance/core/rust/tests/reconciliation.rs),
+the engine's direct dependency points to `implementation/method-pack` and
+produces `forbidden-dependency`. A separate reviewed worker mapping with a
+complete negative scan produces `missing-realization`. A missing mapping
+instead yields `traceability-gap`. Missing evidence, unsupported capabilities,
+retrieval errors, stale reports and inconclusive observations remain unverified.
+Only declared expectations are checked. Unmapped inventory records do not
+automatically constitute unexpected implementation or drift.
+
 ## Reading the result and reusing the proof
 
 Invalid compositions retain their existing diagnostics and withhold all
@@ -115,8 +166,9 @@ projects a reviewed Modeling snapshot or structured ADR into an intent inventory
 Hosts supply normative expectations separately. The integration expands
 reviewed mappings, validated metadata, conventions and proposals into qualified
 candidates. Inventory producers retain responsibility for discovery.
-[Reconciliation](https://github.com/anarchitects/anarchitecture-governance/issues/39)
-can consume the selections and versioned outcomes. The public Rust
+`mapping::reconcile` expands these inputs and returns the Core snapshot for
+[native CLI reporting](https://github.com/anarchitects/anarchitecture-governance/issues/83).
+The public Rust
 `architecture::Predicate` and `architecture::Outcome` types provide the
 bounded vocabulary for future rules and assessments. Core needs no external
 model runtime, product-specific logic or profile language.

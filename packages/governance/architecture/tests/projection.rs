@@ -31,6 +31,20 @@ fn generation(inventory: Value) -> Value {
     f
 }
 
+fn reconciled(inventory: Value) -> Value {
+    let f = generation(inventory);
+    let expectations = f["plan"]["expectations"].as_array().unwrap();
+    let report = anarchitects_governance_architecture::mapping::reconcile(
+        &f["environment"],
+        &rules(),
+        expectations,
+    )
+    .unwrap();
+    assert_eq!(report["coverage"]["outcomes"]["satisfied"], 5);
+    assert_eq!(report["coverage"]["verification"]["verified"], 5);
+    report
+}
+
 fn check(f: &Value, rules: &Value) -> Value {
     evaluate(
         &f["environment"],
@@ -55,6 +69,7 @@ fn decision_supplies_approved_intent_to_existing_generation_expectations() {
         project_decision(&source, &review()).unwrap().to_string(),
         inventory.to_string()
     );
+    reconciled(inventory.clone());
     let report = check(&generation(inventory), &rules());
     assert_eq!(report["outcomes"].as_array().unwrap().len(), 5);
     assert_eq!(report["findings"], json!([]));

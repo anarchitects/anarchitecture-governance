@@ -187,7 +187,7 @@ fn validate_real_pack_and_preserve_distinct_views_without_creating_entities() {
     );
     assert_eq!(workspace["relations"][0]["source"]["reference"], "api");
     assert_eq!(inventory["revision"], "design-4");
-    let report = check(&generation(inventory.clone()), &rules());
+    let report = reconciled(inventory.clone());
     assert_eq!(report["outcomes"].as_array().unwrap().len(), 5);
     assert_eq!(report["findings"], json!([]));
     snapshot.model.elements.reverse();
@@ -196,7 +196,7 @@ fn validate_real_pack_and_preserve_distinct_views_without_creating_entities() {
     assert_eq!(inventory.to_string(), reordered.to_string());
     snapshot.model.elements[3].name = "Renamed generator".into();
     let renamed = project(&snapshot, &approval, &mapping, &registry, &[]).unwrap();
-    assert_eq!(report, check(&generation(renamed), &rules()));
+    assert_eq!(report, reconciled(renamed));
 }
 
 #[test]

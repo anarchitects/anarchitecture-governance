@@ -137,7 +137,8 @@ are present. Composition leaves conformance, freshness and approval decisions op
 
 ## Checking architecture expectations (unreleased preview)
 
-The development version adds `architecture::assess` to Rust Core. The
+The development version adds `architecture::assess` for individual checks
+and `architecture::reconcile` for a snapshot of coverage and findings. The
 published 0.0.2 crate supports composition only. Supply a version 1 environment
 and a separate [architecture plan](https://github.com/anarchitects/anarchitecture-governance/blob/main/docs/architecture-contracts.md).
 The plan identifies which links compete for a realization and which approved
@@ -149,25 +150,35 @@ as `generation.json` beside your application's `Cargo.toml`. Use the same
 prerequisites and `serde_json` dependency as the quick start.
 
 ```rust
-use anarchitects_governance_core::architecture::assess;
+use anarchitects_governance_core::architecture::reconcile;
 use serde_json::{Value, json};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let data = std::fs::read("generation.json")?;
     let example: Value = serde_json::from_slice(&data)?;
-    let request = json!({"environment": example["environment"]});
-    let report = assess(&request, &example["plan"])?;
+    let mut request = json!({"environment": example["environment"]});
+    let report = reconcile(&request, &example["plan"])?;
     assert_eq!(report["mappings"][0]["status"], "unverified");
     assert_eq!(report["mappings"][1]["selected"]["id"], "delivery");
     let outcomes = report["outcomes"].as_array().unwrap();
     assert_eq!(outcomes.len(), 5);
     assert!(outcomes.iter().all(|o| o["status"] == "satisfied"));
+    assert_eq!(report["coverage"]["verification"]["verified"], 5);
+
+    // Replace a configured extension with a direct dependency.
+    let implementation = &mut request["environment"]["inventories"][1]["workspace"];
+    implementation["relations"][2]["kind"] = json!("dependency");
+    let changed = reconcile(&request, &example["plan"])?;
+    let finding = &changed["findings"][0];
+    assert_eq!(finding["category"], "forbidden-dependency");
+    assert_eq!(finding["relations"][0]["relationId"], "method-pack");
     Ok(())
 }
 ```
 
 The engine uses a generic contract. Configuring two extension packages leaves
-both dependency restrictions satisfied. A separate inferred mapping remains
+both dependency restrictions satisfied. The direct dependency produces a
+violation linked to the observed edge. A separate inferred mapping remains
 unverified. Check each outcome directly. An empty findings list alone cannot
 establish compliance.
 
