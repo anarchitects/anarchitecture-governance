@@ -12,6 +12,7 @@ import {
 } from '../../packages/governance/core/tests/conformance/replay.ts';
 
 import { verifyCallbackBoundary } from '../../packages/governance/core/tests/conformance/callbacks.mjs';
+import { verifySignalsAndReports } from '../../packages/governance/core/tests/conformance/signals-reports.mjs';
 import { verifyGraphPolicy } from '../../packages/governance/core/tests/conformance/graph-policy.mjs';
 
 const [consumer, platform, arch, version] = process.argv.slice(2);
@@ -58,6 +59,7 @@ const js = await import(
 );
 for (const key of Object.keys(js)) assert.equal(installed[key], js[key], key);
 await verifyGraphPolicy(js, installed);
+await verifySignalsAndReports(js, installed);
 for (const test of cases) await verifyCase(installed, test);
 await verifyCallbackBoundary(
   js,

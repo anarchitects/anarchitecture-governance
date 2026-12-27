@@ -122,18 +122,36 @@ interface TopIssueGroup {
   issue: GovernanceTopIssue;
 }
 
+const reportStages = {
+  filterViolationsForReportType,
+  filterSignalsForReportType,
+  filterMeasurementsForReportType,
+  buildSignalBreakdown,
+  buildMetricBreakdown,
+  buildTopIssues,
+  buildTopSignals,
+};
+
 export function buildGovernanceAssessment(
   input: GovernanceAssessmentInput,
 ): GovernanceAssessment {
-  const filteredViolations = filterViolationsForReportType(
+  return assembleAssessment(input, reportStages);
+}
+
+// Keep shallow copies and caller-owned records identical for both hosts.
+export function assembleAssessment(
+  input: GovernanceAssessmentInput,
+  stages: typeof reportStages,
+): GovernanceAssessment {
+  const filteredViolations = stages.filterViolationsForReportType(
     input.violations,
     input.reportType,
   );
-  const filteredSignals = filterSignalsForReportType(
+  const filteredSignals = stages.filterSignalsForReportType(
     input.signals,
     input.reportType,
   );
-  const filteredMeasurements = filterMeasurementsForReportType(
+  const filteredMeasurements = stages.filterMeasurementsForReportType(
     input.measurements,
     input.reportType,
   );
@@ -150,11 +168,11 @@ export function buildGovernanceAssessment(
     ...(input.scores ? { scores: [...input.scores] } : {}),
     ...(input.scope ? { scope: input.scope } : {}),
     ...(input.perspectives ? { perspectives: [...input.perspectives] } : {}),
-    signalBreakdown: buildSignalBreakdown(filteredSignals),
-    metricBreakdown: buildMetricBreakdown(filteredMeasurements),
-    topIssues: buildTopIssues(filteredSignals),
+    signalBreakdown: stages.buildSignalBreakdown(filteredSignals),
+    metricBreakdown: stages.buildMetricBreakdown(filteredMeasurements),
+    topIssues: stages.buildTopIssues(filteredSignals),
     ...(input.includeTopSignals
-      ? { topSignals: buildTopSignals(filteredSignals) }
+      ? { topSignals: stages.buildTopSignals(filteredSignals) }
       : {}),
     health: input.health,
     recommendations: [...(input.recommendations ?? [])],

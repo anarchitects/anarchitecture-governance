@@ -180,6 +180,9 @@ function finishAssessment(
 }
 
 // Private entry for the Node host. Both implementations dispatch callbacks here.
+export { assembleAssessment } from './assessment.js';
+export { combineSignals, normalizeCreatedAt } from './signal-builders.js';
+
 export const assessmentStages = {
   resolveWorkspace,
   assessPolicy,

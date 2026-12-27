@@ -161,28 +161,36 @@ pub fn metric_breakdown(metrics: &[Value]) -> Value {
     json!({"families": groups})
 }
 
+/// Select report records by position so bindings can return caller-owned objects.
+pub fn report_indices(records: &[Value], report: &str, metric: bool) -> Vec<usize> {
+    let field_name = if metric { "family" } else { "category" };
+    records
+        .iter()
+        .enumerate()
+        .filter(|(_, x)| match report {
+            "boundaries" => field(x, field_name) == if metric { "boundaries" } else { "boundary" },
+            "ownership" => x[field_name] == "ownership",
+            "architecture" => {
+                x[field_name] != "ownership" && (!metric || x[field_name] != "documentation")
+            }
+            _ => true,
+        })
+        .map(|(index, _)| index)
+        .collect()
+}
+
 /// Assemble a report from evaluated inputs, optionally filtering by report type.
 pub fn build_assessment(input: &Value) -> Value {
     let report = field(input, "reportType");
-    let filter = |key: &str, field_name: &str| {
-        let metric = field_name == "family";
-        list(&input[key])
-            .iter()
-            .filter(|x| match report {
-                "boundaries" => {
-                    field(x, field_name) == if metric { "boundaries" } else { "boundary" }
-                }
-                "ownership" => x[field_name] == "ownership",
-                "architecture" => {
-                    x[field_name] != "ownership" && (!metric || x[field_name] != "documentation")
-                }
-                _ => true,
-            })
-            .cloned()
+    let filter = |key: &str| {
+        let records = list(&input[key]);
+        report_indices(records, report, key == "measurements")
+            .into_iter()
+            .map(|index| records[index].clone())
             .collect::<Vec<_>>()
     };
-    let signals = filter("signals", "category");
-    let metrics = filter("measurements", "family");
+    let signals = filter("signals");
+    let metrics = filter("measurements");
     let mut a = pick(input, &["workspace", "profile", "exceptions", "health"]);
     for key in [
         "findings",
@@ -197,7 +205,7 @@ pub fn build_assessment(input: &Value) -> Value {
         }
     }
     a["warnings"] = json!(list(&input["warnings"]));
-    a["violations"] = json!(filter("violations", "category"));
+    a["violations"] = json!(filter("violations"));
     a["recommendations"] = json!(list(&input["recommendations"]));
     a["signalBreakdown"] = signal_breakdown(&signals);
     a["metricBreakdown"] = metric_breakdown(&metrics);
@@ -266,22 +274,44 @@ pub fn assessment_signals(
     workspace: &Value,
     application: &Value,
 ) -> Result<Vec<Value>, EvaluationError> {
+    Ok(indexed_assessment_signals(input, workspace, application)?
+        .into_iter()
+        .map(|(_, signal)| signal)
+        .collect())
+}
+
+/// Pair each selected signal with its source-local index. Graph signals only
+/// carry scalar metadata. Policy and conformance indices refer to active records.
+pub fn indexed_assessment_signals(
+    input: &Value,
+    workspace: &Value,
+    application: &Value,
+) -> Result<Vec<(usize, Value)>, EvaluationError> {
     let normalized = normalize_profile(&input["profile"], &Value::Null)?;
     let violations = list(&application["activePolicyViolations"]);
     let mut snapshot = input["graphSnapshot"].clone();
     if snapshot.is_null() {
         snapshot = graph_snapshot(workspace, &now());
     }
-    let mut signals = graph_signals(
+    let mut signals: Vec<_> = graph_signals(
         &snapshot,
         &normalized["rules"]["domain-boundary"]["options"]["allowedDependencies"],
-    );
-    signals.extend(conformance_signals(&json!({
+    )
+    .into_iter()
+    .enumerate()
+    .collect();
+    signals.extend(indexed_conformance_signals(&json!({
         "extractedAt": snapshot["extractedAt"],
         "findings": application["activeConformanceFindings"]
     })));
-    signals.extend(policy_signals(violations, field(&snapshot, "extractedAt")));
-    Ok(merge_signals(signals))
+    signals.extend(indexed_policy_signals(
+        violations,
+        field(&snapshot, "extractedAt"),
+    ));
+    Ok(selected_indices(&signals, |entry| &entry.1)
+        .into_iter()
+        .map(|i| (signals[i].0, signals[i].1.take()))
+        .collect())
 }
 
 /// Complete the report after incorporating host-provided violations, signals and measurements.

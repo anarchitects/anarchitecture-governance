@@ -9,6 +9,7 @@ import {
   verifyRuntimeSurface,
 } from '../../packages/governance/core/tests/conformance/replay.ts';
 import { verifyCallbackBoundary } from '../../packages/governance/core/tests/conformance/callbacks.mjs';
+import { verifySignalsAndReports } from '../../packages/governance/core/tests/conformance/signals-reports.mjs';
 import { verifyGraphPolicy } from '../../packages/governance/core/tests/conformance/graph-policy.mjs';
 
 const require = createRequire(import.meta.url);
@@ -17,6 +18,7 @@ assert.equal(binding.builtInRulePackId(), core.CORE_BUILT_IN_RULE_PACK_ID);
 
 verifyRuntimeSurface(facade);
 await verifyGraphPolicy(core, facade, binding);
+await verifySignalsAndReports(core, facade, binding);
 for (const entry of cases) await verifyCase(facade, entry);
 assert.equal(
   facade.evaluateBuiltInGovernancePolicies,
