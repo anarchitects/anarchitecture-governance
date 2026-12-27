@@ -18,7 +18,7 @@ def inspect(line, name, version, commit, repository, source):
     required = metadata | {"LICENSE", "NOTICE", "README.md"}
     addon = "bindings/napi/dist/native/governance-core.node"
     required.update({"dist/index.js", "dist/index.d.ts", "host/portable-entry.mjs", addon}
-                    if npm else {"Cargo.lock", "src/lib.rs"})
+                    if npm else {"Cargo.lock", "src/lib.rs", "CHANGELOG.md"})
     files, seen = {}, set()
     with tarfile.open(fileobj=sys.stdin.buffer, mode="r|gz") as archive:
         for member in archive:
@@ -51,16 +51,16 @@ def inspect(line, name, version, commit, repository, source):
             "url": f"git+{repository}.git", "type": "git", "directory": "packages/governance/core"
         }, "Wrong npm repository")
     else:
-        staged = tomllib.loads(source)
-        original = staged["package"]
+        original = tomllib.loads(source)["package"]
         package = tomllib.loads(files["Cargo.toml"])["package"]
-        require(original["publish"] is False and package["publish"] == ["crates-io"]
+        # Cargo records a dirty revision if the checkout is edited for transport.
+        # The registry restriction must already be part of the reviewed commit.
+        require(original["publish"] == package["publish"] == ["crates-io"]
                 and package["repository"] == repository, "Wrong Cargo destination")
         require(json.loads(files[".cargo_vcs_info.json"]) == {
             "git": {"sha1": commit}, "path_in_vcs": "packages/governance/core/rust"
         }, "Wrong or dirty Cargo revision")
-        original["publish"] = ["crates-io"]
-        require(tomllib.loads(files["Cargo.toml.orig"]) == staged, "Unexpected Cargo staging")
+        require(files["Cargo.toml.orig"] == source, "Unexpected Cargo staging")
     for manifest in (original, package):
         require((manifest["name"], manifest["version"]) == (name, version),
                 "Manifest differs from selected package")

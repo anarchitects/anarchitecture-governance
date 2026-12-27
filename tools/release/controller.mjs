@@ -176,7 +176,9 @@ if (import.meta.main) {
       assert.equal(git('status', '--porcelain'), '', 'Clean trusted checkout required');
       return checkSource();
     },
-    manifest: (file) => git('show', 'HEAD:packages/governance/core/' + file),
+    // Preserve the final newline for the exact Cargo.toml.orig comparison.
+    manifest: (file) =>
+      execFileSync('git', ['show', 'HEAD:packages/governance/core/' + file], { encoding: 'utf8' }),
     registry: inspectBaseline,
     controls: (source) => inspectControls(source, undefined, undefined, 'PUBLIC'),
   });

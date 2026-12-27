@@ -1,6 +1,24 @@
 # Governance Core release readiness
 
-**Johan accepted cutover readiness on 24 December 2026.** Follow the [decision boundaries for #6, #8 and #25](core-cutover.md#decision-boundaries). The dated rehearsals below are evidence for their recorded revisions. Reuse them unless a relevant input changes or a fresh check is mandatory. Community retired its Core release route in [#850](https://github.com/anarchitects/anarchitecture-community/pull/850). Governance publication stays disabled.
+**Johan accepted cutover readiness on 24 December 2026.** Follow the [decision boundaries for #6, #8 and #25](core-cutover.md#decision-boundaries). The dated rehearsals below are evidence for their recorded revisions. Reuse them unless a relevant input changes or a fresh check is mandatory. Community retired its Core release route in [#850](https://github.com/anarchitects/anarchitecture-community/pull/850). Governance Core publication stays disabled.
+
+## Rust Core 0.0.2 preparation
+
+[#25](https://github.com/anarchitects/anarchitecture-governance/issues/25) starts with Rust Core. Nx Release selected 0.0.2 from [the integrated changes through #100](https://github.com/anarchitects/anarchitecture-governance/commit/8f4759123ba723141813874d72d019860236a43a). This adds composed assessment subjects and the shared calculations used by the Node binding. The CLI, Runtime and dbt adapter need matching workspace pins. Their versions stay unchanged. The npm 0.4.6 preview is independent. Leave both npm channels alone.
+
+On a clean checkout with the [workspace prerequisites](../README.md#verify-the-workspace), run the following without publishing credentials. Only the last command needs the public Cargo index.
+
+```sh
+export NX_NO_CLOUD=true
+yarn nx run workspace-checks:test-release
+yarn nx run workspace-checks:preview-release
+yarn nx run governance-core-rust:test-cargo-candidate
+python3 tools/release/rehearse.py --check-crates-io
+```
+
+The no-op check uses cutover commit `9efdbf4`. For the prepared Rust crate the preview replays Nx on `8f47591` and checks the resulting version, changelog, lockfile and downstream pins against the committed change. The only additional manifest edits restrict the destination to crates.io and include the changelog. Cargo packages the checkout directly. Editing its manifest after checkout would invalidate the Git evidence.
+
+The consumer check runs both README examples. The locked dry run checks the exact original manifest, clean Git revision and repository path, then compares the entire transport archive with the qualified crate. A local rehearsal proves the procedure for that checkout only. Repeat on the protected merge before release. The [authorization and recovery requirements](#from-rehearsal-to-an-authorized-release) still apply. The host publisher and source review workflow have no Core upload authority.
 
 ## Scope and preflight, 23 December 2026
 
@@ -44,9 +62,9 @@ yarn nx run workspace-checks:qualify-core
 yarn nx run workspace-checks:rehearse-release --skipNxCache
 ```
 
-The history target alone requires a full local Community checkout at the pinned main with all release tags. It reads committed Git objects. The preview uses Governance HEAD and excludes uncommitted changes. Synthetic commits, markers, manifests and changelogs exist only in detached disposable copies without remotes. The workspace retains `release.projects: []`, npm `private: true`, both Cargo `publish = false` flags and no publication target.
+The history target alone requires a full local Community checkout at the pinned main with all release tags. It reads committed Git objects. The preview excludes uncommitted changes. Synthetic commits, markers and version calculations stay in detached disposable copies without remotes. The workspace retains `release.projects: []`, npm `private: true` and no automatic publication target.
 
-Optional public readbacks are `yarn nx run workspace-checks:verify-registries` (npm 11.21.3 with bundled Sigstore and network access) and, after qualification, `python3 tools/release/rehearse.py --check-crates-io`. Cargo requires index access even in publish dry-run mode. It detected the existing version and aborted upload as expected. Neither command needs registry credentials. Treat unavailable metadata, a missing verifier or inconsistent history as inconclusive and stop. Refresh [#4](community-baseline.md#history-and-reset-procedure) and repeat affected checks after any admitted source or registry change.
+Use `yarn nx run workspace-checks:verify-registries` to check the original published history before the first upload. It needs npm 11.21.3 with bundled Sigstore and network access. The Cargo-only dry run above also needs index access. Neither command needs registry credentials. Treat unavailable metadata, a missing verifier or inconsistent history as inconclusive and stop. Refresh [#4](community-baseline.md#history-and-reset-procedure) and repeat affected checks after any admitted source or registry change.
 
 ### Release history and independent versions
 

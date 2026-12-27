@@ -120,7 +120,7 @@ test('Cargo membership agrees with the Nx graph and the Core package contract', 
     metadata.packages.find((p: { name: string }) => p.name === 'anarchitects-governance-core').id,
   ]);
   for (const [name, version] of [
-    ['anarchitects-governance-core', '0.0.1'],
+    ['anarchitects-governance-core', '0.0.2'],
     ['anarchitects-governance-cli', '0.0.2'],
     ['anarchitects-governance-dbt', '0.0.1'],
     ['anarchitects-governance-runtime', '0.0.1'],
@@ -130,12 +130,23 @@ test('Cargo membership agrees with the Nx graph and the Core package contract', 
     const member = metadata.packages.find((p: { name: string }) => p.name === name);
     assert.equal(member.version, version);
     assert.equal(member.license, 'Apache-2.0');
-    assert.deepEqual(member.publish, name === 'anarchitects-governance-cli' ? ['crates-io'] : []);
-    if (name === 'anarchitects-governance-cli' || name === 'anarchitects-governance-runtime') {
+    assert.deepEqual(
+      member.publish,
+      ['anarchitects-governance-cli', 'anarchitects-governance-core'].includes(name)
+        ? ['crates-io']
+        : [],
+    );
+    if (
+      [
+        'anarchitects-governance-cli',
+        'anarchitects-governance-runtime',
+        'anarchitects-governance-dbt',
+      ].includes(name)
+    ) {
       const dependency = member.dependencies.find(
         (dep: { name: string }) => dep.name === 'anarchitects-governance-core',
       );
-      assert.equal(dependency.req, '=0.0.1');
+      assert.equal(dependency.req, '=0.0.2');
       assert.equal(dependency.path, join(workspaceRoot, graph.nodes[rust].data.root));
     }
     if (name !== 'anarchitects-governance-core-napi')

@@ -15,7 +15,7 @@ name = "agov-adapter-dbt"
 path = "src/main.rs"
 
 [dependencies]
-anarchitects-governance-core = { path = "../core/rust", version = "=0.0.1" }
+anarchitects-governance-core = { path = "../core/rust", version = "=0.0.2" }
 chrono = { version = "0.4", default-features = false, features = ["std"] }
 icu_collator = "2"
 serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }

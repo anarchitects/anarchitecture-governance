@@ -19,7 +19,7 @@ with tempfile.TemporaryDirectory(prefix="core-consumer-") as directory:
     consumer = Path(directory)
     with tarfile.open(RUST / "dist/package" / f"{DIRECTORY}.crate") as archive:
         archive.extractall(consumer, filter="data")
-    for file in ("README.md", "LICENSE", "NOTICE"):
+    for file in ("README.md", "CHANGELOG.md", "LICENSE", "NOTICE"):
         if (consumer / DIRECTORY / file).read_bytes() != (RUST / file).read_bytes():
             raise ValueError(f"Stale packaged {file}")
     readme = (consumer / DIRECTORY / "README.md").read_text()
@@ -33,12 +33,15 @@ with tempfile.TemporaryDirectory(prefix="core-consumer-") as directory:
     )
     (consumer / "src").mkdir()
     (consumer / "src/main.rs").write_text(example)
-    output = subprocess.check_output(
-        ["cargo", "run", "--offline", "--quiet"],
-        cwd=consumer,
-        env={**os.environ, "RUSTUP_TOOLCHAIN": PIN, "CARGO_TARGET_DIR": str(consumer / "target")},
-        text=True,
-    )
+    env = {**os.environ, "RUSTUP_TOOLCHAIN": PIN, "CARGO_TARGET_DIR": str(consumer / "target")}
+    command = ["cargo", "run", "--offline", "--quiet"]
+    output = subprocess.check_output(command, cwd=consumer, env=env, text=True)
     if output.strip() != "2 findings":
         raise ValueError(output)
     print(f"{DIRECTORY} README passed with {output.strip()}")
+    fixture = "composed-assessment.json"
+    (consumer / fixture).write_bytes((RUST / "tests/fixtures" / fixture).read_bytes())
+    composition = readme.split("```rust\n")[2].split("```", 1)[0]
+    (consumer / "src/main.rs").write_text(composition)
+    subprocess.run([*command, "--locked"], cwd=consumer, env=env, check=True)
+    print(f"{DIRECTORY} composition example passed with complete and missing evidence")
