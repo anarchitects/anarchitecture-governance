@@ -644,3 +644,6 @@ fn independent_adapter_supplies_evidence_and_cannot_override_the_gate() {
         "agov.cli.adapter_failed"
     );
 }
+
+#[path = "commands/architecture.rs"]
+mod architecture;

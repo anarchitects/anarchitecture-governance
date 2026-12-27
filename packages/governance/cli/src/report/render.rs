@@ -72,6 +72,9 @@ pub fn render(result: &Value, format: &str) -> String {
         if markdown { "# " } else { "" },
         field(result, "command")
     )];
+    if matches!(field(result, "command"), "reconcile" | "explain" | "plan") {
+        return architecture_report(out, result);
+    }
     let data = result.get("assessment").unwrap_or(result);
     let mut summary = vec![];
     let mut add = |name: &str, value: &Value| {
@@ -190,5 +193,155 @@ pub fn render(result: &Value, format: &str) -> String {
             list(&owner["diagnostics"]),
         );
     }
+    out.join("\n")
+}
+
+// Architecture reports include arbitrary producer IDs and references. Escape
+// Markdown link and code syntax in addition to the table's HTML/pipe escaping.
+fn architecture_table(out: &mut Vec<String>, title: &str, keys: &[&str], rows: &[Value]) {
+    let escaped: Vec<Value> = rows
+        .iter()
+        .map(|row| {
+            let mut safe = json!({});
+            for key in keys {
+                let text = cell(&row[key])
+                    .replace('\\', "\\\\")
+                    .replace('[', "\\[")
+                    .replace('`', "\\`");
+                safe[key] = json!(text);
+            }
+            safe
+        })
+        .collect();
+    table(out, true, title, keys, &escaped);
+}
+
+fn architecture_report(mut out: Vec<String>, result: &Value) -> String {
+    let baseline = &result["baseline"];
+    let gate = &result["gate"];
+    let coverage = &result["coverage"];
+    architecture_table(
+        &mut out,
+        "Whole plan",
+        &[
+            "Environment",
+            "As of",
+            "Baseline",
+            "Revision",
+            "Approval",
+            "Rules",
+            "Fail on",
+            "Gate",
+            "Exit",
+        ],
+        &[json!({
+            "Environment":result["environmentId"], "As of":result["asOf"],
+            "Baseline":baseline["id"], "Revision":baseline["revision"], "Approval":baseline["approvalId"],
+            "Rules":result["ruleVersion"], "Fail on":gate["failOn"], "Gate":gate["status"],"Exit":gate["exitCode"]
+        })],
+    );
+    let counts = [
+        "outcomes",
+        "requiredRealizations",
+        "intent",
+        "mapping",
+        "capability",
+        "verification",
+    ]
+    .map(|stage| {
+        let values = coverage[stage]
+            .as_object()
+            .unwrap()
+            .iter()
+            .map(|(key, value)| format!("{key} {value}"))
+            .collect::<Vec<_>>()
+            .join(", ");
+        json!({"Measure":stage, "Counts":values})
+    });
+    architecture_table(&mut out, "Coverage", &["Measure", "Counts"], &counts);
+    architecture_table(
+        &mut out,
+        "Sources",
+        &["workspaceId", "sourceId", "revision", "authority"],
+        list(&result["sources"]),
+    );
+    let mut outcomes = Vec::new();
+    let mut trace = Vec::new();
+    for row in list(&result["outcomes"]) {
+        let e = &row["expectation"];
+        let evidence = &e["evidence"];
+        outcomes.push(
+            json!({"Expectation":e["id"],"Version":e["version"],"Predicate":e["predicate"]["kind"],
+            "Status":row["status"],"Underlying":row["baseStatus"],"Category":row["category"],
+            "Diagnostic":row["diagnostic"],"Reference":e["diagnosticRef"]}),
+        );
+        let mut add = |name: &str, value: &Value| {
+            if !value.is_null() && value.as_array().is_none_or(|a| !a.is_empty()) {
+                trace.push(json!({"Expectation":e["id"],"Field":name,"Value":value}));
+            }
+        };
+        add("Intent", &e["source"]["reference"]);
+        add("Required intent revision", &e["source"]["revision"]);
+        add("Subject", &e["subject"]);
+        add("Target", &e["predicate"]["target"]);
+        add("Mapping", &e["mappingId"]);
+        add("Link", &row["linkId"]);
+        add("Implementation", &row["implementation"]);
+        add("Mapping diagnostics", &row["mappingDiagnostics"]);
+        add("Evidence record", &evidence["reference"]);
+        add("Required producer", &evidence["sourceId"]);
+        add("Required producer revision", &evidence["revision"]);
+        add("Required evidence", &evidence["evidenceId"]);
+        add(
+            "Capability",
+            &json!(format!(
+                "{}@{}",
+                field(evidence, "capabilityId"),
+                field(evidence, "version")
+            )),
+        );
+        add(
+            "Observed revision",
+            &row["observation"]["metadata"]["revision"],
+        );
+        add("Observed at", &row["observation"]["metadata"]["observedAt"]);
+        add("Conclusion", &row["observation"]["metadata"]["conclusion"]);
+        add("Relations", &row["relations"]);
+        add("Gaps", &row["coverageGaps"]);
+        add("Waiver", &e["waiver"]);
+        if result["command"] != "plan" {
+            add("Review suggestion", &row["hint"]);
+        }
+    }
+    architecture_table(
+        &mut out,
+        "Outcomes",
+        &[
+            "Expectation",
+            "Version",
+            "Predicate",
+            "Status",
+            "Underlying",
+            "Category",
+            "Diagnostic",
+            "Reference",
+        ],
+        &outcomes,
+    );
+    if result["command"] == "plan" {
+        out.push("\nSuggestions only. No actions were executed.".into());
+        architecture_table(
+            &mut out,
+            "Recommendations",
+            &["diagnosticRef", "suggestion"],
+            list(&result["recommendations"]),
+        );
+    }
+    architecture_table(
+        &mut out,
+        "Trace",
+        &["Expectation", "Field", "Value"],
+        &trace,
+    );
     out.join("\n")
 }

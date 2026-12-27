@@ -1,5 +1,5 @@
 use crate::{Error, Result, validate};
-use anarchitects_governance_core::composition;
+use anarchitects_governance_core::{architecture, composition};
 use serde_json::{Value, json};
 
 /// Assess one workspace or one version 1 environment with Core's built-in policy.
@@ -20,19 +20,7 @@ pub fn assess_subject(mut request: Value) -> Result<Value> {
         if fields.len() != 1 {
             return Err(invalid());
         }
-        let environment = &mut request["environment"];
-        if environment.get("profile").is_some() {
-            return Err(Error::new(
-                "invalid_config",
-                "Select profiles on individual inventories.",
-            ));
-        }
-        if let Some(inventories) = environment
-            .get_mut("inventories")
-            .and_then(Value::as_array_mut)
-        {
-            validate_inventories(inventories)?;
-        }
+        validate_environment(&mut request["environment"])?;
     } else {
         match (
             fields.get("workspace"),
@@ -49,6 +37,32 @@ pub fn assess_subject(mut request: Value) -> Result<Value> {
     }
     composition::assess_subject(&request)
         .map_err(|error| Error::new("invalid_config", error.to_string()))
+}
+
+/// Apply the same inventory profile checks as [`assess_subject`] before
+/// reconciling a resolved environment with a Core architecture plan.
+pub fn reconcile_environment(mut environment: Value, plan: &Value) -> Result<Value> {
+    validate_environment(&mut environment)?;
+    let mut request = json!({});
+    request["environment"] = environment;
+    architecture::reconcile(&request, plan)
+        .map_err(|error| Error::new("invalid_config", error.to_string()))
+}
+
+fn validate_environment(environment: &mut Value) -> Result<()> {
+    if environment.get("profile").is_some() {
+        return Err(Error::new(
+            "invalid_config",
+            "Select profiles on individual inventories.",
+        ));
+    }
+    if let Some(inventories) = environment
+        .get_mut("inventories")
+        .and_then(Value::as_array_mut)
+    {
+        validate_inventories(inventories)?;
+    }
+    Ok(())
 }
 
 fn validate_inventories(inventories: &mut [Value]) -> Result<()> {

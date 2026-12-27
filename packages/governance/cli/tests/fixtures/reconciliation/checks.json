@@ -1,0 +1,39 @@
+{
+  "id": "checks",
+  "name": "checks",
+  "root": "checks",
+  "nodes": [
+    {
+      "id": "run",
+      "name": "Independent checks",
+      "kind": "observation",
+      "tags": [],
+      "metadata": {},
+      "evidence": [
+        {
+          "id": "scan",
+          "type": "implementation-scan",
+          "metadata": {
+            "environmentId": "generation",
+            "subject": {
+              "workspaceId": "implementation",
+              "nodeId": "engine"
+            },
+            "revision": "build-9",
+            "status": "complete",
+            "present": true,
+            "completeRelations": ["dependency", "exposes"]
+          }
+        }
+      ]
+    }
+  ],
+  "relations": [],
+  "capabilities": [
+    {
+      "id": "inventory",
+      "version": "1",
+      "producer": "observer"
+    }
+  ]
+}

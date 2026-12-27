@@ -116,6 +116,37 @@ gives `unverified` and does not change the policy exit. A local error exits
 `diagnostics` and exit 2. A missing file exits 3 with error JSON on stderr.
 Coverage alone cannot establish architecture conformance.
 
+## Reconcile architecture intent (unreleased)
+
+Use the development executable for these commands. The crates.io release
+0.0.2 does not include them. From the repository root, try the
+[generation fixture](https://github.com/anarchitects/anarchitecture-governance/tree/main/packages/governance/cli/tests/fixtures/reconciliation)
+with Cargo alone.
+
+```sh
+cargo build --locked -p anarchitects-governance-cli
+agov=./target/debug/agov
+inputs=packages/governance/cli/tests/fixtures/reconciliation
+set -- --environment "$inputs/environment.json" --plan "$inputs/plan.json"
+"$agov" reconcile "$@"
+"$agov" explain "$@" --expectation method-boundary --format markdown
+"$agov" plan "$@" --fail-on none
+```
+
+Expect two satisfied checks and no recommendations. In a copy of the
+fixture, change the `method-pack` relation in `implementation.json` from
+`configured-extension` to `dependency`. Reconciliation now exits 1.
+The explanation identifies the edge, and the advisory plan exits 0 with
+a review suggestion. No command applies a change.
+
+All three read the same explicit manifest and approved plan. They accept
+`--format json` (default) or `--format markdown` and optional `--output`.
+The default `--fail-on both` gates proven violations (1) and incomplete
+verification (4). Select `violation`, `unverified` or `none` independently
+of the report format. Configuration errors (2) and source failures (3)
+always fail. A passing gate alone cannot establish compliance.
+See the [plan, report and Nx examples](https://github.com/anarchitects/anarchitecture-governance/blob/main/docs/architecture-contracts.md#native-cli-workflow).
+
 ## Command reference
 
 Use `agov --help` or `agov <command> --help`. Every released command accepts

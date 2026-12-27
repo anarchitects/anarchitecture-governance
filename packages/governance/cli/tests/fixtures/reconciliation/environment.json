@@ -1,0 +1,67 @@
+{
+  "version": 1,
+  "id": "generation",
+  "asOf": "2026-01-02T00:00:00Z",
+  "links": [
+    {
+      "id": "delivery",
+      "kind": "implemented-by",
+      "sourceId": "review",
+      "revision": "decision-2",
+      "authority": "authoritative",
+      "from": {
+        "workspaceId": "intent",
+        "nodeId": "generate"
+      },
+      "to": {
+        "workspaceId": "implementation",
+        "nodeId": "engine"
+      },
+      "qualification": {
+        "method": "explicit",
+        "reviewState": "approved",
+        "reviewId": "review-2",
+        "algorithmVersion": "1",
+        "confidence": 1,
+        "sourceRevision": "design-4",
+        "targetRevision": "build-9",
+        "versionRange": {
+          "min": 2,
+          "before": 4
+        }
+      }
+    }
+  ],
+  "requirements": [
+    {
+      "id": "scan",
+      "reference": {
+        "workspaceId": "checks",
+        "nodeId": "run"
+      },
+      "capabilityId": "inventory",
+      "version": "1",
+      "evidenceId": "scan"
+    }
+  ],
+  "sources": [
+    {
+      "sourceId": "design",
+      "revision": "design-4",
+      "authority": "intended",
+      "path": "intent.json"
+    },
+    {
+      "sourceId": "inventory",
+      "revision": "build-9",
+      "authority": "discovered",
+      "path": "implementation.json"
+    },
+    {
+      "sourceId": "observer",
+      "revision": "run-12",
+      "authority": "discovered",
+      "path": "checks.json"
+    }
+  ]
+}

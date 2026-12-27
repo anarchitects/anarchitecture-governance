@@ -1,0 +1,95 @@
+{
+  "baseline": {
+    "id": "engine-policy",
+    "revision": "policy-3",
+    "approvalId": "review-7",
+    "environmentId": "generation",
+    "ruleVersion": "1"
+  },
+  "version": 1,
+  "mappings": [
+    {
+      "id": "generator",
+      "from": {
+        "workspaceId": "intent",
+        "nodeId": "generate"
+      },
+      "targetWorkspaceId": "implementation",
+      "candidateIds": ["delivery"]
+    }
+  ],
+  "expectations": [
+    {
+      "id": "realize",
+      "version": "1.2",
+      "source": {
+        "sourceId": "design",
+        "revision": "design-4",
+        "reference": "ADR-7"
+      },
+      "subject": {
+        "workspaceId": "intent",
+        "nodeId": "generate"
+      },
+      "mappingId": "generator",
+      "environmentId": "generation",
+      "targetWorkspaceId": "implementation",
+      "authority": "authoritative",
+      "approvalState": "approved",
+      "predicate": {
+        "kind": "required-realization"
+      },
+      "evidence": {
+        "reference": {
+          "workspaceId": "checks",
+          "nodeId": "run"
+        },
+        "capabilityId": "inventory",
+        "version": "1",
+        "evidenceId": "scan",
+        "requirementId": "scan",
+        "sourceId": "observer",
+        "revision": "run-12"
+      },
+      "diagnosticRef": "architecture/realize"
+    },
+    {
+      "id": "method-boundary",
+      "version": "1.2",
+      "source": {
+        "sourceId": "design",
+        "revision": "design-4",
+        "reference": "ADR-7"
+      },
+      "subject": {
+        "workspaceId": "intent",
+        "nodeId": "generate"
+      },
+      "mappingId": "generator",
+      "environmentId": "generation",
+      "targetWorkspaceId": "implementation",
+      "authority": "authoritative",
+      "approvalState": "approved",
+      "predicate": {
+        "kind": "forbidden-dependency",
+        "target": {
+          "workspaceId": "implementation",
+          "nodeId": "method"
+        }
+      },
+      "evidence": {
+        "reference": {
+          "workspaceId": "checks",
+          "nodeId": "run"
+        },
+        "capabilityId": "inventory",
+        "version": "1",
+        "evidenceId": "scan",
+        "requirementId": "scan",
+        "sourceId": "observer",
+        "revision": "run-12"
+      },
+      "diagnosticRef": "architecture/method-boundary"
+    }
+  ]
+}

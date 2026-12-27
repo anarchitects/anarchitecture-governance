@@ -1,0 +1,72 @@
+{
+  "id": "implementation",
+  "name": "implementation",
+  "root": "implementation",
+  "nodes": [
+    {
+      "id": "engine",
+      "name": "Reusable generation engine",
+      "kind": "component",
+      "tags": [],
+      "metadata": {
+        "version": 3
+      }
+    },
+    {
+      "id": "extension",
+      "name": "Generic extension contract",
+      "kind": "interface",
+      "tags": [],
+      "metadata": {}
+    },
+    {
+      "id": "method",
+      "name": "Independent Method Realization Pack",
+      "kind": "package",
+      "tags": [],
+      "metadata": {
+        "supplier": "method-provider"
+      }
+    },
+    {
+      "id": "target",
+      "name": "Independent Target Pack",
+      "kind": "package",
+      "tags": [],
+      "metadata": {
+        "supplier": "target-provider"
+      }
+    }
+  ],
+  "relations": [
+    {
+      "id": "contract",
+      "kind": "dependency",
+      "sourceNodeId": "engine",
+      "targetNodeId": "extension",
+      "metadata": {}
+    },
+    {
+      "id": "api",
+      "kind": "exposes",
+      "sourceNodeId": "engine",
+      "targetNodeId": "extension",
+      "metadata": {}
+    },
+    {
+      "id": "method-pack",
+      "kind": "configured-extension",
+      "sourceNodeId": "engine",
+      "targetNodeId": "method",
+      "metadata": {}
+    },
+    {
+      "id": "target-pack",
+      "kind": "configured-extension",
+      "sourceNodeId": "engine",
+      "targetNodeId": "target",
+      "metadata": {}
+    }
+  ],
+  "capabilities": []
+}

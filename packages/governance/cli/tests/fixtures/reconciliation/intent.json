@@ -1,0 +1,16 @@
+{
+  "id": "intent",
+  "name": "intent",
+  "root": "intent",
+  "nodes": [
+    {
+      "id": "generate",
+      "name": "Extensible generation",
+      "kind": "capability",
+      "tags": [],
+      "metadata": {}
+    }
+  ],
+  "relations": [],
+  "capabilities": []
+}

@@ -8,7 +8,7 @@ fn invalid(message: impl Into<String>) -> Failure {
     Failure::new(2, "invalid_config", message)
 }
 
-fn load(path: &Path) -> Result<Value> {
+pub fn load(path: &Path) -> Result<Value> {
     let data = fs::read(path).map_err(|error| {
         Failure::new(3, "environment_load_failed", error.to_string())
             .details(json!({"filePath": path}))
