@@ -97,7 +97,8 @@ jobs:
           # The CLI preview uses unreleased APIs. Scope overrides to this extracted
           # test copy until the CLI pins published versions with composition (#91).
           temp=$(cd "$RUNNER_TEMP" && pwd)
-          cargo package --locked -p anarchitects-governance-cli --no-verify
+          # Include the exact Core pin in Cargo's local package index before publication.
+          cargo package --locked --no-verify -p anarchitects-governance-core -p anarchitects-governance-cli
           crate=$(basename target/package/anarchitects-governance-cli-*.crate .crate)
           tar -xzf "target/package/$crate.crate" -C "$temp"
           (

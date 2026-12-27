@@ -34,6 +34,9 @@ commits.set(
   commits.get('772a07cad31533affeacd9c4d74bf13e3ddb1c55'),
 );
 const anchor = comparison.commit;
+// The no-op belongs to the accepted cutover. Later feature commits must count.
+const cutover = '9efdbf4a27a2eb814180803bdd9b1dacafd95000';
+const cargoInput = '8f4759123ba723141813874d72d019860236a43a';
 const expected = { [core]: baseline.npm.manifestVersion, [rust]: baseline.cargo.manifestVersion };
 const notesHash = 'e0e28163b77b1a777a23f95bb7c3e0dd0e25356044a43e5044e5e417c20b8e60';
 
@@ -159,13 +162,25 @@ function verifySources({ git, work, preview }) {
   console.log('Original tag objects, mapped Core trees and 0.4.5 changelog verified');
 }
 
-function checkDestination({ work, git, preview }, scenario) {
+function checkDestination({ work, git, preview }, scenario, projects = [core, rust]) {
   const { commit: head } = checkSource(git);
-  console.log('Governance', head, scenario?.message ?? 'current history');
   const tip = commits.get(baseline.tags[core + '@' + expected[core]].commit);
   git('merge-base', '--is-ancestor', tip, anchor);
   assert.equal(git('rev-parse', tip + ':' + root), baseline.source.paths[root]);
-  git('switch', '--detach', '--quiet', scenario ? anchor : head);
+  // Replay the prepared crate from its pre-bump history. The pending version
+  // has no release tag and cannot serve as its own comparison point.
+  const manifest = root + '/rust/Cargo.toml';
+  const prepared =
+    !scenario &&
+    projects.includes(rust) &&
+    !git('show', head + ':' + manifest).includes('\nversion = "' + expected[rust] + '"\n');
+  if (prepared) {
+    git('diff', '--exit-code', cargoInput, head, '--', root + '/rust/src', 'Cargo.toml');
+  }
+  const revision = scenario?.revision ?? (scenario ? anchor : prepared ? cargoInput : head);
+  console.log('Governance', revision, scenario?.message ?? 'current history');
+  git('merge-base', '--is-ancestor', revision, head);
+  git('switch', '--detach', '--quiet', revision);
   installTools(work);
   for (const [project, version] of Object.entries(expected)) {
     const tag = project + '@' + version;
@@ -174,7 +189,7 @@ function checkDestination({ work, git, preview }, scenario) {
     // These local markers are never pushed or presented as original signed tags.
     git('tag', tag, anchor);
   }
-  if (scenario) {
+  if (scenario?.project) {
     const path = root + (scenario.project === core ? '/src/index.ts' : '/rust/src/lib.rs');
     appendFileSync(join(work, path), '\n// Disposable version probe\n');
     git(
@@ -190,9 +205,38 @@ function checkDestination({ work, git, preview }, scenario) {
       path,
     );
   }
-  for (const project of [core, rust]) {
+  for (const project of projects) {
     const result = preview(project);
     assert.equal(result.currentVersion, expected[project]);
+    if (prepared) {
+      assert.ok(result.newVersion);
+      // Allow TOML formatting changes here. Archive intake separately checks
+      // Cargo.toml.orig byte for byte against the committed manifest.
+      const parse = (input) =>
+        JSON.parse(
+          execFileSync(
+            'python3',
+            [
+              '-I',
+              '-c',
+              'import json, sys, tomllib; print(json.dumps(tomllib.loads(sys.stdin.read())))',
+            ],
+            { input, encoding: 'utf8' },
+          ),
+        );
+      const reviewed = parse(read(join(work, manifest)));
+      assert.equal(reviewed.package.publish, false);
+      reviewed.package.publish = ['crates-io'];
+      reviewed.package.include.splice(2, 0, 'CHANGELOG.md');
+      assert.deepEqual(parse(git('show', head + ':' + manifest)), reviewed);
+      for (const path of [
+        'Cargo.lock',
+        root + '/rust/CHANGELOG.md',
+        ...['cli', 'dbt', 'runtime'].map((name) => 'packages/governance/' + name + '/Cargo.toml'),
+      ]) {
+        assert.equal(read(join(work, path)).trim(), git('show', head + ':' + path), path);
+      }
+    }
     if (scenario) {
       assert.equal(result.newVersion, scenario[project] ?? null);
       if (scenario.project === project && result.newVersion)
@@ -211,7 +255,9 @@ switch (process.argv[2]) {
     isolated(process.env.COMMUNITY_REPO || '../anarchitecture-community', verifySources);
     break;
   case 'test':
-    isolated('.', checkDestination);
+    isolated('.', (copy) =>
+      checkDestination(copy, { revision: cutover, message: 'cutover no-op' }),
+    );
     for (const scenario of [
       { project: rust, message: 'build: version probe' },
       { project: core, message: 'feat(governance-core): version probe', [core]: '0.4.6' },
@@ -227,7 +273,8 @@ switch (process.argv[2]) {
     break;
   case 'unchanged':
   case 'preview':
-    isolated('.', checkDestination);
+    for (const project of [core, rust])
+      isolated('.', (copy) => checkDestination(copy, undefined, [project]));
     break;
   default:
     throw new Error('Expected source, test, unchanged or preview');

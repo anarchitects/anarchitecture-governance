@@ -6,6 +6,10 @@ and builds signals, measurements, health, assessments, snapshots and AI handoffs
 
 ## Quick start
 
+This guide covers 0.0.2. If [crates.io](https://crates.io/crates/anarchitects-governance-core/versions)
+still lists only 0.0.1, use `=0.0.1` for the single-workspace example.
+The composition example requires 0.0.2.
+
 Use Rust and Cargo 1.100.1 with edition 2024. The example was tested on
 macOS ARM64. This is a Rust library with no Node or Nx requirement.
 Run `cargo new governance-example`, then `cd governance-example`. Replace
@@ -14,7 +18,7 @@ The example uses `serde_json` to construct the adapter input.
 
 ```toml
 [dependencies]
-anarchitects-governance-core = "=0.0.1"
+anarchitects-governance-core = "=0.0.2"
 serde_json = "1"
 ```
 
@@ -79,14 +83,14 @@ measurement metadata when evaluating missing evidence. The `snapshot` module
 builds and compares metric snapshots. The `handoff` module scopes root-cause,
 drift and scorecard requests and packages caller-supplied analysis.
 
-See the [crate API](https://docs.rs/anarchitects-governance-core/0.0.1/anarchitects_governance_core/).
+See the [crate API](https://docs.rs/anarchitects-governance-core/0.0.2/anarchitects_governance_core/).
 The library operates on supplied data. Your host discovers workspaces and
 runs extension callbacks.
 
-## Choosing an assessment subject in the development checkout
+## Choosing an assessment subject
 
-The new Rust `composition::assess_subject` entry point is unreleased. The
-published quick start above continues to use `assessment_artifacts`.
+Version 0.0.2 adds `composition::assess_subject` for assessments across
+independent inventories. The single-workspace quick start above still works.
 
 For one workspace, pass your existing request with `workspace` or
 `workspaceAdapterResult`. Both functions return the same artifacts and errors.
@@ -101,12 +105,11 @@ it a version of 1, an ID, an explicit RFC 3339 `asOf` timestamp and three arrays
 - Each entry in `requirements` carries an ID, a qualified `reference`,
   `capabilityId`, optional exact capability `version` and `evidenceId`.
 
-For a version that includes `composition`, save the
+Save the
 [synthetic inventory example](https://raw.githubusercontent.com/anarchitects/anarchitecture-governance/7789ff76b2efff0bd6b140b87ed8a35b2a51dfeb/packages/governance/core/rust/tests/fixtures/composed-assessment.json)
 as `composed-assessment.json` beside your application's `Cargo.toml`.
 Use the program below in place of the quick start and run `cargo run`
 from that directory. The assertions check both complete and missing evidence.
-This example cannot run against the published 0.0.1 API.
 
 ```rust
 use anarchitects_governance_core::composition::assess_subject;

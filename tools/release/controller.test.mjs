@@ -21,10 +21,7 @@ const ci = {
 };
 const npm = JSON.parse(readFileSync('packages/governance/core/package.json'));
 npm.version = '0.4.6';
-const cargo = readFileSync('packages/governance/core/rust/Cargo.toml', 'utf8').replace(
-  'version = "0.0.1"',
-  'version = "0.0.2"',
-);
+const cargo = readFileSync('packages/governance/core/rust/Cargo.toml', 'utf8');
 
 function pack(prefix, files) {
   return execFileSync(
@@ -96,8 +93,9 @@ version = "0.0.2"
 license = "Apache-2.0"
 repository = "https://github.com/${repository}"
 publish = ["crates-io"]`,
-      'Cargo.toml.orig': cargo.replace('publish = false', 'publish = ["crates-io"]'),
+      'Cargo.toml.orig': cargo,
       'src/lib.rs': 'rust',
+      'CHANGELOG.md': '## 0.0.2',
       'Cargo.lock': 'lock',
       '.cargo_vcs_info.json': JSON.stringify({
         git: { sha1: source.commit },
@@ -240,13 +238,33 @@ test('stale controls, moved checkouts and inconclusive registry results block in
   await assert.rejects(f.inspect(), /Checkout moved/);
 });
 
+test('rejects a crates.io archive staged from a private or unrestricted source', async (t) => {
+  const f = fixture(t, ['cargo']);
+  for (const destination of ['false', 'true', '["other"]']) {
+    const manifest = cargo.replace('["crates-io"]', destination);
+    f.context.manifest = () => manifest;
+    await assert.rejects(f.inspect(), /Wrong Cargo destination/);
+  }
+});
+
 test('rejects signed archives with missing VCS evidence, unexpected staging or unsafe paths', async (t) => {
   const f = fixture(t);
   const manifest = JSON.parse(f.contents.npm['package.json']);
   for (const [line, changes] of [
     ['cargo', { '.cargo_vcs_info.json': undefined }],
+    ['cargo', { 'CHANGELOG.md': undefined }],
     ['cargo', { '.cargo_vcs_info.json': '{"git":{"dirty":true}}' }],
-    ['cargo', { 'Cargo.toml.orig': cargo }],
+    ['cargo', { 'Cargo.toml.orig': cargo + '\n' }],
+    ['cargo', { 'Cargo.toml': f.contents.cargo['Cargo.toml'].replace('["crates-io"]', 'true') }],
+    [
+      'cargo',
+      {
+        '.cargo_vcs_info.json': JSON.stringify({
+          git: { sha1: source.commit, dirty: true },
+          path_in_vcs: 'packages/governance/core/rust',
+        }),
+      },
+    ],
     [
       'cargo',
       {

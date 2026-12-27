@@ -1,4 +1,4 @@
-"""Rehearse the two publisher clients using private, non-release artifacts."""
+"""Rehearse publisher clients without upload credentials or publication."""
 
 import base64
 import hashlib
@@ -38,7 +38,7 @@ def evidence(name, version, archive, repacked, paths):
             for label, file in (("inputIntegrity", archive), ("repackIntegrity", repacked)):
                 digest = hashlib.sha512(file.read_bytes()).digest()
                 result[label] = "sha512-" + base64.b64encode(digest).decode()
-        elif changed != {".cargo_vcs_info.json", "Cargo.toml", "Cargo.toml.orig"}:
+        elif changed:
             raise ValueError("Unexpected Cargo staging delta")
         result.update(files=before, staging={path: after.get(path) for path in sorted(changed)})
     return result
@@ -114,52 +114,44 @@ def npm(work, env):
 
 
 def cargo(work, env):
-    package = tomllib.loads((CORE / "rust/Cargo.toml").read_text())["package"]
+    revision = git("rev-parse", "HEAD")
+    if git("status", "--porcelain"):
+        raise ValueError("Cargo transport requires a clean checkout")
+    manifest = subprocess.check_output(
+        ["git", "show", "HEAD:packages/governance/core/rust/Cargo.toml"], cwd=ROOT
+    ).decode()
+    package = tomllib.loads(manifest)["package"]
     name, version = package["name"], package["version"]
+    if name != "anarchitects-governance-core" or package["publish"] != ["crates-io"]:
+        raise ValueError("Expected the reviewed crates.io-only Core manifest")
     archive = CORE / f"rust/dist/package/{name}-{version}.crate"
-    crate = work / f"{name}-{version}"
-    paths = unpack(archive, work, crate.name)
-    if sys.argv[1:] == ["--inventory"]:
-        vcs = json.loads((crate / ".cargo_vcs_info.json").read_text())
-        if vcs != {"git": {"sha1": git("rev-parse", "HEAD")}, "path_in_vcs": "packages/governance/core/rust"}:
-            raise ValueError("Expected clean Cargo source at HEAD")
-    manifest = crate / "Cargo.toml"
-    original = manifest.read_text()
-    meta = tomllib.loads(original)["package"]
-    if (meta["name"], meta["version"], meta["publish"], meta["repository"]) != (
-        "anarchitects-governance-core", version, False, REPO
-    ):
-        raise ValueError("Expected private semantic crate with the destination identity")
-    manifest.write_text(original.replace("publish = false", 'publish = ["crates-io"]'))
-    # Only the dependency cache is shared. No credentials, config or build wrappers.
+    approved = archive.read_bytes()
+    subprocess.run([sys.executable, "-I", str(ROOT / "tools/release/inspect-archive.py"),
+                    "cargo", name, version, revision, REPO, manifest], input=approved, check=True)
+
+    # Work outside the checkout with an empty Cargo home. Only reuse downloaded
+    # dependencies. The committed manifest and Git metadata must survive transport.
     home = work / "cargo"
     home.mkdir()
     registry = Path(os.environ.get("CARGO_HOME", Path.home() / ".cargo")) / "registry"
     (home / "registry").symlink_to(registry.resolve(), target_is_directory=True)
-    env.update(CARGO_HOME=str(home), CARGO_NET_OFFLINE="true",
+    env.update(CARGO_HOME=str(home), CARGO_TARGET_DIR=str(work / "target"),
                RUSTUP_HOME=os.environ.get("RUSTUP_HOME", str(Path.home() / ".rustup")),
                RUSTUP_TOOLCHAIN=tomllib.loads((ROOT / "rust-toolchain.toml").read_text())["toolchain"]["channel"])
-    subprocess.run(["cargo", "package", "--frozen", "--registry", "crates-io"],
-                   cwd=crate, env=env, check=True)
-    repacked = crate / "target/package" / archive.name
-    if paths - {".cargo_vcs_info.json"} != unpack(repacked, work / "check", crate.name):
-        raise ValueError("Staging changed crate contents")
-    with tarfile.open(repacked) as files:
-        staged = tomllib.loads(files.extractfile(f"{crate.name}/Cargo.toml").read().decode())
-        if staged != tomllib.loads(manifest.read_text()) or staged["package"]["publish"] != ["crates-io"]:
-            raise ValueError("Staging changed Cargo metadata")
-        for path in ["README.md", "LICENSE", "NOTICE", "Cargo.lock", *(
-            p.relative_to(crate).as_posix() for p in (crate / "src").rglob("*.rs")
-        )]:
-            if files.extractfile(f"{crate.name}/{path}").read() != (crate / path).read_bytes():
-                raise ValueError(f"Staging changed {path}")
-    record = evidence(name, version, archive, repacked, paths)
-    # The publish client needs the index and can discard its scratch archive.
-    if sys.argv[1:] == ["--check-crates-io"]:
-        env.pop("CARGO_NET_OFFLINE")
-        subprocess.run(["cargo", "publish", "--dry-run", "--locked", "--registry", "crates-io"],
-                       cwd=crate, env=env, check=True)
-    return record
+    options = ["--manifest-path", str(ROOT / "Cargo.toml"), "-p", name, "--registry", "crates-io"]
+    output = work / "target/package"
+    if "--check-crates-io" in sys.argv[1:]:
+        subprocess.run(["cargo", "publish", "--locked", "--dry-run", *options],
+                       cwd=work, env=env, check=True)
+        output /= "tmp-crate"
+    else:
+        subprocess.run(["cargo", "package", "--frozen", *options], cwd=work, env=env, check=True)
+    repacked = output / archive.name
+    if repacked.read_bytes() != approved or archive.read_bytes() != approved:
+        raise ValueError("Cargo transport changed the reviewed archive")
+    if git("rev-parse", "HEAD") != revision or git("status", "--porcelain"):
+        raise ValueError("Checkout changed during Cargo rehearsal")
+    return evidence(name, version, archive, repacked, inventory(archive))
 
 
 def git(*args):
@@ -172,7 +164,7 @@ if sys.argv[1:] not in ([], ["--check-crates-io"], ["--inventory"]):
 with tempfile.TemporaryDirectory(prefix="core-dry-run-") as directory:
     scratch = Path(directory).resolve()
     units = []
-    for runner in (npm, cargo):
+    for runner in ((cargo,) if sys.argv[1:] == ["--check-crates-io"] else (npm, cargo)):
         work = scratch / runner.__name__
         work.mkdir()
         units.append(runner(work, {"HOME": str(scratch), "PATH": os.environ["PATH"], "TMPDIR": str(scratch)}))
