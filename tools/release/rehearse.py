@@ -29,7 +29,7 @@ def inventory(archive):
 def evidence(name, version, archive, repacked, paths):
     result = {"name": name, "version": version, "privateInput": sha(archive),
               "rehearsalPack": sha(repacked), "filesInPrivateInput": len(paths)}
-    if sys.argv[1:] == ["--inventory"]:
+    if sys.argv[1:] == ["--inventory"] or sys.argv[1:2] == ["--npm"]:
         before, after = inventory(archive), inventory(repacked)
         changed = {path for path in before.keys() | after.keys() if before.get(path) != after.get(path)}
         if archive.suffix == ".tgz":
@@ -56,20 +56,9 @@ def unpack(archive, destination, prefix):
         return {name.split("/", 1)[1] for name in names}
 
 
-def npm(work, env):
-    version = json.loads((CORE / "package.json").read_text())["version"]
-    archive = ROOT / f"dist/governance-core-portable/anarchitects-governance-core-{version}.tgz"
-    paths = unpack(archive, work, "package")
-    manifest = work / "package/package.json"
-    pkg = json.loads(manifest.read_text())
-    if (pkg["name"] != "@anarchitects/governance-core" or pkg["version"] != version
-            or pkg.pop("private") is not True or "publishConfig" in pkg or "scripts" in pkg
-            or pkg["repository"]["url"] != f"git+{REPO}.git"):
-        raise ValueError("Expected private portable archive with the destination identity")
-    manifest.write_text(json.dumps(pkg, indent=2) + "\n")
+def npm_workspace(work, project):
     # Keep target configuration outside the payload. This local workspace contains
-    # only the standard publisher and uses an invalid registry plus forced dry run.
-    project = "governance-core"
+    # only the pinned standard publisher. Never load the candidate as an Nx plugin.
     (work / "package.json").write_text(json.dumps({"name": "rehearsal", "private": True}))
     (work / "nx.json").write_text(json.dumps({"release": {"projects": [project]}}))
     (work / "project.json").write_text(json.dumps({
@@ -79,6 +68,32 @@ def npm(work, env):
         }}
     }))
     (work / "node_modules").symlink_to(ROOT / "node_modules", target_is_directory=True)
+
+
+def npm(work, env):
+    version = json.loads((CORE / "package.json").read_text())["version"]
+    archive = ROOT / f"dist/governance-core-portable/anarchitects-governance-core-{version}.tgz"
+    return stage_npm(work, env, "core", CORE, version, archive)
+
+
+def stage_npm(work, env, unit, source, version, archive):
+    project = "governance-" + unit
+    paths = unpack(archive, work, "package")
+    manifest = work / "package/package.json"
+    pkg = json.loads(manifest.read_text())
+    if (pkg["name"] != "@anarchitects/" + project or pkg["version"] != version
+            or pkg.pop("private") is not True or "publishConfig" in pkg or "scripts" in pkg
+            or pkg["repository"]["url"] != f"git+{REPO}.git"):
+        raise ValueError("Expected private npm archive with the destination identity")
+    if unit == "cli":
+        pkg.pop("nx")
+    for name in ("README.md", "LICENSE", "NOTICE"):
+        actual = (manifest.parent / name).read_bytes()
+        expected = (source / name).read_bytes()
+        if actual != expected and not (unit == "core" and name == "NOTICE" and actual.startswith(expected)):
+            raise ValueError(f"Unexpected {name} in {project}")
+    manifest.write_text(json.dumps(pkg, indent=2) + "\n")
+    npm_workspace(work, project)
     env.update(NX_DAEMON="false", NX_ISOLATE_PLUGINS="false", NX_ANALYTICS="false",
                NX_NO_CLOUD="true", NX_DRY_RUN="true", NX_WORKSPACE_ROOT_PATH=str(work),
                npm_config_offline="true", npm_config_ignore_scripts="true",
@@ -109,7 +124,7 @@ def npm(work, env):
             raise ValueError(f"Staging changed {path}")
     if json.loads(manifest.read_text()) != pkg:
         raise ValueError("Staging changed npm metadata")
-    print("Nx npm dry run passed on an isolated next channel (provenance requested, no attestation)", file=sys.stderr)
+    print(f"{project} Nx npm dry run passed on an isolated next channel (provenance requested, no attestation)", file=sys.stderr)
     return evidence(pkg["name"], version, archive, repacked, paths)
 
 
@@ -157,6 +172,59 @@ def cargo(work, env):
 def git(*args):
     return subprocess.check_output(["git", *args], cwd=ROOT, text=True).strip()
 
+
+def npm_release(destination):
+    destination.mkdir(parents=True, exist_ok=False)
+    units = {}
+    for unit, source in [("core", CORE), ("cli", CORE.parent / "cli-js")]:
+        version = json.loads((source / "package.json").read_text())["version"]
+        filename = f"anarchitects-governance-{unit}-{version}.tgz"
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp).resolve()
+            work = home / "workspace"
+            work.mkdir()
+            env = {"HOME": str(home), "PATH": os.environ["PATH"], "TMPDIR": str(home)}
+            if unit == "core":
+                archive = ROOT / "dist/governance-core-portable" / filename
+            else:
+                subprocess.run(["npm", "pack", "--ignore-scripts", "--offline", "--silent",
+                                "--pack-destination", str(home)], cwd=source, env=env, check=True)
+                archive = home / filename
+            units[unit] = stage_npm(work, env, unit, source, version, archive)
+            output = destination / (unit + ".tgz")
+            output.write_bytes((work / filename).read_bytes())
+            inspect_npm(unit, version, output, source)
+    (destination / "inventory.json").write_text(json.dumps(units, indent=2) + "\n")
+
+
+def inspect_npm(unit, version, archive, source):
+    with archive.open("rb") as stream:
+        subprocess.run([sys.executable, "-I", str(ROOT / "tools/release/inspect-archive.py"),
+                        "npm", "@anarchitects/governance-" + unit, version, git("rev-parse", "HEAD"),
+                        REPO, (source / "package.json").read_text()], stdin=stream, check=True)
+
+
+def restore_npm(unit, archive, work):
+    # The workflow has already checked the signed digest. Prove that npm will
+    # reproduce those bytes from the isolated packageRoot used by Nx.
+    source = CORE if unit == "core" else CORE.parent / "cli-js"
+    version = json.loads((source / "package.json").read_text())["version"]
+    inspect_npm(unit, version, archive, source)
+    work.mkdir()
+    unpack(archive, work, "package")
+    npm_workspace(work, "governance-" + unit)
+    subprocess.run(["npm", "pack", "--ignore-scripts", "--offline", "--silent",
+                    "--pack-destination", str(work)], cwd=work / "package", check=True)
+    if (work / f"anarchitects-governance-{unit}-{version}.tgz").read_bytes() != archive.read_bytes():
+        raise ValueError("npm transport differs from signed archive")
+
+
+if len(sys.argv) == 3 and sys.argv[1] == "--npm":
+    npm_release(Path(sys.argv[2]).resolve())
+    sys.exit(0)
+if len(sys.argv) == 5 and sys.argv[1] == "--restore-npm" and sys.argv[2] in ("core", "cli"):
+    restore_npm(sys.argv[2], Path(sys.argv[3]).resolve(), Path(sys.argv[4]).resolve())
+    sys.exit(0)
 
 if sys.argv[1:] not in ([], ["--check-crates-io"], ["--inventory"]):
     raise ValueError("Expected --check-crates-io or --inventory")

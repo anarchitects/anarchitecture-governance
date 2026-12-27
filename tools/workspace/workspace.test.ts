@@ -241,7 +241,11 @@ test('Cargo membership agrees with the Nx graph and the Core package contract', 
   // Core currently has no npm runtime dependencies, declared or inferred.
   const pkg = readJsonFile(root + '/package.json');
   assert.equal(pkg.name, '@anarchitects/governance-core');
-  assert.equal(pkg.version, '0.4.5');
+  assert.equal(pkg.version, '0.4.6');
+  const npmHost = readJsonFile('packages/governance/cli-js/package.json');
+  assert.equal(npmHost.version, '0.6.5');
+  assert.equal(npmHost.dependencies[pkg.name], '^' + pkg.version);
+  assert.equal(npmHost.private, true);
   assert.equal(pkg.license, 'Apache-2.0');
   assert.equal(readJsonFile('package.json').license, 'Apache-2.0');
   assert.equal(pkg.private, true);
@@ -250,7 +254,7 @@ test('Cargo membership agrees with the Nx graph and the Core package contract', 
     'git+https://github.com/anarchitects/anarchitecture-governance.git',
   );
   assert.equal(pkg.repository.directory, root);
-  assert.equal(pkg.bugs.url, 'https://github.com/anarchitects/anarchitecture-community/issues');
+  assert.equal(pkg.bugs.url, 'https://github.com/anarchitects/anarchitecture-governance/issues');
   assert.deepEqual(pkg.exports, {
     './package.json': './package.json',
     '.': { types: './dist/index.d.ts', import: './dist/index.js', default: './dist/index.js' },
@@ -287,6 +291,55 @@ test('Core keeps the canonical model independent of integrations and workspace c
     ])
       assert.doesNotMatch(source, forbidden, file);
   }
+});
+
+test('npm prepares the pair without credentials and publishes one signed package on next', () => {
+  const { parse } = createRequire(require.resolve('nx/package.json'))('yaml');
+  const workflow = parse(readFileSync('.github/workflows/publish-npm.yml', 'utf8'));
+  assert.deepEqual(Object.keys(workflow.on), ['workflow_dispatch']);
+  const { operation } = workflow.on.workflow_dispatch.inputs;
+  assert.deepEqual(operation.options, ['prepare', 'publish-core', 'publish-cli']);
+  assert.equal(operation.default, 'prepare');
+  assert.deepEqual(workflow.permissions, { contents: 'read', actions: 'read' });
+  assert.deepEqual(workflow.concurrency, {
+    group: 'governance-npm-release',
+    'cancel-in-progress': false,
+  });
+  const { prepare, 'check-tag': gate, publish, verify } = workflow.jobs;
+  assert.match(prepare.if, /^inputs.operation == 'prepare'/);
+  assert.equal(prepare['runs-on'], 'macos-15');
+  assert.match(gate.if, /publish-core.*publish-cli/);
+  assert.equal(publish.needs, 'check-tag');
+  assert.equal(publish.environment, 'npm-release');
+  assert.deepEqual(publish.permissions, { contents: 'read', actions: 'read', 'id-token': 'write' });
+  assert.deepEqual(verify.needs, ['check-tag', 'publish']);
+  for (const job of [prepare, gate, publish]) {
+    assert.match(job.if, /github.ref == 'refs\/heads\/main' && github.ref_protected/);
+    assert.match(job.if, /github.actor_id == '5003361'/);
+    assert.match(job.if, /github.run_attempt == 1/);
+  }
+  for (const job of Object.values(workflow.jobs) as (typeof publish)[]) {
+    if (job !== publish) {
+      assert.equal(job.permissions, undefined);
+      assert.equal(job.environment, undefined);
+    }
+    for (const step of job.steps) {
+      if (step.uses) assert.match(step.uses, /@[a-f0-9]{40}$/);
+      if (step.run && job !== publish) assert.doesNotMatch(step.run, /nx release publish/);
+    }
+  }
+  const tag = gate.steps.at(-1).run;
+  assert.match(tag, /VALIDSIG 4CB58E81A63C37FC933C578B53A258C0E458B590/);
+  assert.match(tag, /cmp signed.txt reviewed\/release.txt/);
+  assert.match(tag, /npm.mjs check/);
+  assert.equal(publish.steps[2].with['run-id'], '${{ needs.check-tag.outputs.run }}');
+  assert.match(publish.steps.at(-2).run, /--restore-npm/);
+  const upload = publish.steps.at(-1);
+  assert.equal(upload.env.npm_config_ignore_scripts, 'true');
+  assert.equal(upload.env.npm_config_provenance, 'true');
+  assert.match(upload.run, /nx release publish -p "governance-\$UNIT".*--tag=next/);
+  assert.doesNotMatch(upload.run, /--first-release|--tag=latest|npm publish/);
+  assert.match(verify.steps.at(-1).run, /npm.mjs verify[\s\S]*check-npm.mjs/);
 });
 
 test('Host publication is manual and only the protected upload can request OIDC', () => {

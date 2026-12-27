@@ -39,19 +39,29 @@ export function checkStatement(statement, version, bytes) {
     version === '0.4.4'
       ? { repository, ref: 'refs/tags/' + tag, path: '.github/workflows/publish.yml' }
       : { repository, ref: 'refs/heads/main', path: '.github/workflows/publish-controller.yml' };
+  return verifyStatement(statement, version, bytes, {
+    workflow,
+    project: 'governance-core',
+    commit: tags[tag].commit,
+    run: npm.archives[version].workflowRun,
+  });
+}
+
+export function verifyStatement(statement, version, bytes, { workflow, project, commit, run }) {
+  const { repository, ref } = workflow;
   assert.equal(statement.predicateType, slsa);
   assert.deepEqual(statement.subject, [
     {
-      name: 'pkg:npm/%40anarchitects/governance-core@' + version,
+      name: 'pkg:npm/%40anarchitects/' + project + '@' + version,
       digest: { sha512: hash(bytes, 'sha512') },
     },
   ]);
   const { buildDefinition, runDetails } = statement.predicate;
   assert.deepEqual(buildDefinition.externalParameters.workflow, workflow);
   assert.deepEqual(buildDefinition.resolvedDependencies, [
-    { uri: 'git+' + repository + '@' + workflow.ref, digest: { gitCommit: tags[tag].commit } },
+    { uri: 'git+' + repository + '@' + ref, digest: { gitCommit: commit } },
   ]);
-  assert.equal(runDetails.metadata.invocationId, npm.archives[version].workflowRun);
+  assert.equal(runDetails.metadata.invocationId, run);
   return repository + '/' + workflow.path + '@' + workflow.ref;
 }
 
@@ -132,7 +142,7 @@ async function readCargo() {
   return hash(await download(cargo.url));
 }
 
-async function readNpm(metadata, version, pin) {
+export async function readNpm(metadata, version, pin, publication) {
   const cli = realpathSync(execFileSync('which', ['npm'], { encoding: 'utf8' }).trim());
   const sigstore = createRequire(cli)('sigstore');
   const dist = metadata.versions[version].dist;
@@ -145,11 +155,10 @@ async function readNpm(metadata, version, pin) {
   const matches = attestations.filter((a) => a.predicateType === slsa);
   assert.equal(matches.length, 1);
   const { bundle } = matches[0];
-  const identity = checkStatement(
-    JSON.parse(Buffer.from(bundle.dsseEnvelope.payload, 'base64')),
-    version,
-    bytes,
-  );
+  const statement = JSON.parse(Buffer.from(bundle.dsseEnvelope.payload, 'base64'));
+  const identity = publication
+    ? verifyStatement(statement, version, bytes, publication)
+    : checkStatement(statement, version, bytes);
   await sigstore.verify(bundle, {
     certificateIssuer: 'https://token.actions.githubusercontent.com',
     certificateIdentityURI: identity,

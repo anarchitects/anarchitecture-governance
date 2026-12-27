@@ -10,7 +10,7 @@ describe('Governance CLI boundary guardrail', () => {
       readFileSync(path.join(root, 'package.json'), 'utf8'),
     );
     expect(manifest.name).toBe('@anarchitects/governance-cli');
-    expect(manifest.bin.agov).toBe('./dist/bin/agov.js');
+    expect(manifest.bin.agov).toBe('dist/bin/agov.js');
     const [packed] = JSON.parse(
       execFileSync(
         'npm',
