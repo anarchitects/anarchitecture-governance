@@ -13,9 +13,18 @@ use std::collections::BTreeMap;
 /// distinguish invalid identities, incomplete evidence and complete coverage.
 /// Coverage alone makes no assertion about policy conformance.
 pub fn assess_subject(input: &Value) -> Result<Value, EvaluationError> {
-    let Some(environment) = input.get("environment") else {
+    if input.get("environment").is_none() {
         return assessment_artifacts(input);
-    };
+    }
+    with_environment(input, |_, report| Ok(report))
+}
+
+// Keep the validated, qualified lookup available to additional assessments.
+pub(crate) fn with_environment(
+    input: &Value,
+    evaluate: impl FnOnce(&Index, Value) -> Result<Value, EvaluationError>,
+) -> Result<Value, EvaluationError> {
+    let environment = &input["environment"];
     if input.as_object().is_none_or(|o| o.len() != 1) {
         return Err(EvaluationError::invalid(
             "An environment must be the only assessment input.",
@@ -80,7 +89,7 @@ pub fn assess_subject(input: &Value) -> Result<Value, EvaluationError> {
 
     let mut assessments = Vec::new();
     let mut members = Vec::new();
-    for (id, inventory) in index.workspaces {
+    for (id, inventory) in &index.workspaces {
         let member = inventory.ordered();
         if let Some(profile) = member.get("profile") {
             let workspace = &member["workspace"];
@@ -94,8 +103,8 @@ pub fn assess_subject(input: &Value) -> Result<Value, EvaluationError> {
     }
     let mut subject = without(environment, &["inventories", "links", "requirements"]);
     subject["inventories"] = Value::Array(members);
-    subject["links"] = ordered_values(links);
-    subject["requirements"] = ordered_values(requirements);
+    subject["links"] = ordered_values(&links);
+    subject["requirements"] = ordered_values(&requirements);
     let status = if coverage.is_empty() {
         "not-assessed"
     } else if coverage.iter().any(|entry| entry["status"] == "unverified") {
@@ -107,7 +116,7 @@ pub fn assess_subject(input: &Value) -> Result<Value, EvaluationError> {
     result["environment"] = subject;
     result["assessments"] = Value::Array(assessments);
     result["coverage"] = Value::Array(coverage);
-    Ok(result)
+    evaluate(&index, result)
 }
 
 fn required<'a>(input: &'a Value, key: &str) -> Result<&'a str, EvaluationError> {
@@ -148,26 +157,26 @@ fn without(input: &Value, excluded: &[&str]) -> Value {
     result
 }
 
-fn ordered_values(records: Records<'_>) -> Value {
-    Value::Array(records.into_values().cloned().collect())
+fn ordered_values(records: &Records<'_>) -> Value {
+    Value::Array(records.values().copied().cloned().collect())
 }
 
-struct Inventory<'a> {
-    original: &'a Value,
+pub(crate) struct Inventory<'a> {
+    pub(crate) original: &'a Value,
     nodes: Records<'a>,
     relations: Records<'a>,
-    capabilities: Records<'a>,
+    pub(crate) capabilities: Records<'a>,
 }
 
 impl Inventory<'_> {
-    fn ordered(self) -> Value {
+    fn ordered(&self) -> Value {
         let mut member = without(self.original, &["workspace"]);
         let source = &self.original["workspace"];
         let mut workspace = without(source, &["nodes", "relations", "capabilities"]);
-        workspace["nodes"] = ordered_values(self.nodes);
-        workspace["relations"] = ordered_values(self.relations);
+        workspace["nodes"] = ordered_values(&self.nodes);
+        workspace["relations"] = ordered_values(&self.relations);
         if source.get("capabilities").is_some() {
-            workspace["capabilities"] = ordered_values(self.capabilities);
+            workspace["capabilities"] = ordered_values(&self.capabilities);
         }
         member["workspace"] = workspace;
         member
@@ -206,7 +215,7 @@ impl Inventory<'_> {
 }
 
 #[derive(Default)]
-struct Index<'a> {
+pub(crate) struct Index<'a> {
     workspaces: BTreeMap<&'a str, Inventory<'a>>,
     errors: Vec<Value>,
 }
@@ -275,7 +284,10 @@ impl<'a> Index<'a> {
         Ok(())
     }
 
-    fn resolve(&self, reference: &Value) -> Result<(&Inventory<'a>, &'a Value), &'static str> {
+    pub(crate) fn resolve(
+        &self,
+        reference: &Value,
+    ) -> Result<(&Inventory<'a>, &'a Value), &'static str> {
         let (key, node) = match (reference.get("nodeId"), reference.get("relationId")) {
             (Some(_), Some(_)) => return Err("ambiguous-reference"),
             (Some(value), None) => (value, true),

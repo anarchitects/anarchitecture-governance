@@ -1,0 +1,460 @@
+{
+  "environment": {
+    "version": 1,
+    "id": "generation",
+    "asOf": "2026-01-02T00:00:00Z",
+    "inventories": [
+      {
+        "sourceId": "design",
+        "revision": "design-4",
+        "authority": "intended",
+        "workspace": {
+          "id": "intent",
+          "name": "intent",
+          "root": "intent",
+          "nodes": [
+            {
+              "id": "generate",
+              "name": "Extensible generation",
+              "kind": "capability",
+              "tags": [],
+              "metadata": {}
+            },
+            {
+              "id": "extend",
+              "name": "Pack discovery",
+              "kind": "capability",
+              "tags": [],
+              "metadata": {}
+            }
+          ],
+          "relations": [],
+          "capabilities": []
+        }
+      },
+      {
+        "sourceId": "inventory",
+        "revision": "build-9",
+        "authority": "discovered",
+        "workspace": {
+          "id": "implementation",
+          "name": "implementation",
+          "root": "implementation",
+          "nodes": [
+            {
+              "id": "engine",
+              "name": "Reusable generation engine",
+              "kind": "component",
+              "tags": [],
+              "metadata": {
+                "version": 3
+              }
+            },
+            {
+              "id": "extension",
+              "name": "Generic extension contract",
+              "kind": "interface",
+              "tags": [],
+              "metadata": {}
+            },
+            {
+              "id": "method",
+              "name": "Independent Method Realization Pack",
+              "kind": "package",
+              "tags": [],
+              "metadata": {
+                "supplier": "method-provider"
+              }
+            },
+            {
+              "id": "target",
+              "name": "Independent Target Pack",
+              "kind": "package",
+              "tags": [],
+              "metadata": {
+                "supplier": "target-provider"
+              }
+            }
+          ],
+          "relations": [
+            {
+              "id": "contract",
+              "kind": "dependency",
+              "sourceNodeId": "engine",
+              "targetNodeId": "extension",
+              "metadata": {}
+            },
+            {
+              "id": "api",
+              "kind": "exposes",
+              "sourceNodeId": "engine",
+              "targetNodeId": "extension",
+              "metadata": {}
+            },
+            {
+              "id": "method-pack",
+              "kind": "configured-extension",
+              "sourceNodeId": "engine",
+              "targetNodeId": "method",
+              "metadata": {}
+            },
+            {
+              "id": "target-pack",
+              "kind": "configured-extension",
+              "sourceNodeId": "engine",
+              "targetNodeId": "target",
+              "metadata": {}
+            }
+          ],
+          "capabilities": []
+        }
+      },
+      {
+        "sourceId": "observer",
+        "revision": "run-12",
+        "authority": "discovered",
+        "workspace": {
+          "id": "checks",
+          "name": "checks",
+          "root": "checks",
+          "nodes": [
+            {
+              "id": "run",
+              "name": "Independent checks",
+              "kind": "observation",
+              "tags": [],
+              "metadata": {},
+              "evidence": [
+                {
+                  "id": "scan",
+                  "type": "implementation-scan",
+                  "metadata": {
+                    "environmentId": "generation",
+                    "subject": {
+                      "workspaceId": "implementation",
+                      "nodeId": "engine"
+                    },
+                    "revision": "build-9",
+                    "status": "complete",
+                    "present": true,
+                    "completeRelations": ["dependency", "exposes"]
+                  }
+                },
+                {
+                  "id": "result",
+                  "type": "contract-report",
+                  "metadata": {
+                    "environmentId": "generation",
+                    "subject": {
+                      "workspaceId": "implementation",
+                      "nodeId": "engine"
+                    },
+                    "revision": "build-9",
+                    "status": "complete",
+                    "conclusion": "success"
+                  }
+                }
+              ]
+            }
+          ],
+          "relations": [],
+          "capabilities": [
+            {
+              "id": "inventory",
+              "version": "1",
+              "producer": "observer"
+            },
+            {
+              "id": "tests",
+              "version": "1",
+              "producer": "observer"
+            }
+          ]
+        }
+      }
+    ],
+    "links": [
+      {
+        "id": "delivery",
+        "kind": "implemented-by",
+        "sourceId": "review",
+        "revision": "decision-2",
+        "authority": "authoritative",
+        "from": {
+          "workspaceId": "intent",
+          "nodeId": "generate"
+        },
+        "to": {
+          "workspaceId": "implementation",
+          "nodeId": "engine"
+        },
+        "qualification": {
+          "method": "explicit",
+          "reviewState": "approved",
+          "reviewId": "review-2",
+          "algorithmVersion": "1",
+          "confidence": 1,
+          "sourceRevision": "design-4",
+          "targetRevision": "build-9",
+          "versionRange": {
+            "min": 2,
+            "before": 4
+          }
+        }
+      },
+      {
+        "id": "guess",
+        "kind": "implemented-by",
+        "sourceId": "suggestions",
+        "revision": "run-4",
+        "authority": "inferred",
+        "from": {
+          "workspaceId": "intent",
+          "nodeId": "extend"
+        },
+        "to": {
+          "workspaceId": "implementation",
+          "nodeId": "engine"
+        },
+        "qualification": {
+          "method": "inferred",
+          "reviewState": "proposed",
+          "algorithmVersion": "2",
+          "confidence": 0.99,
+          "sourceRevision": "design-4",
+          "targetRevision": "build-9"
+        }
+      }
+    ],
+    "requirements": [
+      {
+        "id": "scan",
+        "reference": {
+          "workspaceId": "checks",
+          "nodeId": "run"
+        },
+        "capabilityId": "inventory",
+        "version": "1",
+        "evidenceId": "scan"
+      },
+      {
+        "id": "result",
+        "reference": {
+          "workspaceId": "checks",
+          "nodeId": "run"
+        },
+        "capabilityId": "tests",
+        "version": "1",
+        "evidenceId": "result"
+      }
+    ]
+  },
+  "plan": {
+    "version": 1,
+    "mappings": [
+      {
+        "id": "generator",
+        "from": {
+          "workspaceId": "intent",
+          "nodeId": "generate"
+        },
+        "targetWorkspaceId": "implementation",
+        "candidateIds": ["delivery"]
+      },
+      {
+        "id": "discovery",
+        "from": {
+          "workspaceId": "intent",
+          "nodeId": "extend"
+        },
+        "targetWorkspaceId": "implementation",
+        "candidateIds": ["guess"]
+      }
+    ],
+    "expectations": [
+      {
+        "id": "realize",
+        "version": "1.2",
+        "source": {
+          "sourceId": "design",
+          "revision": "design-4",
+          "reference": "ADR-7"
+        },
+        "subject": {
+          "workspaceId": "intent",
+          "nodeId": "generate"
+        },
+        "mappingId": "generator",
+        "environmentId": "generation",
+        "targetWorkspaceId": "implementation",
+        "authority": "authoritative",
+        "approvalState": "approved",
+        "predicate": {
+          "kind": "required-realization"
+        },
+        "evidence": {
+          "reference": {
+            "workspaceId": "checks",
+            "nodeId": "run"
+          },
+          "capabilityId": "inventory",
+          "version": "1",
+          "evidenceId": "scan",
+          "requirementId": "scan",
+          "sourceId": "observer",
+          "revision": "run-12"
+        },
+        "diagnosticRef": "architecture/realize"
+      },
+      {
+        "id": "method-boundary",
+        "version": "1.2",
+        "source": {
+          "sourceId": "design",
+          "revision": "design-4",
+          "reference": "ADR-7"
+        },
+        "subject": {
+          "workspaceId": "intent",
+          "nodeId": "generate"
+        },
+        "mappingId": "generator",
+        "environmentId": "generation",
+        "targetWorkspaceId": "implementation",
+        "authority": "authoritative",
+        "approvalState": "approved",
+        "predicate": {
+          "kind": "forbidden-dependency",
+          "target": {
+            "workspaceId": "implementation",
+            "nodeId": "method"
+          }
+        },
+        "evidence": {
+          "reference": {
+            "workspaceId": "checks",
+            "nodeId": "run"
+          },
+          "capabilityId": "inventory",
+          "version": "1",
+          "evidenceId": "scan",
+          "requirementId": "scan",
+          "sourceId": "observer",
+          "revision": "run-12"
+        },
+        "diagnosticRef": "architecture/method-boundary"
+      },
+      {
+        "id": "target-boundary",
+        "version": "1.2",
+        "source": {
+          "sourceId": "design",
+          "revision": "design-4",
+          "reference": "ADR-7"
+        },
+        "subject": {
+          "workspaceId": "intent",
+          "nodeId": "generate"
+        },
+        "mappingId": "generator",
+        "environmentId": "generation",
+        "targetWorkspaceId": "implementation",
+        "authority": "authoritative",
+        "approvalState": "approved",
+        "predicate": {
+          "kind": "forbidden-dependency",
+          "target": {
+            "workspaceId": "implementation",
+            "nodeId": "target"
+          }
+        },
+        "evidence": {
+          "reference": {
+            "workspaceId": "checks",
+            "nodeId": "run"
+          },
+          "capabilityId": "inventory",
+          "version": "1",
+          "evidenceId": "scan",
+          "requirementId": "scan",
+          "sourceId": "observer",
+          "revision": "run-12"
+        },
+        "diagnosticRef": "architecture/target-boundary"
+      },
+      {
+        "id": "extension",
+        "version": "1.2",
+        "source": {
+          "sourceId": "design",
+          "revision": "design-4",
+          "reference": "ADR-7"
+        },
+        "subject": {
+          "workspaceId": "intent",
+          "nodeId": "generate"
+        },
+        "mappingId": "generator",
+        "environmentId": "generation",
+        "targetWorkspaceId": "implementation",
+        "authority": "authoritative",
+        "approvalState": "approved",
+        "predicate": {
+          "kind": "required-interface",
+          "target": {
+            "workspaceId": "implementation",
+            "nodeId": "extension"
+          }
+        },
+        "evidence": {
+          "reference": {
+            "workspaceId": "checks",
+            "nodeId": "run"
+          },
+          "capabilityId": "inventory",
+          "version": "1",
+          "evidenceId": "scan",
+          "requirementId": "scan",
+          "sourceId": "observer",
+          "revision": "run-12"
+        },
+        "diagnosticRef": "architecture/extension"
+      },
+      {
+        "id": "test",
+        "version": "1.2",
+        "source": {
+          "sourceId": "design",
+          "revision": "design-4",
+          "reference": "ADR-7"
+        },
+        "subject": {
+          "workspaceId": "intent",
+          "nodeId": "generate"
+        },
+        "mappingId": "generator",
+        "environmentId": "generation",
+        "targetWorkspaceId": "implementation",
+        "authority": "authoritative",
+        "approvalState": "approved",
+        "predicate": {
+          "kind": "required-evidence",
+          "evidenceType": "contract-report"
+        },
+        "evidence": {
+          "reference": {
+            "workspaceId": "checks",
+            "nodeId": "run"
+          },
+          "capabilityId": "tests",
+          "version": "1",
+          "evidenceId": "result",
+          "requirementId": "result",
+          "sourceId": "observer",
+          "revision": "run-12"
+        },
+        "diagnosticRef": "architecture/test"
+      }
+    ]
+  }
+}

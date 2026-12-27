@@ -125,15 +125,18 @@ fn asset(n: &Value) -> bool {
 fn name(n: &Value) -> &str {
     n["name"].as_str().unwrap_or(field(n, "id"))
 }
+pub(crate) fn dependencies(workspace: &Value) -> impl Iterator<Item = &Value> {
+    list(&workspace["relations"])
+        .iter()
+        .filter(|r| r["kind"] == "dependency")
+}
+
 fn boundary(rule: &str, config: &Value, workspace: &Value) -> Vec<Value> {
     let nodes: HashMap<_, _> = list(&workspace["nodes"])
         .iter()
         .map(|n| (field(n, "id"), n))
         .collect();
-    let mut relations: Vec<_> = list(&workspace["relations"])
-        .iter()
-        .filter(|r| r["kind"] == "dependency")
-        .collect();
+    let mut relations: Vec<_> = dependencies(workspace).collect();
     relations.sort_by(|a, b| {
         cmp(field(a, "id"), field(b, "id"))
             .then_with(|| cmp(field(a, "sourceNodeId"), field(b, "sourceNodeId")))

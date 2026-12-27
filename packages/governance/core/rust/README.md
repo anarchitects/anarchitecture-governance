@@ -133,7 +133,43 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 Read `diagnostics` first for an `invalid` subject. For valid inputs inspect
 `coverage` and each workspace's `assessment` separately. Empty requirements
 yield `not-assessed`. Complete coverage says only that the requested records
-are present. Core leaves conformance, freshness and approval decisions open.
+are present. Composition leaves conformance, freshness and approval decisions open.
+
+## Checking architecture expectations (unreleased preview)
+
+The development version adds `architecture::assess` to Rust Core. The
+published 0.0.2 crate supports composition only. Supply a version 1 environment
+and a separate [architecture plan](https://github.com/anarchitects/anarchitecture-governance/blob/main/docs/architecture-contracts.md).
+The plan identifies which links compete for a realization and which approved
+constraints to check. You can use any source that supplies these records.
+
+With a build containing the preview, save the
+[generation example](https://raw.githubusercontent.com/anarchitects/anarchitecture-governance/main/packages/governance/core/rust/tests/fixtures/generation.json)
+as `generation.json` beside your application's `Cargo.toml`. Use the same
+prerequisites and `serde_json` dependency as the quick start.
+
+```rust
+use anarchitects_governance_core::architecture::assess;
+use serde_json::{Value, json};
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let data = std::fs::read("generation.json")?;
+    let example: Value = serde_json::from_slice(&data)?;
+    let request = json!({"environment": example["environment"]});
+    let report = assess(&request, &example["plan"])?;
+    assert_eq!(report["mappings"][0]["status"], "unverified");
+    assert_eq!(report["mappings"][1]["selected"]["id"], "delivery");
+    let outcomes = report["outcomes"].as_array().unwrap();
+    assert_eq!(outcomes.len(), 5);
+    assert!(outcomes.iter().all(|o| o["status"] == "satisfied"));
+    Ok(())
+}
+```
+
+The engine uses a generic contract. Configuring two extension packages leaves
+both dependency restrictions satisfied. A separate inferred mapping remains
+unverified. Check each outcome directly. An empty findings list alone cannot
+establish compliance.
 
 ## Troubleshooting
 
