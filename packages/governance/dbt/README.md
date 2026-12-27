@@ -8,8 +8,8 @@ doesn't run dbt, connect to a warehouse or write to the project.
 
 ## Install and extract a model
 
-The example installs [adapter 0.0.1](https://crates.io/crates/anarchitects-governance-dbt/0.0.1).
-To test the contract enforcement correction before its release, use the
+This example targets adapter 0.0.2. If [crates.io](https://crates.io/crates/anarchitects-governance-dbt/versions)
+still lists only 0.0.1, preview the contract enforcement fix using the
 [source instructions](https://github.com/anarchitects/anarchitecture-governance/blob/main/docs/dbt-migration.md#try-the-source-builds).
 Use Rust 1.100.1, Cargo and a linker. This POSIX example installs into a
 temporary directory and makes a synthetic project with a single model.
@@ -17,7 +17,7 @@ It needs no database, dbt installation or host.
 
 ```sh
 prefix="$(mktemp -d)"
-cargo install --locked --version 0.0.1 anarchitects-governance-dbt --root "$prefix"
+cargo install --locked --version 0.0.2 anarchitects-governance-dbt --root "$prefix"
 export AGOV_ADAPTER_DBT="$prefix/bin/agov-adapter-dbt"
 project="$prefix/project"
 mkdir -p "$project/target"
@@ -67,8 +67,8 @@ PY
 ```
 
 Expect `model.shop.orders`. Extraction alone produces no score. For an
-assessment use a host supporting `agov.integration/1`. The published
-`agov` 0.0.1 and Python host 0.0.10 predate this protocol. With a compatible
+assessment use a host supporting `agov.integration/1`, such as
+`agov` 0.0.2 or Python host 0.0.11. With a compatible
 native CLI, run `agov check --adapter dbt --root "$project" --format json`.
 Expect one node, health score 62 and exit 0. A missing or malformed
 manifest produces diagnostics and CLI exit 3. Check diagnostics even when
@@ -104,7 +104,7 @@ models enforce their schema. Declare column types and set
 manifest before checking again.
 
 Adapter 0.0.1 counts any contract object, including dbt's default
-`enforced: false`. With the correction, a missing or disabled contract
+`enforced: false`. Starting with 0.0.2, a missing or disabled contract
 produces a warning by default. Check the report even when the host exits
 successfully. A profile that sets the rule to `error` can now block CI.
 The contract-enabled signal and adoption ratio also reflect enforcement.

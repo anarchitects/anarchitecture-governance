@@ -122,7 +122,7 @@ test('Cargo membership agrees with the Nx graph and the Core package contract', 
   for (const [name, version] of [
     ['anarchitects-governance-core', '0.0.2'],
     ['anarchitects-governance-cli', '0.0.2'],
-    ['anarchitects-governance-dbt', '0.0.1'],
+    ['anarchitects-governance-dbt', '0.0.2'],
     ['anarchitects-governance-runtime', '0.0.1'],
     ['anarchitects-governance-host-dbt', '0.0.11'],
     ['anarchitects-governance-core-napi', '0.0.0'],
@@ -132,7 +132,11 @@ test('Cargo membership agrees with the Nx graph and the Core package contract', 
     assert.equal(member.license, 'Apache-2.0');
     assert.deepEqual(
       member.publish,
-      ['anarchitects-governance-cli', 'anarchitects-governance-core'].includes(name)
+      [
+        'anarchitects-governance-cli',
+        'anarchitects-governance-core',
+        'anarchitects-governance-dbt',
+      ].includes(name)
         ? ['crates-io']
         : [],
     );
@@ -314,38 +318,51 @@ test('Host publication is manual and only the protected upload can request OIDC'
   }
 });
 
-test('Core environment review requires a verified signed tag and its prepared crate', () => {
+test('crates.io review requires the signed tag and candidate for the selected package', () => {
   const { parse } = createRequire(require.resolve('nx/package.json'))('yaml');
-  const workflow = parse(readFileSync('.github/workflows/publish-core.yml', 'utf8'));
+  const workflow = parse(readFileSync('.github/workflows/publish-crates.yml', 'utf8'));
   assert.deepEqual(Object.keys(workflow.on), ['workflow_dispatch']);
   const inputs = workflow.on.workflow_dispatch.inputs;
-  assert.deepEqual(Object.keys(inputs), ['publish']);
+  assert.deepEqual(Object.keys(inputs), ['crate', 'publish']);
+  assert.equal(inputs.crate.type, 'choice');
+  assert.equal(inputs.crate.required, true);
+  assert.deepEqual(inputs.crate.options, ['core', 'dbt']);
   assert.equal(inputs.publish.type, 'boolean');
   assert.equal(inputs.publish.default, false);
   assert.deepEqual(workflow.permissions, { contents: 'read', actions: 'read' });
-  assert.equal(workflow.env.CRATE, 'anarchitects-governance-core');
+  assert.equal(workflow.env.CRATE, 'anarchitects-governance-${{ inputs.crate }}');
+  assert.equal(workflow.env.PROJECT, 'governance-${{ inputs.crate }}-rust');
+  assert.equal(workflow.env.ARTIFACT, '${{ inputs.crate }}-candidate');
   assert.deepEqual(workflow.concurrency, {
-    group: 'governance-core-release',
+    group: 'governance-${{ inputs.crate }}-release',
     'cancel-in-progress': false,
   });
-  const { prepare, 'check-tag': checkTag, publish, verify } = workflow.jobs;
-  assert.deepEqual(Object.keys(workflow.jobs), ['prepare', 'check-tag', 'publish', 'verify']);
-  for (const job of [prepare, checkTag, publish]) {
+  const { source, prepare, 'check-tag': checkTag, publish, verify } = workflow.jobs;
+  assert.deepEqual(Object.keys(workflow.jobs), [
+    'source',
+    'prepare',
+    'check-tag',
+    'publish',
+    'verify',
+  ]);
+  for (const job of [source, prepare, checkTag, publish]) {
     assert.match(job.if, /github.actor_id == '5003361'/);
     assert.match(job.if, /github.ref == 'refs\/heads\/main' && github.ref_protected/);
     assert.match(job.if, /github.run_attempt == 1/);
   }
   assert.match(prepare.if, /&& !inputs\.publish$/);
   assert.match(checkTag.if, /^inputs\.publish &&/);
-  assert.equal(checkTag.needs, undefined);
+  assert.equal(prepare.needs, 'source');
+  assert.equal(checkTag.needs, 'source');
   assert.match(publish.if, /^inputs\.publish &&/);
   assert.doesNotMatch(publish.if, /always\(|failure\(|cancelled\(/);
-  assert.equal(publish.needs, 'check-tag');
+  assert.deepEqual(publish.needs, ['source', 'check-tag']);
   assert.equal(publish.environment, 'cargo-release');
   assert.deepEqual(publish.permissions, { contents: 'read', actions: 'read', 'id-token': 'write' });
-  assert.deepEqual(verify.needs, ['check-tag', 'publish']);
+  assert.deepEqual(verify.needs, ['source', 'check-tag', 'publish']);
   const commands: string[] = [];
-  for (const job of [prepare, checkTag, publish, verify]) {
+  for (const job of [source, prepare, checkTag, publish, verify]) {
+    if (job !== source) assert.equal(job.env.VERSION, '${{ needs.source.outputs.version }}');
     if (job !== publish) {
       assert.equal(job.permissions, undefined);
       assert.equal(job.environment, undefined);
@@ -355,17 +372,23 @@ test('Core environment review requires a verified signed tag and its prepared cr
       if (step.run) {
         execFileSync('bash', ['-n'], { input: step.run });
         if (job === publish) commands.push(step.run);
-        else assert.doesNotMatch(step.run, /cargo publish /);
+        else assert.doesNotMatch(step.run, /cargo publish (?!.*--dry-run)/);
       }
     }
   }
   const gate = checkTag.steps.at(-1).run;
+  assert.ok(gate.includes('.path == ".github/workflows/publish-crates.yml"'));
+  assert.ok(gate.includes('tag="$PROJECT@$VERSION"'));
+  assert.ok(gate.includes('--name "$ARTIFACT"'));
+  assert.ok(gate.includes('grep -Fx "Release $CRATE $VERSION on crates.io" signed.txt'));
+  assert.ok(gate.includes('grep -Fx "Previous $PREVIOUS $CHECKSUM" signed.txt'));
   assert.match(gate, /VALIDSIG 4CB58E81A63C37FC933C578B53A258C0E458B590 /);
   assert.match(gate, /\.object\.sha == \$sha/);
   assert.match(gate, /\.head_sha == \$sha and \.run_attempt == 1 and \.conclusion == "success"/);
   assert.match(gate, /cmp signed\.txt reviewed\/release\.txt/);
   assert.ok(gate.includes('grep -Fx "$digest  $file" signed.txt'));
   const download = publish.steps[1].with;
+  assert.equal(download.name, '${{ env.ARTIFACT }}');
   assert.equal(download.name, prepare.steps.at(-1).with.name);
   assert.equal(download['run-id'], '${{ needs.check-tag.outputs.run }}');
   assert.equal(download['github-token'], '${{ github.token }}');
@@ -382,6 +405,8 @@ test('Core environment review requires a verified signed tag and its prepared cr
     'cargo publish --locked --no-verify --registry crates-io -p "$CRATE"',
   );
   assert.match(verify.steps.at(-1).run, /qualify-crate\.py --registry/);
+  assert.ok(verify.steps.at(-1).run.includes('check-dbt.py "$dist/$file" --registry'));
+  assert.ok(verify.steps.at(-1).run.includes('.version.trustpub_data'));
 });
 
 test('Core and agov compatibility covers each supported host and Node LTS engine', () => {

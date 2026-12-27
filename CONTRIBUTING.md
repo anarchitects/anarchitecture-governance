@@ -71,10 +71,11 @@ each distribution at its next planned release.
 
 ## Release boundary
 
-Automatic releases stay disabled. The [manual host workflow](docs/host-releases.md)
-publishes one reviewed CLI or Python distribution per authorized run. It cannot
-create tags. Keep independent versions, existing public identities and reachable
-tags. For Core follow the [release rehearsal and recovery guide](docs/release-readiness.md).
+Automatic releases stay disabled. Use the [shared crates.io workflow](docs/release-readiness.md#publish-to-cratesio)
+for Rust Core and the dbt adapter. The [manual host workflow](docs/host-releases.md)
+continues to handle agov and Python until they migrate. Each run selects one
+package. Neither workflow creates tags. Keep independent versions, existing
+public identities and reachable tags.
 Verify the historical changes and a no-op against the current admitted baseline
 before enabling release selection. Nx Conventional Commits drive versions
 and changelogs. On 0.x, fixes and features bump patch and breaking changes bump minor.
