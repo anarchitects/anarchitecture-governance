@@ -7,10 +7,8 @@ host and adapter. There is no separate runtime executable to install.
 
 ## Try the library
 
-This is a preview of 0.0.1. The dependency below requires that version
-on [crates.io](https://crates.io/). Until then, see the
-[source instructions](https://github.com/anarchitects/anarchitecture-governance/blob/main/docs/dbt-migration.md#try-the-source-builds).
-Use Rust 1.100.1, Cargo and a linker. No adapter is needed to validate a
+Use [runtime 0.0.1 from crates.io](https://crates.io/crates/anarchitects-governance-runtime/0.0.1)
+with Rust 1.100.1, Cargo and a linker. No adapter is needed to validate a
 manual workspace.
 
 Run `cargo new --bin governance-demo` and `cd governance-demo`. Replace
@@ -73,6 +71,56 @@ fn main() {
 Run `cargo run --quiet -- "$project"` from the demo directory with the
 absolute sample path. Expect a score of `62`. In production, handle
 configuration and execution errors before deciding the policy exit.
+
+## Load independent workspace artifacts (unreleased)
+
+The development version adds `load_environment` for Rust hosts. Runtime
+0.0.1 on crates.io does not include it. Single-workspace calls still
+work without an environment.
+
+Select one JSON file per inventory. Use a canonical workspace (`id`) or
+a flat adapter result (`workspaceId`), each with `nodes` and `relations`.
+For example, save `{"id":"plan","nodes":[{"id":"orders"}],"relations":[]}`
+as `plan.json` and `{"workspaceId":"app","nodes":[{"id":"orders"}],"relations":[]}`
+as `app.json` in the program's working directory.
+
+```rust
+use anarchitects_governance_runtime::{WorkspaceArtifact, load_environment};
+use serde_json::json;
+use std::path::Path;
+
+fn main() {
+    let header = json!({
+        "version": 1, "id": "shop", "asOf": "2026-01-02T00:00:00Z",
+        "links": [], "requirements": []
+    });
+    let sources = [
+        WorkspaceArtifact {
+            path: Path::new("plan.json"), source_id: "design",
+            revision: "v3", authority: "declared",
+        },
+        WorkspaceArtifact {
+            path: Path::new("app.json"), source_id: "code",
+            revision: "commit-7", authority: "discovered",
+        },
+    ];
+    let environment = load_environment(header, &sources).expect("check selected files");
+    for member in environment["inventories"].as_array().unwrap() {
+        println!("{}", member["workspace"]["id"].as_str().unwrap());
+    }
+}
+```
+
+Expect `app` then `plan` on separate lines. Each keeps its own `orders`
+node. Only explicit links connect workspaces. Pass the environment to
+Core's `composition::assess_subject` under the `environment` key for
+[reference checks and assessment](https://github.com/anarchitects/anarchitecture-governance/blob/main/docs/adr/0001-composed-assessment-subjects.md).
+
+Supply distinct workspace IDs and stable IDs within each workspace's
+node, relation and capability lists. A source error stops the entire
+load. Check `workspace_load_failed` details for `sourceId` and `filePath`.
+For `invalid_config`, check the header and supply at least one source.
+The loader fills in `inventories` itself.
 
 ## Host responsibilities
 
