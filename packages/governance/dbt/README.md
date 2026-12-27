@@ -3,13 +3,13 @@
 `anarchitects-governance-dbt` provides the `agov-adapter-dbt` executable.
 It reads local dbt artifacts and contributes lineage, diagnostics, findings,
 measurements and recommendations to a Governance host. The host calls
-Governance Core 0.0.1 for policy evaluation and scoring. The integration
+Governance Core for policy evaluation and scoring. The integration
 doesn't run dbt, connect to a warehouse or write to the project.
 
 ## Install and extract a model
 
-This is a preview of 0.0.1. The registry command below requires that version
-to be available on [crates.io](https://crates.io/). Until then, use the
+The example installs [adapter 0.0.1](https://crates.io/crates/anarchitects-governance-dbt/0.0.1).
+To test the contract enforcement correction before its release, use the
 [source instructions](https://github.com/anarchitects/anarchitecture-governance/blob/main/docs/dbt-migration.md#try-the-source-builds).
 Use Rust 1.100.1, Cargo and a linker. This POSIX example installs into a
 temporary directory and makes a synthetic project with a single model.
@@ -95,6 +95,19 @@ the adapter result and profile defaults. The `interpret` operation takes a
 normalized workspace and profile and returns contributions. Rust callers
 can use `anarchitects_governance_dbt::extract`, `validate_expansion` and
 `interpret`. The dbt expansion uses contract version `1`.
+
+## Public model contracts
+
+`dbt/public-models-require-contract` checks whether public or governed
+models enforce their schema. Declare column types and set
+`contract: {enforced: true}` under the model's `config`. Rebuild the dbt
+manifest before checking again.
+
+Adapter 0.0.1 counts any contract object, including dbt's default
+`enforced: false`. With the correction, a missing or disabled contract
+produces a warning by default. Check the report even when the host exits
+successfully. A profile that sets the rule to `error` can now block CI.
+The contract-enabled signal and adoption ratio also reflect enforcement.
 
 ## Migration and support
 

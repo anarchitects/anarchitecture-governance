@@ -183,6 +183,47 @@ fn invalid_carriers_are_reported_together_without_using_legacy_fallback() {
 }
 
 #[test]
+fn public_contracts_require_enforcement_in_the_dbt_manifest() {
+    // Reduced dbt Core 1.11.11 / DuckDB build. Both an omitted contract on
+    // daily_cash and explicit opt-out on disabled produce enforced: false.
+    let w = workspace("contract-enforcement");
+    let rule = "dbt/public-models-require-contract";
+    let mut p = profile();
+    p["rules"][rule] = json!({"severity":"error"});
+    let c = interpret(&w, &p, &json!({})).unwrap();
+    let findings: Vec<_> = c
+        .violations
+        .iter()
+        .filter(|v| v["ruleId"] == rule)
+        .collect();
+    assert_eq!(findings.len(), 2);
+    for model in ["daily_cash", "disabled"] {
+        let id = format!("model.contract_check.{model}");
+        let finding = findings.iter().find(|v| v["subjectId"] == id).unwrap();
+        assert_eq!(finding["severity"], "error");
+        let signal = c
+            .signals
+            .iter()
+            .find(|s| {
+                s["nodeId"] == id && s["type"] == "dbt-contract-missing-for-public-model-candidate"
+            })
+            .unwrap();
+        assert_eq!(
+            finding["details"]["supportingSignalIds"],
+            json!([signal["id"]])
+        );
+    }
+    let enabled: Vec<_> = c
+        .signals
+        .iter()
+        .filter(|s| s["type"] == "dbt-contract-enabled")
+        .map(|s| s["nodeId"].as_str().unwrap())
+        .collect();
+    assert_eq!(enabled, ["model.contract_check.enabled"]);
+    assert_eq!(metric(&c, "dbt-contract-adoption-ratio")["value"], 0.25);
+}
+
+#[test]
 fn workspace_test_evidence_applies_to_critical_assets_without_creating_test_assets() {
     let mut w = workspace("simple-project");
     w["nodes"][0]["extensions"][EXTENSION_ID]["data"]["resource"]["meta"] = json!({"anarchitects":{"governance":{
@@ -203,6 +244,12 @@ fn workspace_test_evidence_applies_to_critical_assets_without_creating_test_asse
             "dbt/public-models-require-contract",
             "dbt/public-models-require-description"
         ]
+    );
+    let absent_contract = &c.violations[2];
+    assert_eq!(absent_contract["severity"], "warning");
+    assert_eq!(
+        absent_contract["details"]["contractResolution"],
+        "unresolved"
     );
     assert_eq!(c.recommendations.len(), 4);
     assert!(c.recommendations.iter().all(|r| r["priority"] == "high"));

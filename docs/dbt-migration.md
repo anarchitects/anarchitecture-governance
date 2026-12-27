@@ -96,6 +96,19 @@ diagnostics and 16 recommendations, compared with zero and one through
 the npm wrapper. Check any automation that counts or filters these fields.
 Keep the JS route if it requires the original report.
 
+## Check contract enforcement when upgrading from adapter 0.0.1
+
+The [source build](#try-the-source-builds) checks the value of
+`config.contract.enforced`. Adapter 0.0.1 counted dbt's default contract
+object as enabled. A public or governed model with no contract or with
+`enforced: false` now triggers `dbt/public-models-require-contract`.
+Check the rule's configured severity before upgrading. The default warning
+appears in the report even when the host exits 0.
+
+The `dbt-contract-adoption-ratio` measurement counts enforced contracts
+across all models, including private models. This can lower the ratio and
+health score even when no new public model findings appear.
+
 ## Check the result before switching
 
 Run the old and candidate hosts against the same manifest, catalog, profile
