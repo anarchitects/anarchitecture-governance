@@ -94,16 +94,25 @@ jobs:
       - name: Test and install the agov crate and build the test-only Core binding
         id: native
         run: |
-          # Test the archive against the published Core and runtime on every host.
+          # The CLI preview uses unreleased APIs. Scope overrides to this extracted
+          # test copy until the CLI pins published versions with composition (#91).
           temp=$(cd "$RUNNER_TEMP" && pwd)
           cargo package --locked -p anarchitects-governance-cli --no-verify
           crate=$(basename target/package/anarchitects-governance-cli-*.crate .crate)
           tar -xzf "target/package/$crate.crate" -C "$temp"
           (
             out="$PWD/target"
-            cd "$temp"
-            cargo test --locked --manifest-path "$crate/Cargo.toml" --target-dir "$out"
-            cargo install --frozen --path "$crate" --root agov --target-dir "$out"
+            deps="${GITHUB_WORKSPACE//\\//}/packages/governance"
+            cd "$temp/$crate"
+            mkdir -p .cargo
+            cat > .cargo/config.toml <<EOF
+          [patch.crates-io]
+          anarchitects-governance-core = { path = "$deps/core/rust" }
+          anarchitects-governance-runtime = { path = "$deps/runtime" }
+          EOF
+            cargo fetch --offline
+            cargo test --frozen --target-dir "$out"
+            cargo install --frozen --path . --root "$temp/agov" --target-dir "$out"
           )
           # Install the optional process separately, after the standalone CLI.
           cargo install --frozen --path packages/governance/dbt --root "$RUNNER_TEMP/dbt" --target-dir target

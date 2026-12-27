@@ -70,6 +70,142 @@ fn profile(allow: bool) -> Value {
         "metrics":{"domain-integrity":1,"ownership-coverage":1,"documentation-completeness":1}})
 }
 
+fn environment(case: &Case) -> Value {
+    fs::create_dir(case.0.join("inputs")).unwrap();
+    case.write(
+        "inputs/code.json",
+        json!({
+            "id":"code","nodes":[{"id":"core","kind":"project"}],"relations":[]
+        }),
+    );
+    case.write(
+        "inputs/ci.json",
+        json!({
+            "workspaceId":"ci","nodes":[{"id":"run-42","evidence":[
+                {"id":"result","type":"test-report","metadata":{"conclusion":"failure"}}
+            ]}],"relations":[],"capabilities":[{"id":"tests","version":"1"}]
+        }),
+    );
+    json!({
+        "version":1,"id":"migration","asOf":"2026-01-02T00:00:00Z",
+        "sources":[
+            {"sourceId":"nx","revision":"commit-7","authority":"discovered","path":"code.json"},
+            {"sourceId":"actions","revision":"run-42","authority":"discovered","path":"ci.json"}
+        ],
+        "profiles":{"code":{
+            "name":"project-ownership","layers":[],"allowedDomainDependencies":{},
+            "ownership":{"required":true},"metrics":{},
+            "health":{"statusThresholds":{"goodMinScore":85,"warningMinScore":70}}
+        }},
+        "links":[{"id":"validation","kind":"tested-by","sourceId":"actions",
+            "authority":"discovered","revision":"run-42",
+            "from":{"workspaceId":"code","nodeId":"core"},"to":{"workspaceId":"ci","nodeId":"run-42"}
+        }],
+        "requirements":[{"id":"tests","reference":{"workspaceId":"ci","nodeId":"run-42"},
+            "capabilityId":"tests","version":"1","evidenceId":"result"}]
+    })
+}
+
+const COMPOSED: &[&str] = &["assess", "--environment", "inputs/env.json"];
+
+#[test]
+fn composition_is_explicit_stable_and_separates_policy_from_coverage() {
+    let case = Case::new();
+    let mut manifest = environment(&case);
+    // Neither the discovered profile nor a configured integration can join the request.
+    case.write("agov.config.json", json!({"adapter":"missing"}));
+    case.write("inputs/env.json", manifest.clone());
+    let output = case.run(COMPOSED, 0);
+    let report: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(report["status"], "covered");
+    assert_eq!(report["success"], true);
+    assert_eq!(report["environment"]["links"], manifest["links"]);
+    assert_eq!(
+        report["environment"]["inventories"][1]["revision"],
+        "commit-7"
+    );
+    assert_eq!(report["assessments"].as_array().unwrap().len(), 1);
+    let local = &report["assessments"][0];
+    assert_eq!(local["workspaceId"], "code");
+    assert_eq!(local["assessment"]["profile"], "project-ownership");
+    assert!(
+        local["assessment"]["violations"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|v| v["subjectId"] == "core" && v["ruleId"] == "ownership-presence")
+    );
+    manifest["sources"].as_array_mut().unwrap().reverse();
+    case.write("inputs/env.json", manifest.clone());
+    assert_eq!(case.run(COMPOSED, 0).stdout, output.stdout);
+
+    manifest["requirements"][0]["evidenceId"] = json!("absent");
+    case.write("inputs/env.json", manifest.clone());
+    let incomplete = case.json(COMPOSED, 0);
+    assert_eq!(incomplete["status"], "unverified");
+    assert_eq!(
+        incomplete["coverage"][0]["gaps"],
+        json!(["missing-evidence"])
+    );
+    assert_eq!(incomplete["assessments"], report["assessments"]);
+
+    manifest["requirements"][0]["evidenceId"] = json!("result");
+    manifest["profiles"]["code"]["rules"] = json!({"ownership-presence":{"severity":"error"}});
+    case.write("inputs/env.json", manifest.clone());
+    let failed = case.json(COMPOSED, 1);
+    assert_eq!(failed["status"], "covered");
+    assert_eq!(failed["success"], false);
+
+    manifest["links"][0]["to"]["nodeId"] = json!("absent");
+    case.write("inputs/env.json", manifest);
+    let invalid = case.json(COMPOSED, 2);
+    assert_eq!(invalid["status"], "invalid");
+    assert_eq!(invalid["diagnostics"][0]["at"]["linkId"], "validation");
+    assert!(invalid.get("assessments").is_none());
+}
+
+#[test]
+fn composition_rejects_mixed_inputs_unmatched_profiles_and_broken_sources() {
+    let case = Case::new();
+    let mut manifest = environment(&case);
+    for option in [
+        "--environment",
+        "--adapter",
+        "--workspace",
+        "--profile",
+        "--config",
+        "--root",
+        "--format",
+    ] {
+        let error = case.error(&[COMPOSED, &[option, "other"]].concat(), 2);
+        assert_eq!(error["code"], "agov.cli.invalid_config");
+    }
+    assert_eq!(
+        case.error(&[COMPOSED, &["--include-top-signals"]].concat(), 2)["code"],
+        "agov.cli.invalid_config"
+    );
+    assert_eq!(
+        case.error(COMPOSED, 3)["code"],
+        "agov.cli.environment_load_failed"
+    );
+    manifest["profiles"]["nx"] = profile(true);
+    case.write("inputs/env.json", manifest.clone());
+    assert_eq!(case.error(COMPOSED, 2)["code"], "agov.cli.invalid_config");
+    manifest["profiles"] = json!({"code":null});
+    case.write("inputs/env.json", manifest.clone());
+    let error = case.error(COMPOSED, 3);
+    assert_eq!(error["code"], "agov.cli.invalid_profile");
+    assert_eq!(error["details"]["workspaceId"], "code");
+    manifest.as_object_mut().unwrap().remove("profiles");
+    case.write("inputs/env.json", manifest.clone());
+    assert_eq!(case.json(COMPOSED, 0)["assessments"], json!([]));
+    manifest["sources"][1]["path"] = json!("absent.json");
+    case.write("inputs/env.json", manifest);
+    let error = case.error(COMPOSED, 3);
+    assert_eq!(error["code"], "agov.cli.workspace_load_failed");
+    assert_eq!(error["details"]["sourceId"], "actions");
+}
+
 #[test]
 fn policy_errors_gate_both_commands_but_warnings_and_queries_do_not() {
     let case = Case::new();

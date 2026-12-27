@@ -185,12 +185,114 @@ check and assess functions also ran directly. The [Python handoff](../tools/pari
 succeeded for host/runtime pairs 0.0.10/0.1.8 and 0.0.11/0.1.9 (source).
 Both produced the same node IDs as the dbt CLI assessment.
 
+## Trace a Core migration with agov
+
+This example uses the **unreleased** CLI, runtime and Core together.
+The registry CLI 0.0.2 and runtime and Core 0.0.1 lack this path.
+See the [CLI input reference](../packages/governance/cli/README.md#assess-an-environment-unreleased)
+and [Core subject contract](../packages/governance/core/rust/README.md#choosing-an-assessment-subject-in-the-development-checkout).
+
+Use a single workspace to review one inventory against a profile. Choose
+an environment when the question spans independently produced records.
+The [synthetic migration](../packages/governance/core/rust/tests/fixtures/core-migration.json)
+connects seven inventories. Follow these explicit links to trace one claim.
+
+```text
+architecture/core  --implemented-by-->  code/core
+code/core          --packaged-as----->  repository/core
+repository/core    --tested-by------->  ci/run-42
+```
+
+Each pair names a workspace and a local node. The same local ID in
+three inventories implies no relationship on its own.
+
+### Run both assessments
+
+Use a prepared [development workspace](../README.md#verify-the-workspace)
+with a POSIX shell and jq 1.6 or newer. From the repository root, build
+once and split the fixture into independent outputs in a fresh directory.
+Only the manual profile needs a nonempty layer list.
+
+```sh
+NX_NO_CLOUD=true yarn nx run governance-cli-rust:cargo-build
+agov="$PWD/target/debug/agov"
+fixture="$PWD/packages/governance/core/rust/tests/fixtures/core-migration.json"
+demo="$(mktemp -d)"
+cd "$demo"
+for id in architecture ci code data issues planning repository; do
+  jq -e --arg id "$id" '.environment.inventories[] | select(.workspace.id == $id) | .workspace' \
+    "$fixture" > "$id.json"
+done
+jq '.environment | {
+  version, id, asOf, links, requirements,
+  sources: [.inventories[] | {sourceId, revision, authority, path: (.workspace.id + ".json")}],
+  profiles: (.inventories | map(select(has("profile")) | {key: .workspace.id, value: .profile}) | from_entries)
+}' "$fixture" > environment.json
+jq '{schemaVersion: 1, workspace: {id, name, root}, nodes, relations}' code.json > workspace.json
+jq '.profiles.code | .layers = ["app"]' environment.json > profile.json
+"$agov" assess --workspace workspace.json --profile profile.json --format json --output local.json
+"$agov" assess --environment environment.json --output composed.json
+jq '.assessment | {profile, violations}' local.json
+jq '{status, sources: [.environment.inventories[] | {sourceId, revision}],
+     links: .environment.links, coverage,
+     local: [.assessments[] | {workspaceId, profile: .assessment.profile,
+       findings: .assessment.violations}]}' composed.json
+```
+
+Both commands exit 0. Look for `ownership-presence` on `core` in the
+`project-ownership` assessment. Only `code` at `commit-7` receives a score.
+The `package` and `tests` requirements are `covered`. Inspect the actual
+test report too. Its conclusion is `failure`. Coverage establishes the
+presence of the requested evidence and says nothing about conformance.
+
+```sh
+jq '.environment.inventories[] | select(.workspace.id == "ci")
+    | .workspace.nodes[] | select(.id == "run-42") | .evidence' composed.json
+jq '.sources |= reverse' environment.json > reversed.json
+"$agov" assess --environment reversed.json --output repeated.json
+cmp composed.json repeated.json
+```
+
+### Compare independent outcomes
+
+Run these variants from the same directory. Each starts from the original
+manifest or inventory. Existing output files are overwritten.
+
+```sh
+jq '(.nodes[] | select(.id == "run-42").evidence) = []' ci.json > missing.json
+jq '(.sources[] | select(.sourceId == "github-actions").path) = "missing.json"' \
+  environment.json > incomplete.json
+"$agov" assess --environment incomplete.json --output gaps.json
+jq '{status, success, coverage}' gaps.json
+
+jq '(.links[] | select(.id == "validation").to.nodeId) = "missing"' \
+  environment.json > broken.json
+"$agov" assess --environment broken.json --output invalid.json || echo "exit $?"
+jq '{status, diagnostics}' invalid.json
+
+jq '.profiles.code.rules["ownership-presence"].severity = "error"' \
+  environment.json > strict.json
+"$agov" assess --environment strict.json --output failed.json || echo "exit $?"
+jq '{status, success, findings: .assessments[0].assessment.violations}' failed.json
+```
+
+| Change                      | Result                                                                                | Exit |
+| --------------------------- | ------------------------------------------------------------------------------------- | ---- |
+| Remove the CI sample        | `unverified` with `missing-evidence` for `tests`. The local warnings remain.          | 0    |
+| Break the `validation` link | `invalid` with `unknown-node` at the link target. Core withholds partial assessments. | 2    |
+| Raise ownership severity    | `covered` with `success: false` and a local ownership error.                          | 1    |
+
 ## CI coverage for Core and agov
 
 The [compatibility workflow](../.github/workflows/compatibility.yml) checks
 Linux, macOS and Windows on x64 and ARM64. Each of the six runners tests the
 Rust Core and CLI packages together, then unpacks the CLI crate outside the
-workspace. Cargo resolves Core and the runtime from crates.io.
+workspace. The composition preview needs APIs absent from Core and runtime
+0.0.1. Only the extracted test copy uses Cargo path patches for these two
+libraries from the checked-out commit. It resolves the patches offline,
+then tests and installs with a frozen lockfile. Remove the patches when
+the CLI pins published versions with composition support. The independent
+release workflow still requires registry dependencies.
 The job tests and installs `agov`, installs
 the dbt process separately from source and builds
 a temporary Node-API binding from source. Node.js [LTS lines](https://github.com/nodejs/Release#release-schedule)
