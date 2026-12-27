@@ -15,5 +15,6 @@ and the [npm CLI, JavaScript API and adapter host](packages/governance/cli-js/RE
 Community retains non-Nx integrations. Plugins retains Nx integration.
 
 Native agov ships on crates.io. The npm handoff preserves the package identity,
-existing versions and tags. Publication from this workspace stays disabled for
-npm and for Core under [#25](https://github.com/anarchitects/anarchitecture-governance/issues/25).
+existing versions and tags. Johan authorizes exact releases under the
+[manual npm and crates.io procedures](docs/release-readiness.md).
+Automatic publication stays disabled.

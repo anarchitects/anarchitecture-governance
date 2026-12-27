@@ -22,6 +22,56 @@ The no-op check uses cutover commit `9efdbf4`. For the prepared Rust crate the p
 
 The consumer check runs both README examples. The locked dry run checks the exact original manifest, clean Git revision and repository path, then compares the entire transport archive with the qualified crate. A local rehearsal proves the procedure for that checkout only. Repeat on the protected merge before release. The [authorization and recovery requirements](#from-rehearsal-to-an-authorized-release) still apply. The host publisher and source review workflow have no Core upload authority.
 
+## Publish to npm
+
+The [manual npm workflow](../.github/workflows/publish-npm.yml) prepares the two
+packages together for [#37](https://github.com/anarchitects/anarchitecture-governance/issues/37).
+Each upload needs its own signed tag. Keep the workspace manifests private.
+
+| Package                         | Proposed tag            | Change on `next` | Preserve `latest` |
+| ------------------------------- | ----------------------- | ---------------- | ----------------- |
+| `@anarchitects/governance-core` | `governance-core@0.4.6` | 0.4.5 → 0.4.6    | 0.4.4             |
+| `@anarchitects/governance-cli`  | `governance-cli@0.6.5`  | create at 0.6.5  | 0.6.1             |
+
+Nx Release selected these independent versions from [#104](https://github.com/anarchitects/anarchitecture-governance/pull/104).
+Core uses the [accepted comparison](#scope-and-preflight-23-december-2026) at
+`1742921`. The [CLI handoff](agov-compatibility.md#npm-maintenance) at `4f687e1`
+preserved Community's 0.6.4 source. Community tagged 0.6.2 and 0.6.3, while
+npm ends at 0.6.1. Keep all of that history. Each project alone had no bump
+at its handoff. In a detached, remote-free copy, the two local comparison
+markers, Conventional Commits and Nx's automatic dependent update with
+`preserveMatchingDependencyRanges: false` yielded the committed changelogs
+and CLI's `^0.4.6` dependency. Never push the comparison markers.
+
+1. After review and merge, confirm protected main, integrated CI and compatibility,
+   both tag protections per package and the main-only `npm-release` environment.
+   In each package's [npm trusted publisher settings](https://docs.npmjs.com/trusted-publishers/),
+   confirm only the intended GitHub publisher for `anarchitects/anarchitecture-governance`,
+   workflow `publish-npm.yml`, environment `npm-release`. Allow direct publication.
+   Separate channel management is unnecessary. Confirm Community has retired its
+   upload path and Johan retains recovery access.
+2. Select **Publish to npm** on main and **prepare**. The macOS ARM64 build
+   checks the native and JavaScript paths and runs the CLI against the candidate
+   Core. The isolated Nx dry run removes private workspace metadata, preserves
+   the portable entry and notices and inventories both tarballs. Download
+   `npm-candidate` and check its README examples, links, license, inventory,
+   source, checks and channel changes. Retain the exact archives, record,
+   approvals and receipts in restricted storage before the seven-day expiry.
+3. Obtain Johan's [tag and publication authorizations](#from-rehearsal-to-an-authorized-release).
+   For each approved package, sign the unmodified record with
+   `git tag -s --cleanup=verbatim -F release.txt <tag> <reviewed-commit>`.
+   Exempt only that tag from creation protection to push it, restore the freeze
+   immediately and verify the signature and both rules. Keep history protected.
+4. Select **publish-core** on the same main commit. Review the verified tag,
+   preparation run and digest before approving `npm-release`. After Core's
+   provenance, channel and clean installation pass, use **publish-cli** the
+   same way. The protected job reproduces the selected archive with scripts
+   disabled and runs Nx's standard npm publisher on `next`. No promotion follows.
+5. Check each published README, links and install instructions and update #37.
+   If anything fails, [reconcile the original operation](#partial-completion-and-recovery).
+   Never repeat a successful upload to retry a check. Refresh the predecessor
+   versions and channel expectations before a subsequent release.
+
 ## Publish to crates.io
 
 The [manual workflow](../.github/workflows/publish-crates.yml) handles one independently versioned package per run. Nx selects the version and changelog in the release PR. Each package retains its own registry identity, release tag, candidate and checks.

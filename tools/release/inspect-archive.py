@@ -17,8 +17,12 @@ def inspect(line, name, version, commit, repository, source):
     metadata = {"package.json"} if npm else {"Cargo.toml", "Cargo.toml.orig", ".cargo_vcs_info.json"}
     required = metadata | {"LICENSE", "NOTICE", "README.md"}
     addon = "bindings/napi/dist/native/governance-core.node"
-    required.update({"dist/index.js", "dist/index.d.ts", "host/portable-entry.mjs", addon}
-                    if npm else {"Cargo.lock", "src/lib.rs", "CHANGELOG.md"})
+    cli = name == "@anarchitects/governance-cli"
+    if npm:
+        required.update({"dist/index.js", "dist/index.d.ts"})
+        required.update({"dist/bin/agov.js"} if cli else {"host/portable-entry.mjs", addon})
+    else:
+        required.update({"Cargo.lock", "src/lib.rs", "CHANGELOG.md"})
     files, seen = {}, set()
     with tarfile.open(fileobj=sys.stdin.buffer, mode="r|gz") as archive:
         for member in archive:
@@ -41,14 +45,19 @@ def inspect(line, name, version, commit, repository, source):
                 "Unexpected npm staging")
         # Compare the portable packer's exact changes against the committed manifest.
         original.pop("nx")
-        original["files"].extend(["host/*.mjs", addon, "NOTICE"])
-        original["exports"]["."] = {
-            "types": original["types"], "node-addons": "./host/portable-entry.mjs",
-            "default": original["main"],
-        }
-        require(original == package, "Unexpected portable manifest change")
+        if cli:
+            require(package["bin"] == {"agov": "dist/bin/agov.js"}, "Wrong CLI entry")
+        else:
+            require(name == "@anarchitects/governance-core", "Unexpected npm project")
+            original["files"].extend(["host/*.mjs", addon, "NOTICE"])
+            original["exports"]["."] = {
+                "types": original["types"], "node-addons": "./host/portable-entry.mjs",
+                "default": original["main"],
+            }
+        require(original == package, "Unexpected npm manifest change")
         require(package.get("repository") == {
-            "url": f"git+{repository}.git", "type": "git", "directory": "packages/governance/core"
+            "url": f"git+{repository}.git", "type": "git",
+            "directory": "packages/governance/" + ("cli-js" if cli else "core")
         }, "Wrong npm repository")
     else:
         original = tomllib.loads(source)["package"]

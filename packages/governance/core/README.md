@@ -33,13 +33,15 @@ Use this package when you are building:
 
 ## Installation and compatibility
 
-Use Node.js 24.24.0 for the example below. The portable 0.4.5 package was
-published on `next`. The JavaScript-only 0.4.4 release remains a rollback
-option for compatible consumers. An unversioned install follows `latest`.
-Tags can move, so pin the version you tested.
+Use Node.js 24.24.0 for this example. It targets portable Core 0.4.6.
+Until 0.4.6 appears in the [npm version history](https://www.npmjs.com/package/@anarchitects/governance-core?activeTab=versions),
+use 0.4.5 for the quick start. The target channel for 0.4.6 is `next`.
+An unversioned install follows `latest` (0.4.4 at release preparation).
+Check `npm view @anarchitects/governance-core dist-tags` before choosing
+between `latest` and `next`. Pin an exact version for reproducible results.
 
 ```bash
-npm install @anarchitects/governance-core@0.4.5
+npm install @anarchitects/governance-core@0.4.6 --save-exact
 ```
 
 On macOS ARM64 with Node 24.24.0, Node-API 10 or later, addons enabled
@@ -54,8 +56,7 @@ load the binary (`ERR_DLOPEN_DISABLED` or `ERR_DLOPEN_FAILED`). A missing
 binary on a supported Mac can instead produce `MODULE_NOT_FOUND`. Restore
 the complete installation from your lockfile in that case.
 
-**Source preview.** On the same supported macOS configuration, the
-unreleased candidate also uses Rust for eligible graph normalization,
+On the same supported macOS configuration, 0.4.6 also uses Rust for eligible graph normalization,
 built-in policy evaluation, signal generation, report filtering, breakdowns,
 top issues and signals, health and recommendations. This includes assessments
 with active conformance findings. JavaScript preserves your original
@@ -310,7 +311,8 @@ for sensitive reports. Before upgrading, check the
 and compare the findings for your inputs. To roll back, restore your previous
 manifest and lockfile together, including compatible adapter, extension and
 host versions. For npm projects, run `npm ci` and repeat the assessment.
-Packages that require Core `^0.4.5` cannot use 0.4.4 by changing Core alone.
+CLI 0.6.5 requires Core `^0.4.6`. To return to portable Core 0.4.5 or
+JavaScript-only 0.4.4, restore compatible host and integration versions too.
 
 ## FAQ
 

@@ -1,6 +1,6 @@
 {
   "name": "@anarchitects/governance-cli",
-  "version": "0.6.4",
+  "version": "0.6.5",
   "private": true,
   "description": "JavaScript API, agov command and Node.js host for Governance adapters and extensions.",
   "keywords": [
@@ -18,7 +18,7 @@
     "directory": "packages/governance/cli-js"
   },
   "bin": {
-    "agov": "./dist/bin/agov.js"
+    "agov": "dist/bin/agov.js"
   },
   "files": [
     "dist",
@@ -38,7 +38,7 @@
     }
   },
   "dependencies": {
-    "@anarchitects/governance-core": "^0.4.5",
+    "@anarchitects/governance-core": "^0.4.6",
     "yaml": "^2.8.1"
   },
   "nx": {

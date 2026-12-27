@@ -1,0 +1,217 @@
+name: Publish to npm
+run-name: npm ${{ inputs.operation }} from ${{ github.sha }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: Prepare both packages or publish one signed package on next
+        type: choice
+        options: [prepare, publish-core, publish-cli]
+        default: prepare
+        required: true
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: governance-npm-release
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  NX_NO_CLOUD: 'true'
+  NX_DAEMON: 'false'
+  NX_ISOLATE_PLUGINS: 'false'
+  UNIT: ${{ inputs.operation == 'publish-cli' && 'cli' || 'core' }}
+
+jobs:
+  prepare:
+    if: inputs.operation == 'prepare' && github.repository == 'anarchitects/anarchitecture-governance' && github.actor_id == '5003361' && github.ref == 'refs/heads/main' && github.ref_protected && github.run_attempt == 1
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Build portable Core and the JavaScript host
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(uname -m)" = arm64
+          umask 022
+          corepack enable
+          rustup toolchain install 1.100.1 --profile minimal
+          cargo fetch --locked
+          yarn install --immutable
+          yarn nx run governance-core:test-portable-candidate
+          yarn nx run governance-cli:build
+          python3 tools/release/rehearse.py --npm "$RUNNER_TEMP/candidate"
+          node tools/release/check-npm.mjs "$RUNNER_TEMP/candidate"
+          test -z "$(git status --porcelain)"
+      - name: Bind the archives to main, integrated checks and npm history
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node tools/release/npm.mjs prepare "$RUNNER_TEMP/candidate"
+          cat "$RUNNER_TEMP/candidate/release.txt" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: npm-candidate
+          path: ${{ runner.temp }}/candidate/
+          if-no-files-found: error
+          retention-days: 7
+
+  check-tag:
+    if: (inputs.operation == 'publish-core' || inputs.operation == 'publish-cli') && github.repository == 'anarchitects/anarchitecture-governance' && github.actor_id == '5003361' && github.ref == 'refs/heads/main' && github.ref_protected && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.tag.outputs.run }}
+      oid: ${{ steps.tag.outputs.oid }}
+      record: ${{ steps.tag.outputs.record }}
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - id: tag
+        name: Verify the selected signed tag and original preparation before review
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          repo="repos/$GITHUB_REPOSITORY"
+          dir=core
+          if [[ "$UNIT" == cli ]]; then dir=cli-js; fi
+          version=$(jq -er .version "packages/governance/$dir/package.json")
+          [[ "$version" =~ ^0\.[0-9]+\.[0-9]+$ ]]
+          tag="governance-$UNIT@$version"
+          oid=$(gh api "$repo/git/ref/tags/$tag" --jq 'select(.object.type=="tag") | .object.sha')
+          [[ "$oid" =~ ^[0-9a-f]{40}$ ]]
+          cd "$RUNNER_TEMP"
+          gh api "$repo/git/tags/$oid" > tag.json
+          jq -e --arg sha "$GITHUB_SHA" --arg tag "$tag" '
+            .tag==$tag and .object.type=="commit" and .object.sha==$sha and
+            .verification.verified and .verification.reason=="valid"' tag.json
+          jq -erj .verification.payload tag.json > payload
+          jq -erj .verification.signature tag.json > signature.asc
+          GNUPGHOME=$(mktemp -d)
+          export GNUPGHOME
+          gh api users/vrxj81/gpg_keys --jq '.[] | select(.key_id=="53A258C0E458B590" and .can_sign and (.revoked|not)) | .raw_key' |
+            gpg --batch --import
+          gpg --batch --status-fd 1 --verify signature.asc payload |
+            grep -F '[GNUPG:] VALIDSIG 4CB58E81A63C37FC933C578B53A258C0E458B590 '
+          sed '1,/^$/d' payload > signed.txt
+          line=$(head -1 signed.txt)
+          run=${line##*/}
+          [[ "$run" =~ ^[0-9]+$ && "$line" == "Run $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$run" ]]
+          gh api "$repo/actions/runs/$run" | jq -e --arg sha "$GITHUB_SHA" --arg repo "$GITHUB_REPOSITORY" '
+            .repository.full_name==$repo and .path==".github/workflows/publish-npm.yml" and
+            .display_title==("npm prepare from "+$sha) and .event=="workflow_dispatch" and .actor.id==5003361 and
+            .head_branch=="main" and .head_sha==$sha and .run_attempt==1 and .conclusion=="success"'
+          gh run download "$run" --repo "$GITHUB_REPOSITORY" --name npm-candidate --dir reviewed
+          cmp signed.txt reviewed/release.txt
+          cd "$GITHUB_WORKSPACE"
+          PREPARATION="$run" node tools/release/npm.mjs check "$RUNNER_TEMP/reviewed" "$UNIT"
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "oid=$oid" >> "$GITHUB_OUTPUT"
+          echo "record=$(sha256sum "$RUNNER_TEMP/signed.txt" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          echo "Verified $tag ($oid) on next from run $run" >> "$GITHUB_STEP_SUMMARY"
+          sha256sum "$RUNNER_TEMP/reviewed/$UNIT.tgz" >> "$GITHUB_STEP_SUMMARY"
+
+  publish:
+    needs: check-tag
+    if: github.run_attempt == 1 && github.ref == 'refs/heads/main' && github.ref_protected && github.actor_id == '5003361'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: npm-release
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    env:
+      PREPARATION: ${{ needs.check-tag.outputs.run }}
+      RECORD: ${{ needs.check-tag.outputs.record }}
+      TAG: ${{ needs.check-tag.outputs.tag }}
+      OID: ${{ needs.check-tag.outputs.oid }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: npm-candidate
+          github-token: ${{ github.token }}
+          run-id: ${{ needs.check-tag.outputs.run }}
+          path: ${{ runner.temp }}/reviewed
+      - name: Install pinned Nx without lifecycle scripts
+        run: |
+          corepack enable
+          yarn install --immutable --mode=skip-build
+      - name: Reproduce the signed transport and recheck under the npm release lock
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          dir="$RUNNER_TEMP/reviewed"
+          echo "$RECORD  $dir/release.txt" | sha256sum -c -
+          node tools/release/npm.mjs check "$dir" "$UNIT"
+          python3 tools/release/rehearse.py --restore-npm "$UNIT" "$dir/$UNIT.tgz" "$RUNNER_TEMP/publisher"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq .object.sha)" = "$OID"
+      - name: Publish only this package via Nx and npm trusted publishing
+        env:
+          npm_config_ignore_scripts: 'true'
+          npm_config_provenance: 'true'
+        run: |
+          cd "$RUNNER_TEMP/publisher"
+          export NX_WORKSPACE_ROOT_PATH="$PWD"
+          ./node_modules/.bin/nx release publish -p "governance-$UNIT" --registry=https://registry.npmjs.org/ --tag=next --access=public --outputStyle=static
+
+  verify:
+    needs: [check-tag, publish]
+    runs-on: macos-15
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: npm-candidate
+          github-token: ${{ github.token }}
+          run-id: ${{ needs.check-tag.outputs.run }}
+          path: ${{ runner.temp }}/reviewed
+      - name: Verify npm archive, channel, signed provenance and clean installation
+        env:
+          RECORD: ${{ needs.check-tag.outputs.record }}
+        run: |
+          dir="$RUNNER_TEMP/reviewed"
+          echo "$RECORD  $dir/release.txt" | shasum -a 256 -c -
+          for attempt in {1..12}; do
+            if node tools/release/npm.mjs verify "$dir" "$UNIT"; then break; fi
+            if [[ "$attempt" == 12 ]]; then exit 1; fi
+            sleep 10
+          done
+          node tools/release/check-npm.mjs "$dir" "$UNIT"

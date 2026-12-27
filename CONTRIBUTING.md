@@ -71,10 +71,12 @@ each distribution at its next planned release.
 
 ## Release boundary
 
-Automatic releases stay disabled. Use the [shared crates.io workflow](docs/release-readiness.md#publish-to-cratesio)
+Automatic releases stay disabled. For portable Core and the JavaScript CLI,
+follow the [npm release procedure](docs/release-readiness.md#publish-to-npm).
+Use the [shared crates.io workflow](docs/release-readiness.md#publish-to-cratesio)
 for Rust Core and the dbt adapter. The [manual host workflow](docs/host-releases.md)
 continues to handle agov and Python until they migrate. Each run selects one
-package. Neither workflow creates tags. Keep independent versions, existing
+package for upload. Workflows never create tags. Keep independent versions, existing
 public identities and reachable tags.
 Verify the historical changes and a no-op against the current admitted baseline
 before enabling release selection. Nx Conventional Commits drive versions
