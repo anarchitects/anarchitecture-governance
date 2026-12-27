@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "id": "design",
+  "revision": "design-4",
+  "title": "Generation through independent packs",
+  "elements": [
+    { "id": "generate", "kind": "capability", "name": "Generate" },
+    { "id": "engine", "kind": "component", "name": "Engine" },
+    { "id": "delivery", "kind": "service", "name": "Delivery" },
+    { "id": "port", "kind": "interface", "name": "Extension port" }
+  ],
+  "relationships": [
+    { "id": "provides", "kind": "realizes", "from": "engine", "to": "generate" },
+    { "id": "api", "kind": "exposes", "from": "delivery", "to": "port" }
+  ]
+}

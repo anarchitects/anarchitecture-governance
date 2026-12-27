@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "mappings": [
+    {
+      "id": "generator",
+      "from": { "workspaceId": "intent", "nodeId": "generate" },
+      "sourceRevision": "design-4",
+      "targetWorkspaceId": "implementation",
+      "targetRevision": "build-9",
+      "candidates": [
+        {
+          "id": "engine",
+          "sourceId": "review",
+          "revision": "decision-2",
+          "authority": "authoritative",
+          "algorithmVersion": "1",
+          "confidence": 1,
+          "versionRange": { "min": 2, "before": 4 },
+          "selector": {
+            "kind": "explicit",
+            "reviewId": "review-2",
+            "to": { "workspaceId": "implementation", "nodeId": "engine" }
+          }
+        }
+      ]
+    }
+  ]
+}

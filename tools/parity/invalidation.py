@@ -70,7 +70,8 @@ with tempfile.TemporaryDirectory(prefix="core-invalidation-") as directory:
     rust.write_text(edited)
     affected = json.loads(yarn("nx", "show", "projects", "--affected", "--files=" +
                                str(rust.relative_to(work)), "--json"))
-    check(sorted(affected) == ["governance-cli", "governance-cli-rust", "governance-core",
+    check(sorted(affected) == ["governance-architecture-rust", "governance-cli",
+                               "governance-cli-rust", "governance-core",
                                "governance-core-napi", "governance-core-rust", "governance-dbt-rust",
                                "governance-host-dbt", "governance-runtime-rust"], affected)
     changed, _ = pack("parity-probe")

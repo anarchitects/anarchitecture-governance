@@ -23,7 +23,10 @@ Nx and Cargo rehearsals and the controls for the next genuine release.
 The [cutover record](docs/core-cutover.md) covers ownership, consumer continuity
 and rollback.
 The [Foundation roadmap](docs/core-backlog.md) connects native Rust delivery
-with executable architecture governance. [Nx Governance](docs/core-backlog.md#nx-governance)
+with executable architecture governance. The optional
+[architecture integration](packages/governance/architecture/README.md) projects
+reviewed intent and maps it to independently observed inventories.
+[Nx Governance](docs/core-backlog.md#nx-governance)
 extends native Nx capabilities and stays in [Plugins](https://github.com/anarchitects/anarchitecture-plugins).
 The [delivery board](https://github.com/orgs/anarchitects/projects/31/views/1)
 tracks current work and the [milestone view](https://github.com/orgs/anarchitects/projects/31/views/2)
@@ -50,6 +53,7 @@ Run the TypeScript checks and the independent Rust suite with
 ```sh
 yarn nx run-many -p governance-core -t build lint test typecheck
 yarn nx run governance-core-rust:cargo-test
+yarn nx run governance-architecture-rust:test
 yarn nx run governance-runtime-rust:test
 yarn nx run governance-cli-rust:test
 yarn nx run governance-dbt-rust:test

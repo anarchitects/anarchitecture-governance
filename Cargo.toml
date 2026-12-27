@@ -1,5 +1,6 @@
 [workspace]
 members = [
+  "packages/governance/architecture",
   "packages/governance/core/rust",
   "packages/governance/core/bindings/napi",
   "packages/governance/cli",
