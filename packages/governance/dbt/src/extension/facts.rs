@@ -195,7 +195,8 @@ fn presence(d: &Value, field: &str) -> Fact {
     if let Some(v) = d["validation"].get(field) {
         let flag = match v {
             Value::Bool(b) => Some(*b),
-            Value::Object(_) if field == "contract" => Some(true),
+            // dbt emits a contract object even when enforcement is off.
+            Value::Object(_) if field == "contract" => v["enforced"].as_bool(),
             Value::Array(a) if field == "tests" => Some(!a.is_empty()),
             Value::String(s) if field == "tests" => Some(!s.trim().is_empty()),
             _ => None,

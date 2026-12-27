@@ -1,0 +1,139 @@
+{
+  "metadata": {
+    "dbt_schema_version": "https://schemas.getdbt.com/dbt/manifest/v12.json",
+    "dbt_version": "1.11.11",
+    "project_name": "contract_check"
+  },
+  "nodes": {
+    "model.contract_check.daily_cash": {
+      "unique_id": "model.contract_check.daily_cash",
+      "resource_type": "model",
+      "package_name": "contract_check",
+      "name": "daily_cash",
+      "description": "Net settled cash in EUR cents.",
+      "meta": {
+        "anarchitects": {
+          "governance": {
+            "publicInterface": true
+          }
+        }
+      },
+      "config": {
+        "materialized": "table",
+        "contract": {
+          "enforced": false,
+          "alias_types": true
+        }
+      },
+      "unrendered_config": {},
+      "contract": {
+        "enforced": false,
+        "alias_types": true,
+        "checksum": null
+      }
+    },
+    "model.contract_check.disabled": {
+      "unique_id": "model.contract_check.disabled",
+      "resource_type": "model",
+      "package_name": "contract_check",
+      "name": "disabled",
+      "description": "Net settled cash in EUR cents.",
+      "meta": {
+        "anarchitects": {
+          "governance": {
+            "publicInterface": true
+          }
+        }
+      },
+      "config": {
+        "materialized": "table",
+        "contract": {
+          "enforced": false,
+          "alias_types": true
+        }
+      },
+      "unrendered_config": {
+        "contract": {
+          "enforced": false
+        }
+      },
+      "contract": {
+        "enforced": false,
+        "alias_types": true,
+        "checksum": null
+      }
+    },
+    "model.contract_check.enabled": {
+      "unique_id": "model.contract_check.enabled",
+      "resource_type": "model",
+      "package_name": "contract_check",
+      "name": "enabled",
+      "description": "Net settled cash in EUR cents.",
+      "meta": {
+        "anarchitects": {
+          "governance": {
+            "publicInterface": true
+          }
+        }
+      },
+      "config": {
+        "materialized": "table",
+        "contract": {
+          "enforced": true,
+          "alias_types": true
+        }
+      },
+      "unrendered_config": {
+        "contract": {
+          "enforced": true
+        }
+      },
+      "contract": {
+        "enforced": true,
+        "alias_types": true,
+        "checksum": "be2970c0a63615e4430b2ed8320e96363fa793abec967b390b982aa60b6b7306"
+      }
+    },
+    "model.contract_check.internal": {
+      "unique_id": "model.contract_check.internal",
+      "resource_type": "model",
+      "package_name": "contract_check",
+      "name": "internal",
+      "description": "Net settled cash in EUR cents.",
+      "meta": {
+        "anarchitects": {
+          "governance": {
+            "publicInterface": false
+          }
+        }
+      },
+      "config": {
+        "materialized": "table",
+        "contract": {
+          "enforced": false,
+          "alias_types": true
+        }
+      },
+      "unrendered_config": {},
+      "contract": {
+        "enforced": false,
+        "alias_types": true,
+        "checksum": null
+      }
+    }
+  },
+  "sources": {},
+  "exposures": {},
+  "parent_map": {
+    "model.contract_check.disabled": [],
+    "model.contract_check.daily_cash": [],
+    "model.contract_check.enabled": [],
+    "model.contract_check.internal": []
+  },
+  "child_map": {
+    "model.contract_check.disabled": [],
+    "model.contract_check.daily_cash": [],
+    "model.contract_check.enabled": [],
+    "model.contract_check.internal": []
+  }
+}

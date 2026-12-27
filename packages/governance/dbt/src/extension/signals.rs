@@ -163,7 +163,7 @@ fn resource(out: &mut Vec<Value>, n: &Node, diagnostics: &[&Value]) {
                 "contract-enabled",
                 "compliance",
                 "info",
-                format!("Contract metadata is present for {id}."),
+                format!("Contract enforcement is enabled for {id}."),
                 &[],
                 json!({"contractPresent":true,"resolutionStatus":"resolved"}),
             );
@@ -172,7 +172,7 @@ fn resource(out: &mut Vec<Value>, n: &Node, diagnostics: &[&Value]) {
                 "contract-missing-for-public-model-candidate",
                 "compliance",
                 "warning",
-                format!("Public or governed dbt model {id} does not expose contract metadata."),
+                format!("Public or governed dbt model {id} lacks an enforced contract."),
                 &[],
                 json!({"publicInterface":true,"contractPresent":false,"resolutionStatus":n.contract.status()}),
             );
