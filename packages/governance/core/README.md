@@ -33,10 +33,10 @@ Use this package when you are building:
 
 ## Installation and compatibility
 
-Use Node.js 24.24.0 for the example below. Install the exact version to
-select the portable package. The `next` channel currently carries 0.4.5.
-An unversioned install follows `latest`, currently 0.4.4 (JavaScript only).
-Channels can change.
+Use Node.js 24.24.0 for the example below. The portable 0.4.5 package was
+published on `next`. The JavaScript-only 0.4.4 release remains a rollback
+option for compatible consumers. An unversioned install follows `latest`.
+Tags can move, so pin the version you tested.
 
 ```bash
 npm install @anarchitects/governance-core@0.4.5
@@ -44,10 +44,15 @@ npm install @anarchitects/governance-core@0.4.5
 
 On macOS ARM64 with Node 24.24.0, Node-API 10 or later, addons enabled
 and synchronous ESM loading, the portable package can use the included
-native addon. Linux x64 uses JavaScript. Other Node configurations select
-JavaScript too, with no claim of testing every combination. Both paths use
-the same named exports. You need neither a compiler nor Nx. Extension
-callbacks always run in JavaScript.
+native addon. Linux, Windows, Intel Macs and other Node versions select
+JavaScript. Both paths use the same named exports. You need neither a
+compiler nor Nx. Extension callbacks always run in JavaScript.
+
+Use `node --no-addons example.mts` to run the example in JavaScript.
+The host also selects JavaScript if Node disables the addon or cannot
+load the binary (`ERR_DLOPEN_DISABLED` or `ERR_DLOPEN_FAILED`). A missing
+binary on a supported Mac can instead produce `MODULE_NOT_FOUND`. Restore
+the complete installation from your lockfile in that case.
 
 **Source preview.** On the same supported macOS configuration, the
 unreleased candidate also uses Rust for eligible graph normalization,
@@ -302,7 +307,10 @@ include the Node version, OS, architecture and a minimal example in the
 Follow the [security policy](https://github.com/anarchitects/anarchitecture-governance/blob/main/SECURITY.md)
 for sensitive reports. Before upgrading, check the
 [npm version history](https://www.npmjs.com/package/@anarchitects/governance-core?activeTab=versions)
-and compare the findings for your inputs. Keep your previous lockfile for rollback.
+and compare the findings for your inputs. To roll back, restore your previous
+manifest and lockfile together, including compatible adapter, extension and
+host versions. For npm projects, run `npm ci` and repeat the assessment.
+Packages that require Core `^0.4.5` cannot use 0.4.4 by changing Core alone.
 
 ## FAQ
 

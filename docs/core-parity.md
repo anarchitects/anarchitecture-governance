@@ -111,7 +111,7 @@ A disposable checkout with the proposed manifest and lock passed the independent
 
 **The architectural objective is zero duplicated governance semantics, while retaining the JavaScript interoperability layer.** Rust Core owns the rules and calculations. The JavaScript host preserves the npm API, invokes callbacks and maintains observable object identity, property access and error behavior.
 
-For each operation moved under #85 or #86, verify which implementation runs and compare its results with the packed baseline. Under #87, remove the duplicate only when every supported caller has a verified replacement or an accepted migration with tested rollback. Until then, keep the fallback and name the caller or behavior that still needs it.
+The [installed comparison and fallback decisions](#installed-comparison-and-fallback-decisions) cover the combined changes from #85 and #86. Remove a JavaScript calculation only when every supported caller has a verified replacement or an accepted migration with tested rollback.
 
 **27 December 2026 · [#84](https://github.com/anarchitects/anarchitecture-governance/issues/84) under [#36](https://github.com/anarchitects/anarchitecture-governance/issues/36).** The inventory below describes npm 0.4.5. Its JavaScript CLI asks for both a graph and a workspace from the same adapter result. Only the workspace can reach Rust in that version. See [the source candidate](#graph-and-policy-routing-in-the-source-candidate) for the changes under [#85](https://github.com/anarchitects/anarchitecture-governance/issues/85).
 
@@ -184,4 +184,22 @@ The [dispatch checks](../packages/governance/core/tests/conformance/signals-repo
 
 On Node 24.24.0, the private pack matched the retained 0.4.5 archive on macOS ARM64 with the addon enabled, disabled and rejected, and on Linux x64 with JS. The qualified pack reached all 16 traced operations. The TypeScript CLI, dbt CLI and Node dbt runtime kept health scores of 26, 59 and 59 with addons enabled and disabled. The dbt runtime also reached Rust for grouping, health and both breakdowns. Fixture comparisons excluded live timestamps and their derived signal IDs. The fixed snapshots checked IDs directly.
 
-Keep JS calculations for unsupported or unavailable addons and stages whose inputs would lose behavior during serialization, including accessors, executable metadata and malformed records. A fallback is selected before dispatch. A callback failure propagates once. [#87](https://github.com/anarchitects/anarchitecture-governance/issues/87) owns installed comparison and rollback before any removal.
+### Installed comparison and fallback decisions
+
+**27 December 2026 · [#87](https://github.com/anarchitects/anarchitecture-governance/issues/87).** All ten installations passed across the [#99 candidate](https://github.com/anarchitects/anarchitecture-governance/pull/99), published baseline and rollback. Every changed JavaScript stage still serves callers on Linux x64 and with `node --no-addons`, even when the same input reaches Rust on macOS ARM64. We retained each fallback. No consumer migration or intentional compatibility change is required.
+
+The [selector](#what-selects-javascript) is unchanged. On the qualified Mac, the installed addon ran for the TypeScript and dbt CLI assessments, the dbt runtime, the legacy Python handoff and Nx. Disabled and unloadable addons selected JS. A missing binary and unexpected loader errors still surfaced. The host also needs these paths when the addon loads successfully.
+
+- **Workspace and policy.** Keep JS normalization for observable getters, proxies and object keys whose identity matters. Keep missing-profile behavior, individual rule objects, registered rule packs and exception application in JS.
+- **Signals and measurements.** Keep JS calculations for inputs that cannot cross the binding intact, such as executable metadata. Extension providers receive the original selected signals. A thrown value or rejection propagates once without retrying the callback.
+- **Reports and health.** Keep JS evaluation for nonportable records. For eligible calls Rust selects records and computes results, while JS preserves caller references, unfiltered arrays and nested values.
+
+#### Installed checks and rollback
+
+Reused the [five configurations and comparison fields](#installed-comparison-and-rollback) on macOS ARM64 and in an emulated Linux x64 container with Node 24.24.0. The source set used Governance's JS CLI 0.6.4 and the five Community adapter, extension and runtime packages. The published set used CLI 0.6.1 and its compatible companions. Only the disposable Nx fixture overrode its Core pins.
+
+Staged the retained archives and new private pack separately from the frozen #7 extraction check. The [lock builder](../tools/parity/locks.mjs) and [matrix](../tools/parity/matrix.mjs) ran unchanged. Each clean offline installation resolved one Core copy and passed 43 cases, the callback, identity and error checks, and imports of 120 runtime values and 210 types. The ordered comparisons matched within each platform and the cross-platform digest matched #7. Health stayed at 26 for TypeScript, 59 for all three dbt paths and 67 for Nx.
+
+Restoring the 0.4.5 baseline manifest and lockfile on macOS kept the same consumers and reproduced the candidate results. The 0.4.4 rollback passed on both platforms with the older compatible set. The [npm example](../packages/governance/core/README.md#quick-start) printed `package:api` and `dependency` on macOS with and without addons for all three Core archives.
+
+Separate Cargo consumers used the unpacked candidate and retained 0.0.1 archive. Both passed the shared workspace and evaluation tests and printed `2 findings` for the [Rust example](../packages/governance/core/rust/README.md). The candidate also passed composition and migration tests. These local checks leave package identities, channels and versions unchanged. Registry verification remains with [#25](https://github.com/anarchitects/anarchitecture-governance/issues/25) and [#37](https://github.com/anarchitects/anarchitecture-governance/issues/37).
