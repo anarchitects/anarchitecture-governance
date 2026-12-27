@@ -86,13 +86,17 @@ fn select(rows: &Value, filters: &Value, keys: &[&str]) -> Vec<Value> {
         .collect()
 }
 
+pub fn passes_policy(assessment: &Value) -> bool {
+    !list(&assessment["violations"])
+        .iter()
+        .any(|v| v["severity"] == "error")
+}
+
 pub fn assessed(command: &str, artifacts: &Value, profile: &Value, filters: &Value) -> Value {
     let workspace = &artifacts["workspace"];
     let assessment = &artifacts["assessment"];
     if matches!(command, "assess" | "check") {
-        let success = !list(&assessment["violations"])
-            .iter()
-            .any(|v| v["severity"] == "error");
+        let success = passes_policy(assessment);
         return json!({"command":command,"success":success,"assessment":assessment,
             "graph":pick(workspace,&["nodes","relations"]),
             "artifacts":pick(artifacts,&["capabilities","diagnostics","extensionDiagnostics"])});

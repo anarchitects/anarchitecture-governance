@@ -49,6 +49,7 @@ pub struct Request {
 
 pub enum Source {
     Workspace(Option<PathBuf>),
+    Environment(PathBuf),
     Integration(Box<crate::native::Integration>),
     Node,
 }
@@ -67,6 +68,9 @@ fn filter_names(command: &str) -> &'static [&'static str] {
 
 fn flags(command: &str) -> Vec<&'static str> {
     let mut keys = vec!["config", "format", "output"];
+    if command == "assess" {
+        keys.push("environment");
+    }
     if command != "profile validate" {
         keys.extend(["workspace", "root", "adapter"]);
     }
@@ -118,7 +122,13 @@ pub fn parse(argv: &[String]) -> Result<Option<Options>> {
         if matches!(arg, "-h" | "--help") {
             println!("agov {} [options]", options.command);
             for name in allowed.iter().chain(filters) {
-                println!("  --{name} <value>");
+                if *name == "environment" {
+                    println!(
+                        "  --environment <manifest.json>  JSON only, optional --output, no discovery"
+                    );
+                } else {
+                    println!("  --{name} <value>");
+                }
             }
             if options.command == "assess" {
                 println!("  --include-top-signals");
@@ -151,6 +161,9 @@ pub fn parse(argv: &[String]) -> Result<Option<Options>> {
                 )
             })?;
         if allowed.contains(&key) {
+            if key == "environment" && options.flags.get(key).is_some() {
+                return Err(invalid("Select only one environment."));
+            }
             options.flags[key] = json!(value);
             continue;
         }
@@ -246,6 +259,32 @@ impl Options {
     pub fn resolve(self) -> Result<Request> {
         let cwd = env::current_dir().map_err(|e| invalid(e.to_string()))?;
         let explicit = |key: &str| self.flags[key].as_str().map(|s| cwd.join(s));
+        // An environment declares all its inputs. Never discover local defaults
+        // or dispatch to an adapter or the Node host for this request.
+        if let Some(manifest) = explicit("environment") {
+            if self.top
+                || ["workspace", "adapter", "root", "profile", "config"]
+                    .iter()
+                    .any(|key| self.flags.get(*key).is_some())
+                || self
+                    .flags
+                    .get("format")
+                    .is_some_and(|format| format != "json")
+            {
+                return Err(invalid(
+                    "Use --environment only with --format json and/or --output.",
+                ));
+            }
+            return Ok(Request {
+                command: self.command,
+                profile: None,
+                source: Source::Environment(manifest),
+                output: explicit("output"),
+                format: "json".into(),
+                filters: self.filters,
+                include_top_signals: false,
+            });
+        }
         let config_path = explicit("config")
             .or_else(|| explicit("root").and_then(|p| discover(&p, CONFIG)))
             .or_else(|| discover(&cwd, CONFIG));

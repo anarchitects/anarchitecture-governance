@@ -11,10 +11,8 @@ Use Rust 1.100.1, Cargo and a system linker. The native CLI targets Linux
 (glibc), macOS and Windows on x64 and ARM64. These POSIX shell commands use
 a fresh directory so you can keep an existing npm installation.
 
-Version 0.0.2 adds [independently installed adapters](#run-an-independently-installed-adapter).
-Check [crates.io](https://crates.io/crates/anarchitects-governance-cli) for availability
-before upgrading. Until 0.0.2 appears there, use 0.0.1 for manual workspaces
-and the optional npm host.
+[Version 0.0.2 on crates.io](https://crates.io/crates/anarchitects-governance-cli/0.0.2)
+adds [independently installed adapters](#run-an-independently-installed-adapter).
 
 ```sh
 prefix="$(mktemp -d)"
@@ -68,9 +66,59 @@ A successful check can contain warnings. Read `assessment.violations` and
 `artifacts.diagnostics` before interpreting a score. A missing classification,
 owner or diagnostic is no proof of compliance.
 
+## Assess an environment (unreleased)
+
+Use `--workspace` to apply one policy to a manual inventory. Use
+`assess --environment` to follow explicit links across independent
+inventories. This preview requires the development CLI, runtime and Core.
+The installed CLI 0.0.2 and runtime and Core 0.0.1 lack this feature.
+See the [runnable migration example](https://github.com/anarchitects/anarchitecture-governance/blob/main/docs/agov-compatibility.md#trace-a-core-migration-with-agov)
+for a comparison using the same executable.
+
+With the development executable on PATH, try this in a fresh directory.
+
+```sh
+printf '%s\n' '{"id":"app","nodes":[{"id":"cart"}],"relations":[]}' > app.json
+printf '%s\n' '{"id":"ci","nodes":[{"id":"run"}],"relations":[]}' > ci.json
+cat > environment.json <<'JSON'
+{
+  "version": 1, "id": "shop", "asOf": "2026-01-02T00:00:00Z",
+  "sources": [
+    {"path":"app.json","sourceId":"code","revision":"commit-7","authority":"discovered"},
+    {"path":"ci.json","sourceId":"checks","revision":"run-42","authority":"discovered"}
+  ],
+  "links": [{
+    "id":"validation","kind":"tested-by","sourceId":"checks","revision":"run-42",
+    "authority":"discovered","from":{"workspaceId":"app","nodeId":"cart"},
+    "to":{"workspaceId":"ci","nodeId":"run"}
+  }],
+  "requirements": []
+}
+JSON
+agov assess --environment environment.json
+```
+
+Expect exit 0, both inventories and the `validation` link. Empty requirements
+give `status: "not-assessed"`. The optional `profiles` object maps workspace
+IDs to inline profiles. Omitting it leaves `assessments` empty. Only selected
+inventories receive policy findings and scores. The
+[Core contract](https://github.com/anarchitects/anarchitecture-governance/blob/main/packages/governance/core/rust/README.md#choosing-an-assessment-subject-in-the-development-checkout)
+defines qualified links, evidence requirements and coverage.
+
+Source paths resolve relative to the manifest. Use trusted JSON files
+with explicit workspace, node, relation and capability IDs. This mode skips
+config, profile and adapter discovery. It accepts only `--format json` (the
+default here) and `--output` alongside `--environment`.
+
+Check `status` and `coverage` separately from `success`. Missing evidence
+gives `unverified` and does not change the policy exit. A local error exits
+1 even when coverage is `covered`. Broken references return `invalid` with
+`diagnostics` and exit 2. A missing file exits 3 with error JSON on stderr.
+Coverage alone cannot establish architecture conformance.
+
 ## Command reference
 
-Use `agov --help` or `agov <command> --help`. Every command accepts
+Use `agov --help` or `agov <command> --help`. Every released command accepts
 `--config <path>`, `--format text|table|markdown|json` and `--output <path>`.
 Text is the default. Output replaces the file and requires an existing parent
 directory. Without `--output` the report goes to stdout. Document commands
