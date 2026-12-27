@@ -86,8 +86,9 @@ export interface GovernanceAssessmentArtifacts {
 function assessPolicy(
   input: BuildGovernanceAssessmentArtifactsInput,
   enrichedWorkspace: GovernanceWorkspace,
+  evaluate = evaluateGovernancePolicies,
 ) {
-  const builtInViolations = evaluateGovernancePolicies({
+  const builtInViolations = evaluate({
     workspace: enrichedWorkspace,
     profile: input.profile,
   });

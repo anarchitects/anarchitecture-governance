@@ -12,6 +12,7 @@ import {
 } from '../../packages/governance/core/tests/conformance/replay.ts';
 
 import { verifyCallbackBoundary } from '../../packages/governance/core/tests/conformance/callbacks.mjs';
+import { verifyGraphPolicy } from '../../packages/governance/core/tests/conformance/graph-policy.mjs';
 
 const [consumer, platform, arch, version] = process.argv.slice(2);
 const rejectAddon = platform === '--reject-addon';
@@ -56,6 +57,7 @@ const js = await import(
   )
 );
 for (const key of Object.keys(js)) assert.equal(installed[key], js[key], key);
+await verifyGraphPolicy(js, installed);
 for (const test of cases) await verifyCase(installed, test);
 await verifyCallbackBoundary(
   js,

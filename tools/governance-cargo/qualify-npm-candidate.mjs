@@ -14,6 +14,7 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { verifyCoreSurface } from '../fixtures/verify-core-surface.mjs';
 import { verifyCallbackBoundary } from '../../packages/governance/core/tests/conformance/callbacks.mjs';
+import { verifyGraphPolicy } from '../../packages/governance/core/tests/conformance/graph-policy.mjs';
 
 const read = (file) => readFileSync(file, 'utf8');
 const source = resolve(import.meta.dirname, '../../packages/governance/core');
@@ -112,6 +113,11 @@ try {
   const installed = await import(pathToFileURL(entry));
   const verified = await verifyCoreSurface(root, manifest, installed);
   const js = await import(pathToFileURL(join(root, 'dist/index.js')));
+  await verifyGraphPolicy(
+    js,
+    installed,
+    require(join(root, 'bindings/napi/dist/native/governance-core.node')),
+  );
   await verifyCallbackBoundary(
     js,
     installed,

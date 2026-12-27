@@ -3,11 +3,13 @@
 export * from '../dist/index.js';
 export {
   buildGovernanceAssessmentArtifacts,
+  normalizeGovernanceGraph,
   buildGovernanceWorkspace,
   buildGovernanceWorkspace as buildGovernanceInventory,
   buildGovernanceWorkspace as buildGovernanceWorkspaceFromAdapterResult,
   buildGovernanceWorkspace as normalizeGovernanceWorkspace,
   evaluateGovernancePolicies,
+  evaluateCoreBuiltInPolicyViolations,
   evaluateGovernancePolicies as evaluateBuiltInGovernancePolicies,
   calculateGovernanceMetrics,
   calculateGovernanceMetrics as calculateMetrics,
