@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       publish:
-        description: Request a protected upload after signing the reviewed crate
+        description: Use the signed tag to publish a previously prepared crate
         type: boolean
         default: false
 
@@ -27,13 +27,9 @@ env:
 
 jobs:
   prepare:
-    if: github.repository == 'anarchitects/anarchitecture-governance' && github.actor_id == '5003361' && github.ref == 'refs/heads/main' && github.ref_protected && github.run_attempt == 1
+    if: github.repository == 'anarchitects/anarchitecture-governance' && github.actor_id == '5003361' && github.ref == 'refs/heads/main' && github.ref_protected && github.run_attempt == 1 && !inputs.publish
     runs-on: ubuntu-24.04
     timeout-minutes: 20
-    outputs:
-      version: ${{ steps.source.outputs.version }}
-      digest: ${{ steps.package.outputs.digest }}
-      record: ${{ steps.package.outputs.record }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -68,8 +64,7 @@ jobs:
                   "\($workflow) \(.id) \(.run_attempt) \(.html_url)"'
             done
           } > "$RUNNER_TEMP/release.txt"
-      - id: package
-        name: Verify the locked crate, VCS evidence, transport and both consumer examples
+      - name: Verify the locked crate, VCS evidence, transport and both consumer examples
         env:
           VERSION: ${{ steps.source.outputs.version }}
         run: |
@@ -88,8 +83,6 @@ jobs:
             sha256sum Cargo.lock .github/workflows/publish-core.yml
             (cd dist && sha256sum "$file")
           } > dist/release.txt
-          echo "digest=$(sha256sum "dist/$file" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
-          echo "record=$(sha256sum dist/release.txt | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
           {
             echo '~~~'
             cat dist/release.txt
@@ -105,8 +98,70 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  check-tag:
+    if: inputs.publish && github.repository == 'anarchitects/anarchitecture-governance' && github.actor_id == '5003361' && github.ref == 'refs/heads/main' && github.ref_protected && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.tag.outputs.run }}
+      oid: ${{ steps.tag.outputs.oid }}
+      version: ${{ steps.tag.outputs.version }}
+      digest: ${{ steps.tag.outputs.digest }}
+      record: ${{ steps.tag.outputs.record }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - id: tag
+        name: Verify the signed tag and its original candidate before requesting review
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          repo="repos/$GITHUB_REPOSITORY"
+          test "$(gh api "$repo/branches/main" --jq 'select(.protected) | .commit.sha')" = "$GITHUB_SHA"
+          version=$(python3 -c 'import tomllib; print(tomllib.load(open("packages/governance/core/rust/Cargo.toml","rb"))["package"]["version"])')
+          [[ "$version" =~ ^0\.[0-9]+\.[0-9]+$ ]]
+          tag="governance-core-rust@$version"
+          cd "$RUNNER_TEMP"
+          oid=$(gh api "$repo/git/ref/tags/$tag" --jq 'select(.object.type=="tag") | .object.sha')
+          [[ "$oid" =~ ^[0-9a-f]{40}$ ]]
+          gh api "$repo/git/tags/$oid" > tag.json
+          jq -e --arg sha "$GITHUB_SHA" --arg tag "$tag" '
+            .tag == $tag and .object.type == "commit" and .object.sha == $sha and
+            .verification.verified and .verification.reason == "valid"' tag.json
+          jq -erj .verification.payload tag.json > payload
+          jq -erj .verification.signature tag.json > signature.asc
+          export GNUPGHOME="$(mktemp -d)"
+          gh api users/vrxj81/gpg_keys --jq '.[] | select(.key_id=="53A258C0E458B590" and .can_sign and (.revoked|not)) | .raw_key' |
+            gpg --batch --import
+          gpg --batch --status-fd 1 --verify signature.asc payload |
+            grep -F '[GNUPG:] VALIDSIG 4CB58E81A63C37FC933C578B53A258C0E458B590 '
+          sed '1,/^$/d' payload > signed.txt
+          line=$(grep '^Run ' signed.txt)
+          run=${line##*/}
+          [[ "$run" =~ ^[0-9]+$ && "$line" == "Run $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$run" ]]
+          gh api "$repo/actions/runs/$run" | jq -e --arg sha "$GITHUB_SHA" --arg repo "$GITHUB_REPOSITORY" '
+            .repository.full_name == $repo and .path == ".github/workflows/publish-core.yml" and
+            .event == "workflow_dispatch" and .actor.id == 5003361 and .head_branch == "main" and
+            .head_sha == $sha and .run_attempt == 1 and .conclusion == "success"'
+          gh run download "$run" --repo "$GITHUB_REPOSITORY" --name core-candidate --dir reviewed
+          cmp signed.txt reviewed/release.txt
+          grep -Fx "Tag $tag" signed.txt
+          grep -Fx "Source $GITHUB_SHA" signed.txt
+          file="$CRATE-$version.crate"
+          digest=$(sha256sum "reviewed/$file" | cut -d' ' -f1)
+          grep -Fx "$digest  $file" signed.txt
+          test "$(curl -sS -A "$GITHUB_REPOSITORY" -o /dev/null -w '%{http_code}' "https://crates.io/api/v1/crates/$CRATE/$version")" = 404
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+          echo "oid=$oid" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          echo "record=$(sha256sum signed.txt | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          echo "Verified $tag ($oid) from run $run, crate SHA-256 $digest" >> "$GITHUB_STEP_SUMMARY"
+
   publish:
-    needs: prepare
+    needs: check-tag
     if: inputs.publish && github.run_attempt == 1 && github.ref == 'refs/heads/main' && github.ref_protected && github.actor_id == '5003361'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -116,9 +171,10 @@ jobs:
       actions: read
       id-token: write
     env:
-      VERSION: ${{ needs.prepare.outputs.version }}
-      DIGEST: ${{ needs.prepare.outputs.digest }}
-      RECORD: ${{ needs.prepare.outputs.record }}
+      VERSION: ${{ needs.check-tag.outputs.version }}
+      DIGEST: ${{ needs.check-tag.outputs.digest }}
+      TAG_OID: ${{ needs.check-tag.outputs.oid }}
+      RECORD: ${{ needs.check-tag.outputs.record }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -126,6 +182,8 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: core-candidate
+          github-token: ${{ github.token }}
+          run-id: ${{ needs.check-tag.outputs.run }}
           path: ${{ runner.temp }}/reviewed
       - name: Require the exact signed release record and approved crate
         env:
@@ -139,18 +197,7 @@ jobs:
           tag="governance-core-rust@$VERSION"
           repo="repos/$GITHUB_REPOSITORY"
           oid=$(gh api "$repo/git/ref/tags/$tag" --jq 'select(.object.type=="tag") | .object.sha')
-          gh api "$repo/git/tags/$oid" > tag.json
-          jq -e --arg sha "$GITHUB_SHA" --arg tag "$tag" '
-            .tag == $tag and .object.type == "commit" and .object.sha == $sha and
-            .verification.verified and .verification.reason == "valid"' tag.json
-          jq -erj .verification.payload tag.json > payload
-          jq -erj .verification.signature tag.json > signature.asc
-          export GNUPGHOME="$(mktemp -d)"
-          gh api users/vrxj81/gpg_keys --jq '.[] | select(.key_id=="53A258C0E458B590" and .can_sign and (.revoked|not)) | .raw_key' |
-            gpg --batch --import
-          gpg --batch --status-fd 1 --verify signature.asc payload |
-            grep -F '[GNUPG:] VALIDSIG 4CB58E81A63C37FC933C578B53A258C0E458B590 '
-          sed '1,/^$/d' payload | cmp release.txt -
+          test "$oid" = "$TAG_OID"
           echo "Signed tag $oid" >> "$GITHUB_STEP_SUMMARY"
       - name: Reproduce the transport without executing crate build scripts
         run: |
@@ -183,12 +230,12 @@ jobs:
         run: cargo publish --locked --no-verify --registry crates-io -p "$CRATE"
 
   verify:
-    needs: [prepare, publish]
+    needs: [check-tag, publish]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
-      VERSION: ${{ needs.prepare.outputs.version }}
-      DIGEST: ${{ needs.prepare.outputs.digest }}
+      VERSION: ${{ needs.check-tag.outputs.version }}
+      DIGEST: ${{ needs.check-tag.outputs.digest }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
