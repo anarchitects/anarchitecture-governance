@@ -190,10 +190,9 @@ Both produced the same node IDs as the dbt CLI assessment.
 
 ## Trace a Core migration with agov
 
-This example uses the **unreleased** CLI, runtime and Core together.
-The registry CLI 0.0.2 and runtime and Core 0.0.1 lack this path.
-See the [CLI input reference](../packages/governance/cli/README.md#assess-an-environment-unreleased)
-and [Core subject contract](../packages/governance/core/rust/README.md#choosing-an-assessment-subject-in-the-development-checkout).
+This example uses CLI 0.0.3, Runtime 0.0.2 and Core 0.0.3.
+See the [CLI input reference](../packages/governance/cli/README.md#assess-an-environment)
+and [Core subject contract](../packages/governance/core/rust/README.md#choosing-an-assessment-subject).
 
 Use a single workspace to review one inventory against a profile. Choose
 an environment when the question spans independently produced records.
@@ -290,12 +289,11 @@ jq '{status, success, findings: .assessments[0].assessment.violations}' failed.j
 The [compatibility workflow](../.github/workflows/compatibility.yml) checks
 Linux, macOS and Windows on x64 and ARM64. Each of the six runners tests the
 Rust Core and CLI packages together, then unpacks the CLI crate outside the
-workspace. The composition preview needs APIs absent from Core and runtime
-0.0.1. Only the extracted test copy uses Cargo path patches for these two
-libraries from the checked-out commit. It resolves the patches offline,
-then tests and installs with a frozen lockfile. Remove the patches when
-the CLI pins published versions with composition support. The independent
-release workflow still requires registry dependencies.
+workspace. Cargo packages Core, Runtime and the CLI together
+so the exact dependency pins resolve before publication. Only the extracted
+test copy uses Cargo path patches for the two local libraries. It resolves
+the patches offline, then tests and installs with a frozen lockfile. The
+release workflow requires registry dependencies.
 The job tests and installs `agov`, installs
 the dbt process separately from source and builds
 a temporary Node-API binding from source. Node.js [LTS lines](https://github.com/nodejs/Release#release-schedule)

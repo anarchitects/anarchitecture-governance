@@ -76,21 +76,22 @@ and CLI's `^0.4.6` dependency. Never push the comparison markers.
 
 The [manual workflow](../.github/workflows/publish-crates.yml) handles one independently versioned package per run. Nx selects the version and changelog in the release PR. Each package retains its own registry identity, release tag, candidate and checks.
 
-| Input  | Package                                                                               | Tag prefix              | Checks on the archive and registry install |
-| ------ | ------------------------------------------------------------------------------------- | ----------------------- | ------------------------------------------ |
-| `core` | [anarchitects-governance-core](https://crates.io/crates/anarchitects-governance-core) | `governance-core-rust@` | Both Rust README examples                  |
-| `dbt`  | [anarchitects-governance-dbt](https://crates.io/crates/anarchitects-governance-dbt)   | `governance-dbt-rust@`  | README extraction and contract enforcement |
+| Input     | Package                                                                                     | Tag prefix                 | Checks on the archive and registry install |
+| --------- | ------------------------------------------------------------------------------------------- | -------------------------- | ------------------------------------------ |
+| `core`    | [anarchitects-governance-core](https://crates.io/crates/anarchitects-governance-core)       | `governance-core-rust@`    | All three Rust README examples             |
+| `runtime` | [anarchitects-governance-runtime](https://crates.io/crates/anarchitects-governance-runtime) | `governance-runtime-rust@` | README inventory example                   |
+| `dbt`     | [anarchitects-governance-dbt](https://crates.io/crates/anarchitects-governance-dbt)         | `governance-dbt-rust@`     | README extraction and contract enforcement |
 
 ### Publisher setup
 
 After merge, the registry owner configures the selected crate's trusted publisher with GitHub owner `anarchitects`, repository `anarchitecture-governance`, workflow **`publish-crates.yml`** and environment **`cargo-release`**. Confirm the saved values on that crate before signing. Keep recovery access and verify there is only one active publication path.
 
-The filename is part of registry trust. Replace Core's `publish-core.yml` binding with `publish-crates.yml` before its next release and register dbt independently. A Git rename cannot change crates.io settings. Neither operation authorizes an upload. The [existing agov and Python publishers](host-releases.md) stay in place until their respective migrations. Runtime and npm are outside this workflow.
+The filename is part of registry trust. Replace Core's `publish-core.yml` binding with `publish-crates.yml` before its next release and register dbt independently. A Git rename cannot change crates.io settings. Neither operation authorizes an upload. The [existing agov and Python publishers](host-releases.md) stay in place until their respective migrations. For the architecture release, publish Core 0.0.3 first. Verify its registry install before preparing Runtime 0.0.2. Verify Runtime on crates.io before preparing agov 0.0.3. Each consumer pins its dependencies exactly.
 
 ### Release one crate
 
 1. Confirm the signed previous tag, latest non-yanked registry version and checksum for the selected package. The workflow pins that previous release in its `source` job. Refresh only the selected entry when preparing a subsequent version. Check the reviewed manifest, lock, changelog, protected main SHA, successful CI and compatibility runs, owner review on `cargo-release`, and active tag creation, update and deletion rules.
-2. Johan dispatches **Publish to crates.io** on protected main, selects the crate and leaves `publish` unchecked. Download `core-candidate` or `dbt-candidate` from the successful run. This dispatch never opens environment review.
+2. Johan dispatches **Publish to crates.io** on protected main, selects the crate and leaves `publish` unchecked. Download `core-candidate`, `runtime-candidate` or `dbt-candidate` from the successful run. This dispatch never opens environment review.
 3. Inspect the archive, README, links, license, notices and clean consumer results. Verify the source, tree, previous release, checks, toolchain, workflow, lock and crate digests in `release.txt`. Retain the record, archive and approvals in restricted storage before the seven-day artifact expires and keep them through the support and recovery period.
 4. Obtain Johan's authorization for the exact tag and upload. Use the complete record as the signed annotated tag message with `git tag -s --cleanup=verbatim -F release.txt <tag-from-record> <reviewed-commit>`. Use an authorized creation exception for that tag only. Restore the freeze immediately and verify the tag and both protections. Keep update and deletion protection active throughout.
 5. On the same protected commit, select the same crate and dispatch again with `publish` checked. The read-only job verifies the signature and fetches the original artifact using the signed preparation run URL. Confirm the tag, run and digest in its summary before approving `cargo-release`. The upload job repeats the tag, file, Cargo transport, CI and registry checks before authentication.

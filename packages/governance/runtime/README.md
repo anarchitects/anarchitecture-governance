@@ -1,13 +1,13 @@
 # Governance runtime
 
 `anarchitects-governance-runtime` lets Rust hosts load a registered integration
-and assess its workspace with Governance Core 0.0.1. The native CLI and
+and assess its workspace with Governance Core 0.0.3. The native CLI and
 Python dbt host link this library directly. End users install their chosen
 host and adapter. There is no separate runtime executable to install.
 
 ## Try the library
 
-Use [runtime 0.0.1 from crates.io](https://crates.io/crates/anarchitects-governance-runtime/0.0.1)
+Use [runtime 0.0.2 from crates.io](https://crates.io/crates/anarchitects-governance-runtime/0.0.2)
 with Rust 1.100.1, Cargo and a linker. No adapter is needed to validate a
 manual workspace.
 
@@ -16,7 +16,7 @@ the empty dependencies section in `Cargo.toml` with these entries.
 
 ```toml
 [dependencies]
-anarchitects-governance-runtime = "=0.0.1"
+anarchitects-governance-runtime = "=0.0.2"
 serde_json = "1"
 ```
 
@@ -72,11 +72,10 @@ Run `cargo run --quiet -- "$project"` from the demo directory with the
 absolute sample path. Expect a score of `62`. In production, handle
 configuration and execution errors before deciding the policy exit.
 
-## Load independent workspace artifacts (unreleased)
+## Load independent workspace artifacts
 
-The development versions of the runtime and Core support composed
-assessments. The example below needs both development versions. Runtime
-and Core 0.0.1 on crates.io lack this API.
+Runtime 0.0.2 adds composed assessments with Core 0.0.3. Use the same
+Cargo project and dependencies as in the quick start.
 
 Select one JSON file per inventory. Use a canonical workspace (`id`) or
 a flat adapter result (`workspaceId`), each with `nodes` and `relations`.
@@ -152,7 +151,7 @@ policy failure. Scores belong to individual workspaces.
 For architecture checks, call `reconcile_environment(environment, &plan)`
 with the resolved environment and the
 [Core v1 plan](https://github.com/anarchitects/anarchitecture-governance/blob/main/docs/architecture-contracts.md).
-This development API validates the same inventory profiles and returns the
+This API validates the same inventory profiles and returns the
 Core reconciliation snapshot. The host checks any outer baseline pins and
 selects the exit policy. Omit the CLI-only `baseline` field from the Core plan.
 
@@ -182,5 +181,5 @@ Review the [migration guide](https://github.com/anarchitects/anarchitecture-gove
 before switching hosts. Keep the prior host and configuration for rollback.
 [Report issues](https://github.com/anarchitects/anarchitecture-governance/issues)
 or follow the [security policy](https://github.com/anarchitects/anarchitecture-governance/blob/main/SECURITY.md).
-See the included CHANGELOG.md for version 0.0.1. Distributed under
+See the included CHANGELOG.md for version 0.0.2. Distributed under
 Apache-2.0 with LICENSE and NOTICE.

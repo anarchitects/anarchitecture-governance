@@ -62,6 +62,23 @@ with tempfile.TemporaryDirectory() as folder:
 
     if cli:
         require(run("--version").strip() == version, "CLI version")
+        inputs = root / "reconciliation"
+        shutil.copytree(package / "tests/fixtures/reconciliation", inputs)
+        args = ["--environment", inputs / "environment.json", "--plan", inputs / "plan.json"]
+        report = json.loads(run("reconcile", *args))
+        require(report["coverage"]["outcomes"] == {"satisfied": 2}, "CLI reconciliation")
+        require("method-boundary" in run("explain", *args, "--expectation", "method-boundary",
+                                         "--format", "markdown"), "CLI explanation")
+        path = inputs / "implementation.json"
+        workspace = json.loads(path.read_text())
+        edge, = [r for r in workspace["relations"] if r["id"] == "method-pack"]
+        edge["kind"] = "dependency"
+        path.write_text(json.dumps(workspace))
+        violation = json.loads(run("reconcile", *args, expected=1))["findings"][0]
+        require(violation["category"] == "forbidden-dependency", "CLI boundary")
+        advice = json.loads(run("plan", *args, "--fail-on", "none"))["recommendations"][0]
+        require(advice["findingId"] == violation["id"] and advice["executed"] is False,
+                "CLI advisory plan")
     else:
         require("Native dbt integration verified." in run("doctor"), "Python doctor")
 

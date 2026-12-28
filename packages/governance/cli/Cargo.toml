@@ -1,6 +1,6 @@
 [package]
 name = "anarchitects-governance-cli"
-version = "0.0.2"
+version = "0.0.3"
 description = "Standalone agov command-line host for Governance Core"
 readme = "README.md"
 keywords = ["governance", "architecture", "cli"]
@@ -17,8 +17,8 @@ name = "agov"
 path = "src/main.rs"
 
 [dependencies]
-anarchitects-governance-core = { path = "../core/rust", version = "=0.0.2" }
+anarchitects-governance-core = { path = "../core/rust", version = "=0.0.3" }
 serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
 serde_yaml_ng = "0.10"
-anarchitects-governance-runtime = { path = "../runtime", version = "=0.0.1" }
+anarchitects-governance-runtime = { path = "../runtime", version = "=0.0.2" }
 ctrlc = { version = "3", features = ["termination"] }

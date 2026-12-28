@@ -2,13 +2,9 @@
 
 This crate normalizes adapter-supplied workspace data using the
 published Governance Core 0.4.4 contract. It evaluates the eight built-in rules
-and builds signals, measurements, health, assessments, snapshots and AI handoffs. The TypeScript package supplies the full Governance Core API.
+and builds signals, measurements, health, assessments, snapshots and AI handoffs. Version 0.0.3 also supports architecture reconciliation, baseline comparison and advisory remediation planning.
 
 ## Quick start
-
-This guide covers 0.0.2. If [crates.io](https://crates.io/crates/anarchitects-governance-core/versions)
-still lists only 0.0.1, use `=0.0.1` for the single-workspace example.
-The composition example requires 0.0.2.
 
 Use Rust and Cargo 1.100.1 with edition 2024. The example was tested on
 macOS ARM64. This is a Rust library with no Node or Nx requirement.
@@ -18,7 +14,7 @@ The example uses `serde_json` to construct the adapter input.
 
 ```toml
 [dependencies]
-anarchitects-governance-core = "=0.0.2"
+anarchitects-governance-core = "=0.0.3"
 serde_json = "1"
 ```
 
@@ -83,13 +79,13 @@ measurement metadata when evaluating missing evidence. The `snapshot` module
 builds and compares metric snapshots. The `handoff` module scopes root-cause,
 drift and scorecard requests and packages caller-supplied analysis.
 
-See the [crate API](https://docs.rs/anarchitects-governance-core/0.0.2/anarchitects_governance_core/).
+See the [crate API](https://docs.rs/anarchitects-governance-core/0.0.3/anarchitects_governance_core/).
 The library operates on supplied data. Your host discovers workspaces and
 runs extension callbacks.
 
 ## Choosing an assessment subject
 
-Version 0.0.2 adds `composition::assess_subject` for assessments across
+Version 0.0.2 introduced `composition::assess_subject` for assessments across
 independent inventories. The single-workspace quick start above still works.
 
 For one workspace, pass your existing request with `workspace` or
@@ -135,17 +131,16 @@ Read `diagnostics` first for an `invalid` subject. For valid inputs inspect
 yield `not-assessed`. Complete coverage says only that the requested records
 are present. Composition leaves conformance, freshness and approval decisions open.
 
-## Checking architecture expectations (unreleased preview)
+## Checking architecture expectations
 
-The development version adds `architecture::assess` for individual checks
-and `architecture::reconcile` for a snapshot of coverage and findings. The
-published 0.0.2 crate supports composition only. Supply a version 1 environment
+Version 0.0.3 adds `architecture::assess` for individual checks
+and `architecture::reconcile` for a snapshot of coverage and findings. Supply a version 1 environment
 and a separate [architecture plan](https://github.com/anarchitects/anarchitecture-governance/blob/main/docs/architecture-contracts.md).
 The plan identifies which links compete for a realization and which approved
 constraints to check. You can use any source that supplies these records.
 
-With a build containing the preview, save the
-[generation example](https://raw.githubusercontent.com/anarchitects/anarchitecture-governance/main/packages/governance/core/rust/tests/fixtures/generation.json)
+Save the
+[generation example](https://raw.githubusercontent.com/anarchitects/anarchitecture-governance/8a53930a66048e37aa1bddb7d4b60010f188ac21/packages/governance/core/rust/tests/fixtures/generation.json)
 as `generation.json` beside your application's `Cargo.toml`. Use the same
 prerequisites and `serde_json` dependency as the quick start.
 
@@ -204,7 +199,7 @@ violation linked to the observed edge. A separate inferred mapping remains
 unverified. Check each outcome directly. An empty findings list alone cannot
 establish compliance.
 
-Use the development build for [baseline comparison](https://github.com/anarchitects/anarchitecture-governance/blob/main/docs/architecture-contracts.md#architecture-baseline-drift).
+Use the same version for [baseline comparison](https://github.com/anarchitects/anarchitecture-governance/blob/main/docs/architecture-contracts.md#architecture-baseline-drift).
 Supply the reviewed baseline reference and exact extension versions for each
 observation. The example changes one synthetic edge to isolate its impact.
 For a new build, update the source revision, reviewed links and evidence pins
@@ -215,7 +210,7 @@ same access boundary as their sources.
 
 For [remediation proposals](https://github.com/anarchitects/anarchitecture-governance/blob/main/docs/architecture-contracts.md#remediation-proposals),
 pass a complete reconciliation report. A single observation is sufficient.
-The development API groups violations of the same observed edge for review.
+The API groups violations of the same observed edge for review.
 Inspect `unknowns` and `diagnostics` before using the suggested order.
 The caller supplies any ownership, impact, ranking or dependency information.
 Core leaves decisions and execution to people.

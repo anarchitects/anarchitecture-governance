@@ -1,6 +1,6 @@
 [package]
 name = "anarchitects-governance-runtime"
-version = "0.0.1"
+version = "0.0.2"
 description = "Shared process integration and assessment for Governance hosts"
 readme = "README.md"
 include = ["src/**", "README.md", "CHANGELOG.md", "LICENSE", "NOTICE", "Cargo.toml"]
@@ -8,8 +8,8 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-publish = false
+publish = ["crates-io"]
 
 [dependencies]
-anarchitects-governance-core = { path = "../core/rust", version = "=0.0.2" }
+anarchitects-governance-core = { path = "../core/rust", version = "=0.0.3" }
 serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }

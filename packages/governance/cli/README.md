@@ -2,26 +2,26 @@
 
 Use `agov` to inspect dependencies and check a workspace against a governance
 profile locally or in CI. The `anarchitects-governance-cli` crate installs a single
-executable that embeds `anarchitects-governance-core` 0.0.1. You only need
+executable that embeds `anarchitects-governance-core` 0.0.3. You only need
 Node.js for [JavaScript integrations](#use-existing-javascript-integrations).
 
-## Install agov 0.0.2
+## Install agov 0.0.3
 
 Use Rust 1.100.1, Cargo and a system linker. The native CLI targets Linux
 (glibc), macOS and Windows on x64 and ARM64. These POSIX shell commands use
 a fresh directory so you can keep an existing npm installation.
 
-[Version 0.0.2 on crates.io](https://crates.io/crates/anarchitects-governance-cli/0.0.2)
-adds [independently installed adapters](#run-an-independently-installed-adapter).
+[Version 0.0.3 on crates.io](https://crates.io/crates/anarchitects-governance-cli/0.0.3)
+adds [composed assessments](#assess-an-environment) and [architecture reconciliation](#reconcile-architecture-intent).
 
 ```sh
 prefix="$(mktemp -d)"
-cargo install --locked --version 0.0.2 anarchitects-governance-cli --root "$prefix"
+cargo install --locked --version 0.0.3 anarchitects-governance-cli --root "$prefix"
 agov="$prefix/bin/agov"
 "$agov" --version
 ```
 
-Expect `0.0.2`. On Windows use a fresh directory for `--root` and run
+Expect `0.0.3`. On Windows use a fresh directory for `--root` and run
 `bin\agov.exe` under that directory.
 
 ## Check a workspace
@@ -66,16 +66,15 @@ A successful check can contain warnings. Read `assessment.violations` and
 `artifacts.diagnostics` before interpreting a score. A missing classification,
 owner or diagnostic is no proof of compliance.
 
-## Assess an environment (unreleased)
+## Assess an environment
 
 Use `--workspace` to apply one policy to a manual inventory. Use
 `assess --environment` to follow explicit links across independent
-inventories. This preview requires the development CLI, runtime and Core.
-The installed CLI 0.0.2 and runtime and Core 0.0.1 lack this feature.
+inventories. This mode requires agov 0.0.3.
 See the [runnable migration example](https://github.com/anarchitects/anarchitecture-governance/blob/main/docs/agov-compatibility.md#trace-a-core-migration-with-agov)
 for a comparison using the same executable.
 
-With the development executable on PATH, try this in a fresh directory.
+Using the installed executable from the first example, try this in a fresh directory.
 
 ```sh
 printf '%s\n' '{"id":"app","nodes":[{"id":"cart"}],"relations":[]}' > app.json
@@ -95,14 +94,14 @@ cat > environment.json <<'JSON'
   "requirements": []
 }
 JSON
-agov assess --environment environment.json
+"$agov" assess --environment environment.json
 ```
 
 Expect exit 0, both inventories and the `validation` link. Empty requirements
 give `status: "not-assessed"`. The optional `profiles` object maps workspace
 IDs to inline profiles. Omitting it leaves `assessments` empty. Only selected
 inventories receive policy findings and scores. The
-[Core contract](https://github.com/anarchitects/anarchitecture-governance/blob/main/packages/governance/core/rust/README.md#choosing-an-assessment-subject-in-the-development-checkout)
+[Core contract](https://github.com/anarchitects/anarchitecture-governance/blob/main/packages/governance/core/rust/README.md#choosing-an-assessment-subject)
 defines qualified links, evidence requirements and coverage.
 
 Source paths resolve relative to the manifest. Use trusted JSON files
@@ -116,17 +115,17 @@ gives `unverified` and does not change the policy exit. A local error exits
 `diagnostics` and exit 2. A missing file exits 3 with error JSON on stderr.
 Coverage alone cannot establish architecture conformance.
 
-## Reconcile architecture intent (unreleased)
+## Reconcile architecture intent
 
-Use the development executable for these commands. The crates.io release
-0.0.2 does not include them. From the repository root, try the
-[generation fixture](https://github.com/anarchitects/anarchitecture-governance/tree/main/packages/governance/cli/tests/fixtures/reconciliation)
-with Cargo alone.
+Use the same installed executable. Download the five synthetic files with
+`curl` to an empty directory. These commands need no repository checkout.
 
 ```sh
-cargo build --locked -p anarchitects-governance-cli
-agov=./target/debug/agov
-inputs=packages/governance/cli/tests/fixtures/reconciliation
+inputs="$(mktemp -d)"
+base=https://raw.githubusercontent.com/anarchitects/anarchitecture-governance/8a53930a66048e37aa1bddb7d4b60010f188ac21/packages/governance/cli/tests/fixtures/reconciliation
+for file in environment plan checks implementation intent; do
+  curl -fsSL "$base/$file.json" -o "$inputs/$file.json" || exit 1
+done
 set -- --environment "$inputs/environment.json" --plan "$inputs/plan.json"
 "$agov" reconcile "$@"
 "$agov" explain "$@" --expectation method-boundary --format markdown
@@ -149,9 +148,9 @@ See the [plan, report and Nx examples](https://github.com/anarchitects/anarchite
 
 ## Command reference
 
-Use `agov --help` or `agov <command> --help`. Every released command accepts
+Use `agov --help` or `agov <command> --help`. The workspace and profile commands below accept
 `--config <path>`, `--format text|table|markdown|json` and `--output <path>`.
-Text is the default. Output replaces the file and requires an existing parent
+Text is their default. Environment and architecture modes use JSON by default. Output replaces the file and requires an existing parent
 directory. Without `--output` the report goes to stdout. Document commands
 run noninteractively, use local files and need no network or credentials.
 Choose an unused output path because overwrites have no undo.
@@ -205,6 +204,9 @@ profiles reject Nx overrides, legacy metric weights and unknown fields.
 
 ### Automate with JSON
 
+These exits apply to workspace and profile commands. For the architecture
+commands, see [Reconcile architecture intent](#reconcile-architecture-intent).
+
 | Exit | Meaning                                                         |
 | ---- | --------------------------------------------------------------- |
 | 0    | Success, including queries over a failed assessment             |
@@ -231,7 +233,7 @@ nor a dbt installation.
 
 ```sh
 prefix="$(mktemp -d)"
-cargo install --locked --version 0.0.2 anarchitects-governance-cli --root "$prefix/cli"
+cargo install --locked --version 0.0.3 anarchitects-governance-cli --root "$prefix/cli"
 agov="$prefix/cli/bin/agov"
 cargo install --locked --version 0.0.1 anarchitects-governance-dbt --root "$prefix/dbt"
 export AGOV_ADAPTER_DBT="$prefix/dbt/bin/agov-adapter-dbt"
@@ -350,8 +352,9 @@ path, omit `--adapter` and remove any configured extensions.
 ## Upgrades and migration from npm
 
 See the [CLI changelog](https://github.com/anarchitects/anarchitecture-governance/blob/main/packages/governance/cli/CHANGELOG.md)
-for the 0.0.2 changes. To roll back, restore your original configuration
-and 0.0.1 executable. That version cannot run executable adapters.
+for the 0.0.3 changes. To roll back, restore your original configuration
+and 0.0.2 executable. That version supports adapters but lacks the
+environment and architecture commands.
 Before 1.0, minor releases can introduce
 breaking changes. Pin the version in automation and review the target
 version’s release notes before upgrading.

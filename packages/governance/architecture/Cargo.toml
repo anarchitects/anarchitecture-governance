@@ -13,7 +13,7 @@ default = []
 modeling = ["dep:anarchitects-modeling-core", "dep:anarchitects-modeling-metamodel"]
 
 [dependencies]
-anarchitects-governance-core = { path = "../core/rust", version = "=0.0.2" }
+anarchitects-governance-core = { path = "../core/rust", version = "=0.0.3" }
 anarchitects-modeling-core = { version = "=0.0.2", optional = true }
 anarchitects-modeling-metamodel = { version = "=0.0.3", optional = true }
 serde = { version = "1", features = ["derive"] }

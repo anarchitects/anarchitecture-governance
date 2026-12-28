@@ -88,7 +88,7 @@ yarn nx run governance-core-rust:test-cargo-candidate
 
 The portable package is `dist/governance-core-portable/anarchitects-governance-core-0.4.5.tgz`.
 The original macOS-only development pack remains under `dist/governance-core-candidate`.
-Cargo writes `packages/governance/core/rust/dist/package/anarchitects-governance-core-0.0.2.crate`.
+Cargo writes `packages/governance/core/rust/dist/package/anarchitects-governance-core-0.0.3.crate`.
 All three are private verification artifacts. See the [0.4.4 reference](docs/governance/core-0.4.4-reference.md)
 for independent replay against the rollback version.
 

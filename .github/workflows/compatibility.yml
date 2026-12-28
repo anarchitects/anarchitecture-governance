@@ -94,11 +94,10 @@ jobs:
       - name: Test and install the agov crate and build the test-only Core binding
         id: native
         run: |
-          # The CLI preview uses unreleased APIs. Scope overrides to this extracted
-          # test copy until the CLI pins published versions with composition (#91).
+          # Stage the whole native chain before the new registry pins are available.
+          # Production publication always resolves dependencies from crates.io.
           temp=$(cd "$RUNNER_TEMP" && pwd)
-          # Include the exact Core pin in Cargo's local package index before publication.
-          cargo package --locked --no-verify -p anarchitects-governance-core -p anarchitects-governance-cli
+          cargo package --locked --no-verify -p anarchitects-governance-core -p anarchitects-governance-runtime -p anarchitects-governance-cli
           crate=$(basename target/package/anarchitects-governance-cli-*.crate .crate)
           tar -xzf "target/package/$crate.crate" -C "$temp"
           (

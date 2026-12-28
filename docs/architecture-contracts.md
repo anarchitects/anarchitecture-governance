@@ -1,7 +1,7 @@
 # Architecture contracts in Rust Core
 
 The [generation fixture](../packages/governance/core/rust/tests/fixtures/generation.json)
-contains two independent inputs to [the Rust example](../packages/governance/core/rust/README.md#checking-architecture-expectations-unreleased-preview).
+contains two independent inputs to [the Rust example](../packages/governance/core/rust/README.md#checking-architecture-expectations).
 Pass `{"environment": …}` and `plan` separately to `architecture::assess`
 for individual checks or `architecture::reconcile` for an explained snapshot.
 Both use version 1. An empty `expectations` array runs mapping selection alone.
@@ -145,7 +145,7 @@ automatically constitute unexpected implementation or drift.
 
 ## Architecture baseline drift
 
-The [development Core example](../packages/governance/core/rust/README.md#checking-architecture-expectations-unreleased)
+The [Core 0.0.3 example](../packages/governance/core/rust/README.md#checking-architecture-expectations)
 compares two observations of the same generation environment. Use
 `architecture::baseline_snapshot(input, plan, context)` for each instant and
 `architecture::compare_baselines(&before, &after)` in chronological order.
@@ -228,7 +228,7 @@ interventions remain separate from observed differences.
 
 Use `architecture::propose_remediation(&report, &context)` with a trusted,
 unfiltered v1 `architecture::reconcile` result. The smallest context is
-`{"version":1}`. The [Rust example](../packages/governance/core/rust/README.md#checking-architecture-expectations-unreleased-preview)
+`{"version":1}`. The [Rust example](../packages/governance/core/rust/README.md#checking-architecture-expectations)
 shows the full call. No earlier snapshot is required.
 
 The advisory result keeps the original findings, coverage, mappings and
@@ -343,7 +343,7 @@ model runtime, product-specific logic or profile language.
 
 ## Native CLI workflow
 
-The development build of [agov](../packages/governance/cli/README.md#reconcile-architecture-intent-unreleased)
+[agov 0.0.3](../packages/governance/cli/README.md#reconcile-architecture-intent)
 reads two JSON files. No live adapter, Workbench, Nx installation or
 profile discovery is required. A producer supplies the projected intent,
 observations and candidate links before the command runs.
@@ -395,7 +395,7 @@ on stdout or in `--output` even when its gate fails.
 
 ### Run from CI or Nx
 
-With the development binary on PATH, run the following from any workspace
+With agov 0.0.3 on PATH, run the following from any workspace
 containing the five fixture files under `governance/`.
 
 ```sh
