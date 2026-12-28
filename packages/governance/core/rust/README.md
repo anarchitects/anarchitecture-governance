@@ -150,7 +150,9 @@ as `generation.json` beside your application's `Cargo.toml`. Use the same
 prerequisites and `serde_json` dependency as the quick start.
 
 ```rust
-use anarchitects_governance_core::architecture::{baseline_snapshot, compare_baselines, reconcile};
+use anarchitects_governance_core::architecture::{
+    baseline_snapshot, compare_baselines, propose_remediation, reconcile,
+};
 use serde_json::{Value, json};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -185,6 +187,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     assert_eq!(drift["status"], "changed");
     assert!(drift["changes"].as_array().unwrap().iter()
         .any(|change| change["transition"] == "unexpected-dependency"));
+
+    let advice = propose_remediation(&changed, &json!({"version":1}))?;
+    assert_eq!(advice["mode"], "advisory");
+    let proposal = &advice["proposals"][0];
+    assert_eq!(proposal["hypothesis"]["relation"]["relationId"], "method-pack");
+    assert_eq!(advice["steps"][0]["kind"], "review");
+    assert_eq!(advice["steps"][1]["findingIds"], json!([finding["id"]]));
     Ok(())
 }
 ```
@@ -203,6 +212,13 @@ to match the artifacts you actually collected. Inspect `status` before using
 an empty change list. A failed read or lost verification gives `incomplete`.
 Snapshots include the input inventories and profiles. Keep them within the
 same access boundary as their sources.
+
+For [remediation proposals](https://github.com/anarchitects/anarchitecture-governance/blob/main/docs/architecture-contracts.md#remediation-proposals),
+pass a complete reconciliation report. A single observation is sufficient.
+The development API groups violations of the same observed edge for review.
+Inspect `unknowns` and `diagnostics` before using the suggested order.
+The caller supplies any ownership, impact, ranking or dependency information.
+Core leaves decisions and execution to people.
 
 ## Troubleshooting
 

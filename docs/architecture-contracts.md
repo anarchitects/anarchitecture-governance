@@ -224,6 +224,94 @@ exercise these distinctions. [#68](https://github.com/anarchitects/anarchitectur
 owns snapshot files and CLI commands. Root-cause hypotheses and proposed
 interventions remain separate from observed differences.
 
+## Remediation proposals
+
+Use `architecture::propose_remediation(&report, &context)` with a trusted,
+unfiltered v1 `architecture::reconcile` result. The smallest context is
+`{"version":1}`. The [Rust example](../packages/governance/core/rust/README.md#checking-architecture-expectations-unreleased-preview)
+shows the full call. No earlier snapshot is required.
+
+The advisory result keeps the original findings, coverage, mappings and
+source revisions. Follow each proposal's `findingIds` to the observations,
+diagnostics and exact expectation versions. Mapping confidence describes
+the selected link. The causal hypothesis has no numeric confidence score.
+
+- Multiple verified boundary violations that point to one identical
+  dependency share an upstream proposal. The key includes environment,
+  workspace, producer, revision and relation ID. The hypothesis names
+  the edge and its source implementation. Multiple possible edges require
+  triage. Shared names, similar messages or matching targets cannot join findings.
+- A superseding decision or intent mismatch calls for architecture review.
+  Mapping gaps call for mapping review. Partial, stale or unavailable
+  observations call for evidence collection. These cases leave the cause
+  unknown. Confirmed missing realizations and interfaces prompt implementation
+  review. A failed check alone requires triage.
+- Waived findings remain visible. Waived, satisfied and out-of-scope
+  expectations generate no work. No proposal changes a verdict, authorizes
+  an exception, edits a source or creates a task.
+
+### Supply review context
+
+Use the exact `finding.id` strings from the report. The following example
+assumes a boundary finding and a failing contract check in the same run.
+Both `annotations` and `constraints` are optional.
+
+```json
+{
+  "version": 1,
+  "annotations": {
+    "[\"generation\",\"method-boundary\",\"1.2\"]": {
+      "reference": "inventory-review-7",
+      "owner": "engine-team",
+      "impact": ["pack-loading"],
+      "weight": 3
+    }
+  },
+  "constraints": [
+    {
+      "before": "[\"generation\",\"method-boundary\",\"1.2\"]",
+      "after": "[\"generation\",\"test\",\"1.2\"]",
+      "reason": "Verify isolation before investigating the downstream contract failure."
+    }
+  ]
+}
+```
+
+Each annotation requires a source `reference`. To flag obsolete intent,
+supply an `architectureReview` string explaining the review and cite the
+decision in `reference`. This routes that finding to a separate architecture
+review while preserving the original observation. The host checks attribution
+and relevance to the current run. Unknown or waived finding IDs are rejected.
+
+For a shared proposal, Core preserves the union of supplied impact references
+and uses the highest supplied unsigned 32-bit weight. An absent weight stays
+null. Conflicting owners stay in the annotations, with a null proposal owner
+and a `conflicting-owners` diagnostic in `unknowns`. Core supplies no effort
+estimate or default priority.
+
+### Interpret the order
+
+Read `steps` for the proposed sequence. The `proposals` array is an ID-sorted
+lookup. Each review batch has a verification step covering every underlying
+finding. Collect fresh evidence and rerun the applicable expectations before
+proceeding to dependent proposals.
+
+1. A `before` constraint makes the first proposal a prerequisite of the
+   second. The output retains its reason and lists dependencies in `requires`.
+2. Among ready proposals, the highest supplied weight goes first. Unweighted
+   proposals join that batch. Ties and missing comparisons produce
+   `ambiguous-order`. Within a batch, ID order serves only to stabilize output.
+3. Cycles, including a constraint internal to a merged proposal, yield
+   `cycle`. A downstream dependent receives `blocked-by-cycle`. The proposals
+   remain inspectable and are excluded from the steps. Independent work can
+   still proceed.
+
+The [remediation tests](../packages/governance/core/rust/tests/remediation.rs)
+exercise three decisions affected by one dependency, obsolete intent and
+inconclusive evidence. [#82](https://github.com/anarchitects/anarchitecture-governance/issues/82)
+owns discovery, host interaction and export. The current CLI `plan` command
+continues to expose individual reconciliation hints.
+
 ## Reading the result and reusing the proof
 
 Invalid compositions retain their existing diagnostics and withhold all
