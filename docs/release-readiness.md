@@ -28,20 +28,17 @@ The [manual npm workflow](../.github/workflows/publish-npm.yml) prepares the two
 packages together for [#37](https://github.com/anarchitects/anarchitecture-governance/issues/37).
 Each upload needs its own signed tag. Keep the workspace manifests private.
 
-| Package                         | Proposed tag            | Change on `next` | Preserve `latest` |
-| ------------------------------- | ----------------------- | ---------------- | ----------------- |
-| `@anarchitects/governance-core` | `governance-core@0.4.6` | 0.4.5 → 0.4.6    | 0.4.4             |
-| `@anarchitects/governance-cli`  | `governance-cli@0.6.5`  | create at 0.6.5  | 0.6.1             |
+| Package                         | Proposed tag            | Change on `latest` | Preserve `next` |
+| ------------------------------- | ----------------------- | ------------------ | --------------- |
+| `@anarchitects/governance-core` | `governance-core@0.4.7` | 0.4.4 → 0.4.7      | 0.4.6           |
+| `@anarchitects/governance-cli`  | `governance-cli@0.6.6`  | 0.6.1 → 0.6.6      | 0.6.5           |
 
-Nx Release selected these independent versions from [#104](https://github.com/anarchitects/anarchitecture-governance/pull/104).
-Core uses the [accepted comparison](#scope-and-preflight-23-december-2026) at
-`1742921`. The [CLI handoff](agov-compatibility.md#npm-maintenance) at `4f687e1`
-preserved Community's 0.6.4 source. Community tagged 0.6.2 and 0.6.3, while
-npm ends at 0.6.1. Keep all of that history. Each project alone had no bump
-at its handoff. In a detached, remote-free copy, the two local comparison
-markers, Conventional Commits and Nx's automatic dependent update with
-`preserveMatchingDependencyRanges: false` yielded the committed changelogs
-and CLI's `^0.4.6` dependency. Never push the comparison markers.
+Nx Release selected these independent versions from the existing 0.4.6
+and 0.6.5 tags in a detached, remote-free copy. Conventional Commits and
+automatic dependent updates with `preserveMatchingDependencyRanges: false`
+give CLI the Core dependency `^0.4.7`. Existing preview consumers can pin
+both previous versions for rollback. The registry check retains the
+published histories, including the gap before CLI 0.6.5.
 
 1. After review and merge, confirm protected main, integrated CI and compatibility,
    both tag protections per package and the main-only `npm-release` environment.
@@ -51,7 +48,7 @@ and CLI's `^0.4.6` dependency. Never push the comparison markers.
    Separate channel management is unnecessary. Confirm Community has retired its
    upload path and Johan retains recovery access.
 2. Select **Publish to npm** on main and **prepare**. The macOS ARM64 build
-   checks the native and JavaScript paths and runs the CLI against the candidate
+   checks Node-API, WebAssembly and JavaScript interop and runs the CLI against the candidate
    Core. The isolated Nx dry run removes private workspace metadata, preserves
    the portable entry and notices and inventories both tarballs. Download
    `npm-candidate` and check its README examples, links, license, inventory,
@@ -66,7 +63,7 @@ and CLI's `^0.4.6` dependency. Never push the comparison markers.
    preparation run and digest before approving `npm-release`. After Core's
    provenance, channel and clean installation pass, use **publish-cli** the
    same way. The protected job reproduces the selected archive with scripts
-   disabled and runs Nx's standard npm publisher on `next`. No promotion follows.
+   disabled and runs Nx's standard npm publisher on `latest`. Keep `next` unchanged.
 5. Check each published README, links and install instructions and update #37.
    If anything fails, [reconcile the original operation](#partial-completion-and-recovery).
    Never repeat a successful upload to retry a check. Refresh the predecessor

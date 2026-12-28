@@ -85,6 +85,7 @@ the public types and both packed artifacts in temporary consumers. No sibling
 checkout is required. To repeat just the archive checks, run
 
 ```sh
+export CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUSTFLAGS="--remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}=/cargo-work/cargo-home"
 yarn nx run governance-core:test-portable-candidate
 yarn nx run governance-core-rust:test-cargo-candidate
 ```

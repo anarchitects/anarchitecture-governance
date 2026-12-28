@@ -29,16 +29,17 @@ Use `npx agov` for the local npm command and an explicit path for the native bin
 ## Install and try it
 
 Use Node.js 24 LTS and npm in a fresh project. This example targets
-CLI 0.6.5, which requires `@anarchitects/governance-core@^0.4.6`.
-Until 0.6.5 appears in the [npm version history](https://www.npmjs.com/package/@anarchitects/governance-cli?activeTab=versions),
-use the published 0.6.1 CLI. The target channel for 0.6.5 is `next`.
-An unversioned install follows `latest` (0.6.1 at release preparation).
+CLI 0.6.6, which requires `@anarchitects/governance-core@^0.4.7`.
+The target channel is `latest`. The previous preview on `next` is 0.6.5.
+Core uses its bundled WebAssembly module on Node hosts without the
+qualified native addon. Leave WebAssembly enabled on those hosts.
+JavaScript adapters and callbacks still run in Node.
 Check `npm view @anarchitects/governance-cli dist-tags` to see which
 versions the channels select. This POSIX example needs no adapter.
 
 ```sh
 npm init -y
-npm install --save-dev --save-exact @anarchitects/governance-cli@0.6.5
+npm install --save-dev --save-exact @anarchitects/governance-cli@0.6.6
 cat > governance.workspace.json <<'JSON'
 {
   "schemaVersion": 1,

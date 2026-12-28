@@ -53,6 +53,7 @@ jobs:
           curl -fsSL "https://github.com/wasm-bindgen/wasm-bindgen/releases/download/0.2.130/$tool.tar.gz" -o "$RUNNER_TEMP/$tool.tar.gz"
           echo "9687f3bb551b9f66f37ed32a40d7913a00f7962db653054e56857bc306c3227f  $RUNNER_TEMP/$tool.tar.gz" | shasum -a 256 -c -
           tar -xzf "$RUNNER_TEMP/$tool.tar.gz" -C "$RUNNER_TEMP" "$tool/wasm-bindgen"
+          export CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUSTFLAGS="--remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}=/cargo-work/cargo-home"
           export WASM_BINDGEN="$RUNNER_TEMP/$tool/wasm-bindgen"
           yarn nx run governance-core:build
           yarn nx run governance-core-napi:wasm-prepare

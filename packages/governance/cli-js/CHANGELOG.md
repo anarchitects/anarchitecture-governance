@@ -1,3 +1,9 @@
+## 0.6.6
+
+### 🧱 Updated Dependencies
+
+- Updated governance-core to 0.4.7
+
 ## 0.6.5
 
 ### init

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const pkg = 'packages/governance/core';
@@ -24,6 +24,10 @@ const env = Object.fromEntries(
   ),
 );
 Object.assign(env, {
+  CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUSTFLAGS:
+    '--remap-path-prefix=' +
+    (env.CARGO_HOME || join(homedir(), '.cargo')) +
+    '=/cargo-work/cargo-home',
   NX_DAEMON: 'false',
   NX_NO_CLOUD: 'true',
   NX_ANALYTICS: 'false',

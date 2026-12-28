@@ -78,6 +78,7 @@ try {
   const notice = read(join(root, 'NOTICE'));
   assert.ok(notice.startsWith(read(join(source, 'NOTICE'))));
   assert.match(notice, /napi 3\.17\.0 \(MIT\)/);
+  assert.match(notice, /wasm-bindgen 0\.2\.130/);
   assert.match(notice, /UNICODE LICENSE V3/);
 
   const readme = read(join(root, 'README.md'));

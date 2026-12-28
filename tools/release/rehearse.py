@@ -106,10 +106,10 @@ def stage_npm(work, env, unit, source, version, archive):
         raise ValueError("Expected npm provenance to be requested")
     output = subprocess.check_output([
         "npm", "exec", "--offline", "--", "nx", "release", "publish", "-p", project,
-        "--dry-run", "--registry=https://registry.invalid/", "--tag=next", "--access=public",
+        "--dry-run", "--registry=https://registry.invalid/", "--tag=latest", "--access=public",
         "--outputStyle=static"
     ], env=publish_env, cwd=work, text=True)
-    if "Would publish" not in output or "next" not in output:
+    if "Would publish" not in output or "latest" not in output:
         raise ValueError(output)
     # Nx uses packageRoot. Check what npm actually packs from that directory.
     subprocess.run(["npm", "pack", "--offline", "--ignore-scripts", "--silent",
@@ -124,7 +124,7 @@ def stage_npm(work, env, unit, source, version, archive):
             raise ValueError(f"Staging changed {path}")
     if json.loads(manifest.read_text()) != pkg:
         raise ValueError("Staging changed npm metadata")
-    print(f"{project} Nx npm dry run passed on an isolated next channel (provenance requested, no attestation)", file=sys.stderr)
+    print(f"{project} Nx npm dry run passed on an isolated latest channel (provenance requested, no attestation)", file=sys.stderr)
     return evidence(pkg["name"], version, archive, repacked, paths)
 
 

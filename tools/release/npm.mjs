@@ -27,9 +27,7 @@ const lines = [
   'Source ' + sha,
   'Tree ' + git('rev-parse', 'HEAD^{tree}'),
   'Node ' + process.version + ' npm ' + execFileSync('npm', ['-v'], { encoding: 'utf8' }).trim(),
-  'Channel next. Preserve latest. Publish each package only under its own signed tag.',
-  'Core baseline 174292171fb45e52e2ca4243e942af0058d3930d (Community 0.4.5)',
-  'CLI baseline 4f687e19c527b4b63c989d9f08c450fcd8647a66 (Community source 0.6.4, npm 0.6.1)',
+  'Channel latest. Preserve next. Publish each package only under its own signed tag.',
   'Inventory ' + sha256(read('inventory.json')),
 ];
 if (!verifying) {
@@ -50,8 +48,8 @@ if (!verifying) {
 }
 
 const old = {
-  core: { latest: '0.4.4', next: '0.4.5' },
-  cli: { latest: '0.6.1' },
+  core: { latest: '0.4.4', next: '0.4.6' },
+  cli: { latest: '0.6.1', next: '0.6.5' },
 };
 const baseline = JSON.parse(readFileSync('docs/community-baseline.json'));
 for (const key of ['core', 'cli']) {
@@ -75,11 +73,17 @@ for (const key of ['core', 'cli']) {
   assert.equal(response.status, 200);
   const metadata = await response.json();
   assert.equal(metadata.name, name);
-  const previous = old[key].next ?? old[key].latest;
+  const current = old[key].latest;
+  const currentIntegrity =
+    key === 'core'
+      ? baseline.npm.archives[current].integrity
+      : 'sha512-Xb4FbE1BdLPGH/Qj+2n7xtRLL2MUe3hybTQXyTIkuLmDKF0+o9x3bI0Raq9rkrvuNwIvw4MgYBf+7w04qZ1BWw==';
+  assert.equal(metadata.versions[current].dist.integrity, currentIntegrity);
+  const previous = old[key].next;
   const previousIntegrity =
     key === 'core'
-      ? baseline.npm.archives[previous].integrity
-      : 'sha512-Xb4FbE1BdLPGH/Qj+2n7xtRLL2MUe3hybTQXyTIkuLmDKF0+o9x3bI0Raq9rkrvuNwIvw4MgYBf+7w04qZ1BWw==';
+      ? 'sha512-CgbInSQdgLIuRQvSxajMueMc5X2kh/PhOnA6P7juvU2mmHF+NoKyQY5/mxqo2To53JoG4OiLRa7i7JTmwFIibg=='
+      : 'sha512-KMNeH15Vm8pAtQkrvgn8sJ66ZRibNMYeJiim6wlOWoFgYux4qwflaNXaPcO2cNoKkTJsdu1qr74gOKH8QO3tlQ==';
   assert.equal(metadata.versions[previous].dist.integrity, previousIntegrity);
   const versions =
     key === 'core'
@@ -89,10 +93,11 @@ for (const key of ['core', 'cli']) {
       : '0.0.1 0.0.2 0.0.3 0.0.4 0.1.0 0.1.1 0.2.0 0.2.1 0.2.2 0.3.0 0.3.1 0.4.0 0.5.0 0.6.0 0.6.1'.split(
           ' ',
         );
+  versions.push(previous);
   assert.ok(!versions.includes(version));
   if (published) versions.push(version);
   assert.deepEqual(Object.keys(metadata.versions).sort(), versions.sort());
-  const after = { ...old[key], next: version };
+  const after = { ...old[key], latest: version };
   assert.deepEqual(metadata['dist-tags'], published ? after : old[key]);
   if (published) {
     assert.equal(metadata.versions[version].dist.integrity, repackIntegrity);
@@ -108,7 +113,8 @@ for (const key of ['core', 'cli']) {
   lines.push(
     'Tag ' + tag,
     name + ' ' + JSON.stringify(old[key]) + ' -> ' + JSON.stringify(after),
-    'Previous ' + previous + ' ' + previousIntegrity,
+    'Previous latest ' + current + ' ' + currentIntegrity,
+    'Preserved next ' + previous + ' ' + previousIntegrity,
     'Changelog ' + sha256(readFileSync(root + '/CHANGELOG.md')),
     key + '.tgz ' + rehearsalPack + ' ' + repackIntegrity,
   );
@@ -129,7 +135,7 @@ for (const key of ['core', 'cli']) {
       },
     );
     assert.equal(result, rehearsalPack);
-    console.log('Verified registry archive, next channel and signed provenance for', tag, result);
+    console.log('Verified registry archive, latest channel and signed provenance for', tag, result);
   }
 }
 const record = lines.join('\n') + '\n';

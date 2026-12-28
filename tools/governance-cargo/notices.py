@@ -65,7 +65,7 @@ def notices():
         groups.setdefault("\n\n".join(parts), []).append(f"{name} {version} ({package['license']})")
     if names:
         raise ValueError(f"Missing package metadata for {names}")
-    print("Third-party notices for the native addon and its build inputs")
+    print("Third-party notices for the Node-API and WebAssembly bindings and their build inputs")
     for body, packages in sorted(groups.items(), key=lambda entry: sorted(entry[1])):
         print("\n" + "\n".join(sorted(packages)) + "\n\n" + body)
 

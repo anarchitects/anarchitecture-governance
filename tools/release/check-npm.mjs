@@ -44,7 +44,21 @@ try {
     if (key === 'core') {
       verifyArchitecture(createRequire(join(work, 'consumer.cjs'))(pkg.name + '/architecture'));
       write('example.mts', readme.split('## Quick Start')[1].split('```ts\n')[1].split('```')[0]);
+      write(
+        'generation.json',
+        readFileSync(
+          new URL(
+            '../../packages/governance/core/rust/tests/fixtures/generation.json',
+            import.meta.url,
+          ),
+        ),
+      );
+      write(
+        'architecture.mts',
+        readme.split('### Architecture assessments in Node')[1].split('```ts\n')[1].split('```')[0],
+      );
       for (const flags of [[], ['--no-addons']]) {
+        assert.equal(run(process.execPath, ...flags, 'architecture.mts'), '5 0');
         assert.equal(run(process.execPath, ...flags, 'example.mts'), 'package:api\ndependency');
       }
       console.log(spec(pkg), 'passed the Core quick start with and without addons');

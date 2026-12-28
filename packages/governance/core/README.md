@@ -33,15 +33,13 @@ Use this package when you are building:
 
 ## Installation and compatibility
 
-Use Node.js 24.24.0 for this example. It targets portable Core 0.4.6.
-Until 0.4.6 appears in the [npm version history](https://www.npmjs.com/package/@anarchitects/governance-core?activeTab=versions),
-use 0.4.5 for the quick start. The target channel for 0.4.6 is `next`.
-An unversioned install follows `latest` (0.4.4 at release preparation).
-Check `npm view @anarchitects/governance-core dist-tags` before choosing
-between `latest` and `next`. Pin an exact version for reproducible results.
+Use Node.js 24.24.0 for the examples. The target channel for 0.4.7 is
+`latest`. Check `npm view @anarchitects/governance-core dist-tags` for
+availability. The previous preview on `next` (0.4.6) supports the root
+quick start. The architecture entry requires 0.4.7 or later.
 
 ```bash
-npm install @anarchitects/governance-core@0.4.6 --save-exact
+npm install @anarchitects/governance-core@0.4.7 --save-exact
 ```
 
 Node uses the included Node-API addon on macOS ARM64 with Node 24.24.0,
@@ -341,8 +339,9 @@ for sensitive reports. Before upgrading, check the
 and compare the findings for your inputs. To roll back, restore your previous
 manifest and lockfile together, including compatible adapter, extension and
 host versions. For npm projects, run `npm ci` and repeat the assessment.
-CLI 0.6.5 requires Core `^0.4.6`. To return to portable Core 0.4.5 or
-JavaScript-only 0.4.4, restore compatible host and integration versions too.
+CLI 0.6.6 requires Core `^0.4.7`. To return to the previous preview,
+pin both CLI 0.6.5 and Core 0.4.6. The earlier JavaScript-only Core 0.4.4
+requires a compatible host and integrations.
 
 ## FAQ
 
