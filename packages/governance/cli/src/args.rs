@@ -7,6 +7,9 @@ use std::{
 
 const COMMANDS: &[&str] = &[
     "assess",
+    "reconcile",
+    "explain",
+    "plan",
     "check",
     "inspect",
     "dependencies",
@@ -50,6 +53,12 @@ pub struct Request {
 pub enum Source {
     Workspace(Option<PathBuf>),
     Environment(PathBuf),
+    Architecture {
+        environment: PathBuf,
+        plan: PathBuf,
+        expectation: Option<String>,
+        fail_on: String,
+    },
     Integration(Box<crate::native::Integration>),
     Node,
 }
@@ -66,7 +75,18 @@ fn filter_names(command: &str) -> &'static [&'static str] {
     }
 }
 
+fn architecture(command: &str) -> bool {
+    matches!(command, "reconcile" | "explain" | "plan")
+}
+
 fn flags(command: &str) -> Vec<&'static str> {
+    if architecture(command) {
+        let mut keys = vec!["environment", "plan", "fail-on", "format", "output"];
+        if command == "explain" {
+            keys.push("expectation");
+        }
+        return keys;
+    }
     let mut keys = vec!["config", "format", "output"];
     if command == "assess" {
         keys.push("environment");
@@ -120,6 +140,18 @@ pub fn parse(argv: &[String]) -> Result<Option<Options>> {
     };
     while let Some(arg) = args.next() {
         if matches!(arg, "-h" | "--help") {
+            if architecture(&options.command) {
+                let focus = if options.command == "explain" {
+                    " --expectation <id>"
+                } else {
+                    ""
+                };
+                println!(
+                    "agov {} --environment <manifest.json> --plan <plan.json>{focus}\n  [--format json|markdown] [--output <file>] [--fail-on both|violation|unverified|none]\nDefaults: json, both. All views check the entire plan. No actions are executed.\nExit codes: 0 passed, 1 violation, 2 configuration, 3 source failure, 4 incomplete evidence.",
+                    options.command
+                );
+                return Ok(None);
+            }
             println!("agov {} [options]", options.command);
             for name in allowed.iter().chain(filters) {
                 if *name == "environment" {
@@ -163,6 +195,9 @@ pub fn parse(argv: &[String]) -> Result<Option<Options>> {
         if allowed.contains(&key) {
             if key == "environment" && options.flags.get(key).is_some() {
                 return Err(invalid("Select only one environment."));
+            }
+            if architecture(&options.command) && options.flags.get(key).is_some() {
+                return Err(invalid(format!("Pass {arg} only once.")));
             }
             options.flags[key] = json!(value);
             continue;
@@ -261,6 +296,42 @@ impl Options {
         let explicit = |key: &str| self.flags[key].as_str().map(|s| cwd.join(s));
         // An environment declares all its inputs. Never discover local defaults
         // or dispatch to an adapter or the Node host for this request.
+        if architecture(&self.command) {
+            let required = |key: &str| {
+                self.flags[key]
+                    .as_str()
+                    .ok_or_else(|| invalid(format!("Missing --{key}.")))
+            };
+            let format = self.flags["format"].as_str().unwrap_or("json");
+            let fail_on = self.flags["fail-on"].as_str().unwrap_or("both");
+            if !matches!(format, "json" | "markdown") {
+                return Err(invalid("Use --format json or markdown."));
+            }
+            if !matches!(fail_on, "both" | "violation" | "unverified" | "none") {
+                return Err(invalid(
+                    "Use --fail-on both, violation, unverified or none.",
+                ));
+            }
+            let source = Source::Architecture {
+                environment: cwd.join(required("environment")?),
+                plan: cwd.join(required("plan")?),
+                expectation: if self.command == "explain" {
+                    Some(required("expectation")?.to_owned())
+                } else {
+                    None
+                },
+                fail_on: fail_on.to_owned(),
+            };
+            return Ok(Request {
+                command: self.command,
+                profile: None,
+                source,
+                output: explicit("output"),
+                format: format.to_owned(),
+                filters: self.filters,
+                include_top_signals: false,
+            });
+        }
         if let Some(manifest) = explicit("environment") {
             if self.top
                 || ["workspace", "adapter", "root", "profile", "config"]

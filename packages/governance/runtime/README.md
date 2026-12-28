@@ -149,6 +149,13 @@ environments, check `coverage` for missing or ambiguous evidence and
 `assessments` for local policy findings. Even `covered` can accompany a
 policy failure. Scores belong to individual workspaces.
 
+For architecture checks, call `reconcile_environment(environment, &plan)`
+with the resolved environment and the
+[Core v1 plan](https://github.com/anarchitects/anarchitecture-governance/blob/main/docs/architecture-contracts.md).
+This development API validates the same inventory profiles and returns the
+Core reconciliation snapshot. The host checks any outer baseline pins and
+selects the exit policy. Omit the CLI-only `baseline` field from the Core plan.
+
 ## Host responsibilities
 
 - Pass the integration ID, configuration, absolute configuration directory

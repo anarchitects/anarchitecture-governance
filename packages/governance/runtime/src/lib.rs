@@ -16,7 +16,7 @@ use std::{
     env,
     path::{Path, PathBuf},
 };
-pub use subject::assess_subject;
+pub use subject::{assess_subject, reconcile_environment};
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 pub const PACKAGE: &str = env!("CARGO_PKG_NAME");

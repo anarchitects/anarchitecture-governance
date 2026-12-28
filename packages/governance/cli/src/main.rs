@@ -1,4 +1,5 @@
 //! Standalone host. Executable integrations require an operator-selected host.
+mod architecture;
 mod args;
 mod environment;
 mod input;
@@ -61,6 +62,7 @@ fn run() -> Result<u8> {
     }
     let report = execute(&request)?;
     let code = match (report["success"].as_bool(), request.command.as_str()) {
+        (_, "reconcile" | "explain" | "plan") => report["gate"]["exitCode"].as_u64().unwrap() as u8,
         (Some(false), "assess") if report["status"] == "invalid" => 2,
         (Some(false), "check" | "assess") => 1,
         (Some(false), _) => 2,
@@ -118,6 +120,12 @@ fn execute(request: &args::Request) -> Result<Value> {
     }
     let validate = command == "workspace validate";
     let (workspace, profile, integration) = match &request.source {
+        args::Source::Architecture {
+            environment,
+            plan,
+            expectation,
+            fail_on,
+        } => return architecture::run(command, environment, plan, expectation.as_deref(), fail_on),
         args::Source::Environment(path) => return environment::assess(path),
         args::Source::Workspace(path) => {
             let path = path.as_ref().ok_or_else(|| {

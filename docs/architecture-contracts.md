@@ -166,9 +166,86 @@ projects a reviewed Modeling snapshot or structured ADR into an intent inventory
 Hosts supply normative expectations separately. The integration expands
 reviewed mappings, validated metadata, conventions and proposals into qualified
 candidates. Inventory producers retain responsibility for discovery.
-`mapping::reconcile` expands these inputs and returns the Core snapshot for
-[native CLI reporting](https://github.com/anarchitects/anarchitecture-governance/issues/83).
+`mapping::reconcile` expands these inputs and returns the Core snapshot.
 The public Rust
 `architecture::Predicate` and `architecture::Outcome` types provide the
 bounded vocabulary for future rules and assessments. Core needs no external
 model runtime, product-specific logic or profile language.
+
+## Native CLI workflow
+
+The development build of [agov](../packages/governance/cli/README.md#reconcile-architecture-intent-unreleased)
+reads two JSON files. No live adapter, Workbench, Nx installation or
+profile discovery is required. A producer supplies the projected intent,
+observations and candidate links before the command runs.
+
+- [environment.json](../packages/governance/cli/tests/fixtures/reconciliation/environment.json)
+  uses the same v1 manifest as `assess --environment`. Pin each source revision,
+  resolve artifact paths relative to this manifest and supply a fixed `asOf`.
+  Inventory profiles contribute local snapshots only.
+- [plan.json](../packages/governance/cli/tests/fixtures/reconciliation/plan.json)
+  contains a nonempty Core v1 plan plus `baseline`. Its five required strings
+  identify the approved policy (`id`, `revision`, `approvalId`), the exact
+  `environmentId` and reconciliation `ruleVersion` (currently `"1"`).
+  Supply a trusted, reviewed plan. The CLI checks the environment and rule
+  pins and records the approval reference. It cannot authenticate that review.
+  Revisions and versions are literal identifiers. No version lookup occurs.
+  The runtime passes the plan without the baseline to Core. Core checks
+  each expectation's approval, intent, mapping, capability and evidence.
+
+### Consume the report
+
+`reconcile` emits the [v1 snapshot](#reconciliation-snapshot) plus
+`command`, `baseline`, `gate` and `success`. For a failing check, start
+with its stable finding ID, then follow `expectation.diagnosticRef`,
+`mappingDiagnostics`, `linkId`, `observation` and `relations`.
+`explain --expectation <id>` sets `focus` and selects that expectation's
+outcomes, findings and mappings. Coverage and gating still describe the
+whole plan. `plan` includes the full snapshot and adds `recommendations`
+with `findingId`, `diagnosticRef`, `suggestion` and `executed: false`.
+Use JSON for automation and Markdown for review. There is no SARIF output
+because the contract does not guarantee source locations or tool severity.
+
+For completed reports, `success` means `gate.exitCode` is 0. Read
+`gate.hasViolation`, `gate.incomplete` and the individual outcomes even
+when the selected `gate.failOn` allows a pass. Each applicable expectation
+participates. A valid waiver retains its underlying status in the report.
+
+| Exit | Meaning                                                  | When it fails                   |
+| ---- | -------------------------------------------------------- | ------------------------------- |
+| 0    | Gate passed                                              | No selected failure             |
+| 1    | Proven violation                                         | `both` (default) or `violation` |
+| 2    | Invalid options, configuration, composition or output    | Always                          |
+| 3    | Unreadable input, failed source or inaccessible evidence | Always                          |
+| 4    | Unverified or partial outcome, or no applicable checks   | `both` or `unverified`          |
+
+Use `--fail-on none` for advisory policy results. An unavailable producer
+takes precedence over a violation, then incomplete verification. Pre-report
+errors emit structured JSON on stderr. A completed report remains available
+on stdout or in `--output` even when its gate fails.
+
+### Run from CI or Nx
+
+With the development binary on PATH, run the following from any workspace
+containing the five fixture files under `governance/`.
+
+```sh
+agov reconcile --environment governance/environment.json --plan governance/plan.json --output report.json
+```
+
+In an Nx consumer, place this target under `targets` and run it after
+the evidence producer. For a Yarn workspace, use
+`NX_NO_CLOUD=true yarn nx run <project>:architecture` with the project name.
+Keep caching off for externally supplied evidence.
+
+```json
+{
+  "architecture": {
+    "executor": "nx:run-commands",
+    "cache": false,
+    "options": {
+      "command": "agov reconcile --environment governance/environment.json --plan governance/plan.json --fail-on both"
+    }
+  }
+}
+```
