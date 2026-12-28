@@ -10,7 +10,14 @@ import {
   runAssessment,
 } from '../dist/assessment-runtime.js';
 
-import { binding, dataRecord, invoke, portable, stage } from './native.mjs';
+import {
+  binding,
+  dataRecord,
+  dataRecords,
+  invoke,
+  portable,
+  stage,
+} from './native.mjs';
 import {
   mergeGovernanceSignals,
   restoreSignals,
@@ -65,11 +72,24 @@ function validGraph(nodes, relations) {
   );
 }
 
+function graphData(input) {
+  return (
+    dataRecord(input) &&
+    [input.nodes, input.relations].every(
+      (list) => list == null || dataRecords(list),
+    )
+  );
+}
+
 function normalize(input, graphOnly) {
   const fallback = graphOnly ? graphInJs : normalizeInJs;
   // For malformed or JS-only inputs, keep the published coercion/error and
   // property-access behavior, including Map's object-key identity.
-  if (!input || !portable(input)) return fallback(input);
+  if (
+    !graphData(input) ||
+    (input.workspace != null && !graphData(input.workspace))
+  )
+    return fallback(input);
   const nodes = input.nodes ?? input.workspace?.nodes ?? [];
   const relations = input.relations ?? input.workspace?.relations ?? [];
   if (!validGraph(nodes, relations)) return fallback(input);
@@ -98,6 +118,7 @@ function normalize(input, graphOnly) {
   );
   if (!graphOnly && input.workspace)
     wire.workspace = mapGraphRecords(input.workspace, encode);
+  if (!portable(wire)) return fallback(input);
   const result = JSON.parse(
     binding.assessmentWorkspace(
       JSON.stringify({ workspaceAdapterResult: wire }),

@@ -204,6 +204,9 @@ test('Cargo membership agrees with the Nx graph and the Core package contract', 
     graph.dependencies[name].map((edge) => edge.target).filter((dep) => graph.nodes[dep]);
   assert.deepEqual(local(core), [napi]);
   assert.deepEqual(local(napi), [rust]);
+  const wasm = graph.nodes[napi].data.targets;
+  assert.equal(wasm?.['wasm-build'].executor, '@anarchitects/nx-rust:cargo');
+  assert.deepEqual(wasm?.['wasm-prepare'].dependsOn, ['wasm-build']);
   assert.deepEqual(local(rust), []);
   assert.deepEqual(local(cli).sort(), [rust, runtime]);
   assert.deepEqual(local(runtime), [rust]);
@@ -226,9 +229,9 @@ test('Cargo membership agrees with the Nx graph and the Core package contract', 
   // Core currently has no npm runtime dependencies, declared or inferred.
   const pkg = readJsonFile(root + '/package.json');
   assert.equal(pkg.name, '@anarchitects/governance-core');
-  assert.equal(pkg.version, '0.4.6');
+  assert.equal(pkg.version, '0.4.7');
   const npmHost = readJsonFile('packages/governance/cli-js/package.json');
-  assert.equal(npmHost.version, '0.6.5');
+  assert.equal(npmHost.version, '0.6.6');
   assert.equal(npmHost.dependencies[pkg.name], '^' + pkg.version);
   assert.equal(npmHost.private, true);
   assert.equal(pkg.license, 'Apache-2.0');
@@ -323,7 +326,7 @@ test('Core keeps the canonical model independent of integrations and workspace c
   }
 });
 
-test('npm prepares the pair without credentials and publishes one signed package on next', () => {
+test('npm prepares the pair without credentials and publishes one signed package on latest', () => {
   const { parse } = createRequire(require.resolve('nx/package.json'))('yaml');
   const workflow = parse(readFileSync('.github/workflows/publish-npm.yml', 'utf8'));
   assert.deepEqual(Object.keys(workflow.on), ['workflow_dispatch']);
@@ -367,8 +370,8 @@ test('npm prepares the pair without credentials and publishes one signed package
   const upload = publish.steps.at(-1);
   assert.equal(upload.env.npm_config_ignore_scripts, 'true');
   assert.equal(upload.env.npm_config_provenance, 'true');
-  assert.match(upload.run, /nx release publish -p "governance-\$UNIT".*--tag=next/);
-  assert.doesNotMatch(upload.run, /--first-release|--tag=latest|npm publish/);
+  assert.match(upload.run, /nx release publish -p "governance-\$UNIT".*--tag=latest/);
+  assert.doesNotMatch(upload.run, /--first-release|--tag=next|npm publish/);
   assert.match(verify.steps.at(-1).run, /npm.mjs verify[\s\S]*check-npm.mjs/);
 });
 

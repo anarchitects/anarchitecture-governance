@@ -1,6 +1,51 @@
 # Governance Core parity
 
-For the current implementation and migration sequence, see [JavaScript callers after cutover](#javascript-callers-after-cutover).
+## Node interoperability
+
+The portable npm package selects one Rust binding before the first call.
+The qualified macOS ARM64 configuration uses Node-API. Other Node hosts
+and disabled or unloadable addons use the same Rust operations compiled to
+WebAssembly. Nx builds the latter with `governance-core-napi:wasm-prepare`.
+The [shared tests](../packages/governance/core/tests/conformance) check
+the original root API, six architecture operations and both binding paths.
+Historical results below describe the versions tested at the time.
+
+JavaScript still runs extension callbacks, registered rule objects and the
+exception applicator. It returns caller-owned records after Rust selects them.
+Opaque metadata can stay in JavaScript during normalization, signal merging
+and report filtering. For example, a cycle inside node metadata does not
+prevent Rust from choosing the last node with a given ID.
+
+The legacy API still needs JavaScript when evaluating a value would involve
+observable getters, proxies, object-valued keys, custom coercions or information
+that cannot cross the data boundary intact. Resolvers without the Node export
+condition retain the existing default entry. Architecture inputs have no such
+legacy contract. They require portable data and never replay a failed call.
+See the [current package instructions](../packages/governance/core/README.md)
+and [caller inventory](#javascript-callers-after-cutover).
+
+### Nx Rust 0.0.4 workarounds
+
+- [Plugins #791](https://github.com/anarchitects/anarchitecture-plugins/issues/791)
+  tracks the single-member restriction. Both registrations work individually.
+  Together, graph discovery reports `use separate members for wasm and nodeApi.`
+  Keep one private cdylib and register `wasm` in [nx.json](../nx.json).
+  The inferred `wasm-prepare` task stages the web module and glue. The npm
+  packer owns the synchronous Node loader, declarations and export conditions.
+- [Plugins #790](https://github.com/anarchitects/anarchitecture-plugins/issues/790)
+  tracks the macOS install name. The explicit
+  [native producer](../tools/governance-cargo/run.py) remaps temporary paths
+  and sets `@rpath/governance-core.node`. Keep its target until the plugin
+  handles both bindings and two independent builds reproduce the same bytes,
+  stable install name and installed behavior.
+- [Plugins #741](https://github.com/anarchitects/anarchitecture-plugins/issues/741)
+  covers artifact restoration and cache safety. Keep inferred Cargo work
+  uncached. Toolchain provisioning and checksum checks stay with the caller.
+  The plugin passes target flags to Cargo. The [local qualification](../README.md#qualify-local-packages)
+  and hosted builds remap Cargo home to `/cargo-work/cargo-home` so diagnostic
+  paths in the WebAssembly module do not include the builder’s home directory.
+
+## Historical qualification
 
 **Local result on 23 December 2026 — passed.** Johan accepted the local parity result for #7 before PR submission. Community main resolved to `9285dc5` immediately before and after the final run. All five configurations passed on both macOS ARM64 and Linux x64. The candidate matched the published implementation on each lane, including the six consumer paths, Python handoff and Nx probe. No baseline reset was necessary.
 

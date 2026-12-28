@@ -40,19 +40,21 @@ with tempfile.TemporaryDirectory(prefix="core-invalidation-") as directory:
     original = rust.read_text()
     edited = original.replace('json!("unknown")', 'json!("parity-probe")', 1)
     check(edited != original, "Missing node default")
+    version = json.loads((core / "package.json").read_text())["version"]
     paths = [
         core / "rust/dist/native/libanarchitects_governance_core.rlib",
         core / "bindings/napi/dist/native/governance-core.node",
+        work / "dist/governance-core-wasm/anarchitects_governance_core_napi_bg.wasm",
         core / "dist/index.js",
         core / "dist/index.d.ts",
-        work / "dist/governance-core-portable/anarchitects-governance-core-0.4.5.tgz",
+        work / f"dist/governance-core-portable/anarchitects-governance-core-{version}.tgz",
     ]
     command = ["nx", "run", "governance-core:pack-portable-candidate", "--output-style=static"]
 
     def pack(expected):
         log = yarn(*command)
         for task in ["governance-core-rust:cargo-build", "governance-core-napi:cargo-build",
-                     "governance-core:build", "governance-core:pack-portable-candidate"]:
+                     "governance-core-napi:wasm-build", "governance-core:build", "governance-core:pack-portable-candidate"]:
             check(task in log, log)
         app = Path(tempfile.mkdtemp(dir=scratch))
         (app / "package.json").write_text('{"private":true}')
@@ -60,10 +62,10 @@ with tempfile.TemporaryDirectory(prefix="core-invalidation-") as directory:
                         "--no-fund", str(paths[-1])], env=env, cwd=app, check=True)
         js = ("import {buildGovernanceWorkspace as build} from '@anarchitects/governance-core';"
               "console.log(build({nodes:[{id:'one'}]}).nodes[0].kind)")
-        for flags, kind in [([], expected), (["--no-addons"], "unknown")]:
+        for flags in [[], ["--no-addons"]]:
             result = subprocess.check_output(["node", *flags, "--input-type=module", "-e", js],
                                              env=env, cwd=app, text=True)
-            check(result.strip() == kind, (kind, result))
+            check(result.strip() == expected, (expected, result))
         return [hashlib.sha256(p.read_bytes()).hexdigest() for p in paths], log
 
     initial, _ = pack("unknown")
@@ -75,17 +77,17 @@ with tempfile.TemporaryDirectory(prefix="core-invalidation-") as directory:
                                "governance-core-napi", "governance-core-rust", "governance-dbt-rust",
                                "governance-host-dbt", "governance-runtime-rust"], affected)
     changed, _ = pack("parity-probe")
-    check([a != b for a, b in zip(initial, changed)] == [True, True, False, False, True], changed)
-    print("Rust change reached rlib, addon, archive and installed native call. JS stayed unchanged.")
-    for path in [core / "rust/dist", core / "bindings/napi/dist", core / "dist", paths[-1].parent]:
+    check([a != b for a, b in zip(initial, changed)] == [True, True, True, False, False, True], changed)
+    print("Rust change reached the rlib, addon, WASM, archive and both installed paths. JS stayed unchanged.")
+    for path in [core / "rust/dist", core / "bindings/napi/dist", core / "dist", paths[2].parent, paths[-1].parent]:
         shutil.rmtree(path)
     rust.write_text(original + '\ncompile_error!("parity-negative-control");\n')
     failure = yarn(*command, fail=True)
     check("parity-negative-control" in failure, failure)
-    check(not any(paths[index].exists() for index in (0, 1, 4)), "Build escaped failed prerequisite")
+    check(not any(paths[index].exists() for index in (0, 1, 2, 5)), "Build escaped failed prerequisite")
     rust.write_text(original)
     restored, log = pack("unknown")
     check(restored == initial, "Original package was not restored")
     check(log.count("[local cache]") == 3, log)
     print("Three local producer cache hits. Fresh pack and install passed.")
-    print("Failed compilation blocked packaging. Restored baseline matches all five digests.")
+    print("Failed compilation blocked packaging. Restored baseline matches all six digests.")

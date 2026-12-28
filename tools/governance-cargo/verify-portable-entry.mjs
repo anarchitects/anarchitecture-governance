@@ -1,3 +1,4 @@
+import { verifyArchitecture } from '../../packages/governance/core/tests/conformance/architecture.mjs';
 // Run in a fresh Node process, against an installed tarball. The caller may
 // supply a platform tuple to exercise an unqualified lane on the build host.
 import assert from 'node:assert/strict';
@@ -31,7 +32,8 @@ Module._extensions['.node'] = function (module, filename) {
     });
   }
   assert.ok(
-    !filename.endsWith('/governance-core.node'),
+    process.execArgv.includes('--no-addons') ||
+      !filename.endsWith('/governance-core.node'),
     'Portable entry tried to load the native addon',
   );
   return loadAddon(module, filename);
@@ -57,9 +59,20 @@ const js = await import(
     join(root, 'node_modules/@anarchitects/governance-core/dist/index.js'),
   )
 );
-for (const key of Object.keys(js)) assert.equal(installed[key], js[key], key);
-await verifyGraphPolicy(js, installed);
-await verifySignalsAndReports(js, installed);
+const host = join(root, 'node_modules/@anarchitects/governance-core/host');
+const { binding } = await import(pathToFileURL(join(host, 'binding.mjs')));
+const wasm = await import(
+  pathToFileURL(join(host, 'anarchitects_governance_core_napi.js'))
+);
+assert.equal(binding.assessmentWorkspace, wasm.assessmentWorkspace);
+verifyArchitecture(await import(pathToFileURL(join(host, 'architecture.mjs'))));
+assert.equal(binding.builtInRulePackId(), js.CORE_BUILT_IN_RULE_PACK_ID);
+assert.notEqual(
+  installed.buildGovernanceWorkspace,
+  js.buildGovernanceWorkspace,
+);
+await verifyGraphPolicy(js, installed, binding);
+await verifySignalsAndReports(js, installed, binding);
 for (const test of cases) await verifyCase(installed, test);
 await verifyCallbackBoundary(
   js,
@@ -68,10 +81,13 @@ await verifyCallbackBoundary(
 );
 if (process.features.require_module) {
   const required = createRequire(entry)('@anarchitects/governance-core');
-  assert.equal(required.buildGovernanceWorkspace, js.buildGovernanceWorkspace);
+  assert.equal(
+    required.buildGovernanceWorkspace,
+    installed.buildGovernanceWorkspace,
+  );
 }
 assert.equal(rejected, rejectAddon ? 1 : 0);
 const observed = [process.platform, process.arch, process.version].join('/');
 console.log(
-  `Portable JS passed ${cases.length} cases (${platform ? 'simulated ' + platform : 'runtime'}: ${observed})`,
+  `Rust WASM passed ${cases.length} cases (${platform ? 'simulated ' + platform : 'runtime'}: ${observed})`,
 );

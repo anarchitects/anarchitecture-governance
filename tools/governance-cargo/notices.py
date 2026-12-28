@@ -1,4 +1,4 @@
-"""Collect notices from checksum-verified Cargo inputs to the macOS npm addon."""
+"""Collect notices from checksum-verified Cargo inputs to the npm bindings."""
 
 import hashlib
 import json
@@ -24,8 +24,9 @@ def cargo(*args):
 def notices():
     # Include build dependencies conservatively. Avoid unrelated target platforms.
     tree = cargo("tree", "--prefix", "none", "--target", "aarch64-apple-darwin",
+                 "--target", "wasm32-unknown-unknown",
                  "-p", "anarchitects-governance-core-napi", "-e", "normal,build")
-    names = {tuple(line.split()[:2]) for line in tree.splitlines()}
+    names = {tuple(line.split()[:2]) for line in tree.splitlines() if line.strip()}
     packages = json.loads(cargo("metadata", "--format-version", "1"))["packages"]
     locks = {(p["name"], p["version"]): p["checksum"]
              for p in tomllib.loads((ROOT / "Cargo.lock").read_text())["package"]
@@ -64,7 +65,7 @@ def notices():
         groups.setdefault("\n\n".join(parts), []).append(f"{name} {version} ({package['license']})")
     if names:
         raise ValueError(f"Missing package metadata for {names}")
-    print("Third-party notices for the native addon and its build inputs")
+    print("Third-party notices for the Node-API and WebAssembly bindings and their build inputs")
     for body, packages in sorted(groups.items(), key=lambda entry: sorted(entry[1])):
         print("\n" + "\n".join(sorted(packages)) + "\n\n" + body)
 

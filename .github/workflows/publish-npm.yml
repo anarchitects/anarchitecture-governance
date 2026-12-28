@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       operation:
-        description: Prepare both packages or publish one signed package on next
+        description: Prepare both packages or publish one signed package on latest
         type: choice
         options: [prepare, publish-core, publish-cli]
         default: prepare
@@ -52,6 +52,13 @@ jobs:
           umask 022
           corepack enable
           rustup toolchain install 1.100.1 --profile minimal
+          rustup target add wasm32-unknown-unknown --toolchain 1.100.1
+          tool=wasm-bindgen-0.2.130-aarch64-apple-darwin
+          curl -fsSL "https://github.com/wasm-bindgen/wasm-bindgen/releases/download/0.2.130/$tool.tar.gz" -o "$RUNNER_TEMP/$tool.tar.gz"
+          echo "b90ddb9357f584b1af897d58ad77e4cce2b48fc17e2a967bc249a87f72809444  $RUNNER_TEMP/$tool.tar.gz" | shasum -a 256 -c -
+          tar -xzf "$RUNNER_TEMP/$tool.tar.gz" -C "$RUNNER_TEMP" "$tool/wasm-bindgen"
+          export CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUSTFLAGS="--remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}=/cargo-work/cargo-home"
+          export WASM_BINDGEN="$RUNNER_TEMP/$tool/wasm-bindgen"
           cargo fetch --locked
           yarn install --immutable
           yarn nx run governance-core:test-portable-candidate
@@ -131,7 +138,7 @@ jobs:
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "oid=$oid" >> "$GITHUB_OUTPUT"
           echo "record=$(sha256sum "$RUNNER_TEMP/signed.txt" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
-          echo "Verified $tag ($oid) on next from run $run" >> "$GITHUB_STEP_SUMMARY"
+          echo "Verified $tag ($oid) on latest from run $run" >> "$GITHUB_STEP_SUMMARY"
           sha256sum "$RUNNER_TEMP/reviewed/$UNIT.tgz" >> "$GITHUB_STEP_SUMMARY"
 
   publish:
@@ -183,7 +190,7 @@ jobs:
         run: |
           cd "$RUNNER_TEMP/publisher"
           export NX_WORKSPACE_ROOT_PATH="$PWD"
-          ./node_modules/.bin/nx release publish -p "governance-$UNIT" --registry=https://registry.npmjs.org/ --tag=next --access=public --outputStyle=static
+          ./node_modules/.bin/nx release publish -p "governance-$UNIT" --registry=https://registry.npmjs.org/ --tag=latest --access=public --outputStyle=static
 
   verify:
     needs: [check-tag, publish]

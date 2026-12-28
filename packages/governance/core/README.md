@@ -33,34 +33,30 @@ Use this package when you are building:
 
 ## Installation and compatibility
 
-Use Node.js 24.24.0 for this example. It targets portable Core 0.4.6.
-Until 0.4.6 appears in the [npm version history](https://www.npmjs.com/package/@anarchitects/governance-core?activeTab=versions),
-use 0.4.5 for the quick start. The target channel for 0.4.6 is `next`.
-An unversioned install follows `latest` (0.4.4 at release preparation).
-Check `npm view @anarchitects/governance-core dist-tags` before choosing
-between `latest` and `next`. Pin an exact version for reproducible results.
+Use Node.js 24.24.0 for the examples. The target channel for 0.4.7 is
+`latest`. Check `npm view @anarchitects/governance-core dist-tags` for
+availability. The previous preview on `next` (0.4.6) supports the root
+quick start. The architecture entry requires 0.4.7 or later.
 
 ```bash
-npm install @anarchitects/governance-core@0.4.6 --save-exact
+npm install @anarchitects/governance-core@0.4.7 --save-exact
 ```
 
-On macOS ARM64 with Node 24.24.0, Node-API 10 or later, addons enabled
-and synchronous ESM loading, the portable package can use the included
-native addon. Linux, Windows, Intel Macs and other Node versions select
-JavaScript. Both paths use the same named exports. You need neither a
-compiler nor Nx. Extension callbacks always run in JavaScript.
+Node uses the included Node-API addon on macOS ARM64 with Node 24.24.0,
+Node-API 10 or later, addons enabled and synchronous ESM loading.
+Other Node configurations run the same Rust operations through the bundled
+WebAssembly module. No compiler, Nx installation or postinstall download
+is required. Leave WebAssembly enabled when running without the addon.
 
-Use `node --no-addons example.mts` to run the example in JavaScript.
-The host also selects JavaScript if Node disables the addon or cannot
-load the binary (`ERR_DLOPEN_DISABLED` or `ERR_DLOPEN_FAILED`). A missing
-binary on a supported Mac can instead produce `MODULE_NOT_FOUND`. Restore
-the complete installation from your lockfile in that case.
+To isolate a native loading problem, run `node --no-addons example.mts`.
+Core also selects WebAssembly for `ERR_DLOPEN_DISABLED` and
+`ERR_DLOPEN_FAILED`. If an installed file is missing, restore the package
+from your lockfile. A failed operation never triggers a retry on another backend.
 
-On the same supported macOS configuration, 0.4.6 also uses Rust for eligible graph normalization,
-built-in policy evaluation, signal generation, report filtering, breakdowns,
-top issues and signals, health and recommendations. This includes assessments
-with active conformance findings. JavaScript preserves your original
-exception and finding objects, selected records and nested signal metadata.
+JavaScript retains your extension callbacks and original objects. For example,
+Rust selects matching signals and JavaScript returns the same objects you
+supplied. The original APIs keep their JavaScript behavior for inputs such as
+getters, proxies and object-valued identities that cannot be serialized faithfully.
 
 ## Quick Start
 
@@ -157,6 +153,38 @@ The public surface includes:
 - deterministic AI request, context, payload, and summary helpers
 
 Internal source paths are not part of the public API.
+
+### Architecture assessments in Node
+
+Use the `@anarchitects/governance-core/architecture` entry for version 1
+[architecture contracts](https://github.com/anarchitects/anarchitecture-governance/blob/main/docs/architecture-contracts.md).
+Pass plain JSON data. The entry rejects callbacks, accessors, cycles and
+lossy numeric inputs with a `TypeError`. Invalid subject identities can
+return diagnostics. Missing evidence can produce an unverified outcome.
+
+Save the [generation example](https://github.com/anarchitects/anarchitecture-governance/blob/main/packages/governance/core/rust/tests/fixtures/generation.json)
+as `generation.json` beside `architecture.mts`. Run `node architecture.mts`.
+
+```ts
+import { readFileSync } from 'node:fs';
+import { reconcileArchitecture } from '@anarchitects/governance-core/architecture';
+
+const { environment, plan } = JSON.parse(
+  readFileSync('generation.json', 'utf8'),
+);
+const report = reconcileArchitecture(environment, plan);
+if ('diagnostics' in report)
+  throw new Error(JSON.stringify(report.diagnostics));
+console.log(report.coverage.total, report.findings.length);
+```
+
+The example prints `5 0` for five expectations and no findings.
+Use `assessEnvironment` to check composition and `assessArchitecture` for
+individual outcomes. Pass the full reconciliation to `proposeRemediation`
+for advisory steps. To track drift, retain the result of
+`captureArchitectureBaseline` and compare two snapshots in chronological
+order with `compareArchitectureBaselines`. Snapshots include inventories
+and profiles. Store them with the same access controls as the source data.
 
 ## Responsibilities
 
@@ -311,8 +339,9 @@ for sensitive reports. Before upgrading, check the
 and compare the findings for your inputs. To roll back, restore your previous
 manifest and lockfile together, including compatible adapter, extension and
 host versions. For npm projects, run `npm ci` and repeat the assessment.
-CLI 0.6.5 requires Core `^0.4.6`. To return to portable Core 0.4.5 or
-JavaScript-only 0.4.4, restore compatible host and integration versions too.
+CLI 0.6.6 requires Core `^0.4.7`. To return to the previous preview,
+pin both CLI 0.6.5 and Core 0.4.6. The earlier JavaScript-only Core 0.4.4
+requires a compatible host and integrations.
 
 ## FAQ
 

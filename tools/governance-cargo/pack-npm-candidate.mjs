@@ -42,7 +42,7 @@ try {
   if (portable) {
     manifest.exports['.'] = {
       types: manifest.types,
-      'node-addons': './host/portable-entry.mjs',
+      node: './host/index.mjs',
       default: manifest.main,
     };
   } else {
@@ -55,6 +55,10 @@ try {
       default: manifest.main,
     };
   }
+  manifest.exports['./architecture'] = {
+    types: './dist/architecture.d.ts',
+    node: './host/architecture.mjs',
+  };
   const nativeDir = 'bindings/napi/dist/native';
   const addon = path.join(nativeDir, 'governance-core.node');
   manifest.files.push('host/*.mjs', addon, 'NOTICE');
@@ -63,11 +67,19 @@ try {
     cpSync(path.join(project, dir), path.join(scratch, dir), {
       recursive: true,
     });
-  if (portable)
+  if (portable) {
+    manifest.files.push('host/*.js', 'host/*.wasm');
+    const base = 'anarchitects_governance_core_napi';
+    for (const file of [base + '.js', base + '_bg.wasm'])
+      copyFileSync(
+        path.join(root, 'dist/governance-core-wasm', file),
+        path.join(scratch, 'host', file),
+      );
     copyFileSync(
       new URL('./portable-entry.mjs', import.meta.url),
-      path.join(scratch, 'host/portable-entry.mjs'),
+      path.join(scratch, 'host/binding.mjs'),
     );
+  }
   copyFileSync(path.join(project, addon), path.join(scratch, addon));
   copyFileSync(
     path.join(project, 'README.md'),

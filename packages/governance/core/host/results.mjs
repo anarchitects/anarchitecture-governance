@@ -5,7 +5,13 @@ import {
   combineSignals,
   normalizeCreatedAt,
 } from '../dist/assessment-runtime.js';
-import { binding, dataRecord, invoke, portable } from './native.mjs';
+import {
+  binding,
+  dataRecord,
+  dataRecords,
+  invoke,
+  portable,
+} from './native.mjs';
 
 // Restore borrowed values after hashing and selection. Equal metadata and
 // duplicate IDs can belong to distinct records, so use the source position.
@@ -134,10 +140,12 @@ export function buildGovernancePolicySignals(violations, options = {}) {
 }
 
 export function mergeGovernanceSignals(...groups) {
-  if (!portable(groups) || !groups.every(records))
-    return js.mergeGovernanceSignals(...groups);
+  if (!groups.every(dataRecords)) return js.mergeGovernanceSignals(...groups);
   const signals = groups.flat();
-  return invoke(binding.mergeAssessmentSignals, { signals }).map(
+  // Metadata is neither a key nor a sort input. Borrow it from the winner.
+  const wire = signals.map(({ metadata: _metadata, ...signal }) => signal);
+  if (!portable(wire)) return js.mergeGovernanceSignals(...groups);
+  return invoke(binding.mergeAssessmentSignals, { signals: wire }).map(
     (index) => signals[index],
   );
 }
@@ -155,12 +163,16 @@ function select(recordsToFilter, reportType, metric, fallback) {
   // The unfiltered API returns the array itself.
   if (
     !['architecture', 'boundaries', 'ownership'].includes(reportType) ||
-    !portable(recordsToFilter) ||
-    !records(recordsToFilter)
+    !dataRecords(recordsToFilter)
   )
     return fallback(recordsToFilter, reportType);
+  const key = metric ? 'family' : 'category';
+  const fields = recordsToFilter.map((record) =>
+    Object.hasOwn(record, key) ? { [key]: record[key] } : {},
+  );
+  if (!portable(fields)) return fallback(recordsToFilter, reportType);
   const indices = invoke(binding.reportIndices, {
-    records: recordsToFilter,
+    records: fields,
     reportType,
     metric,
   });

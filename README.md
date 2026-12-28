@@ -70,30 +70,34 @@ after fetching the locked dependencies, without installing Node or Nx.
 
 ## Qualify local packages
 
-On macOS ARM64 with the Apple SDK, Python 3.11.4+ and npm 11, run
+On macOS ARM64 with the Apple SDK, Python 3.11.4+ and npm 11, install
+the `wasm32-unknown-unknown` target for Rust 1.100.1 and the matching
+`wasm-bindgen` CLI 0.2.130. Put the executable on `PATH` or set
+`WASM_BINDGEN` to its absolute path. Then run
 
 ```sh
 NX_NO_CLOUD=true yarn nx run workspace-checks:qualify-core
 ```
 
 The check uses this checkout and preloaded dependencies offline. It verifies
-affected selection, build order, the native facade, JS fallback, callbacks,
+affected selection, build order, the native and WebAssembly bindings, callbacks,
 the public types and both packed artifacts in temporary consumers. No sibling
 checkout is required. To repeat just the archive checks, run
 
 ```sh
+export CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUSTFLAGS="--remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}=/cargo-work/cargo-home"
 yarn nx run governance-core:test-portable-candidate
 yarn nx run governance-core-rust:test-cargo-candidate
 ```
 
-The portable package is `dist/governance-core-portable/anarchitects-governance-core-0.4.5.tgz`.
+The portable package is `dist/governance-core-portable/anarchitects-governance-core-<version>.tgz`.
 The original macOS-only development pack remains under `dist/governance-core-candidate`.
 Cargo writes `packages/governance/core/rust/dist/package/anarchitects-governance-core-0.0.3.crate`.
 All three are private verification artifacts. See the [0.4.4 reference](docs/governance/core-0.4.4-reference.md)
 for independent replay against the rollback version.
 
-The [parity report](docs/core-parity.md) covers the macOS ARM64 native path,
-Linux x64 JavaScript fallback, Community consumers, Python/dbt handoff, Nx
+The [parity report](docs/core-parity.md) covers the Rust bindings,
+legacy JavaScript behavior, Community consumers, Python/dbt handoff, Nx
 probe and rollback. It includes the prerequisites for the manual
 `workspace-checks:qualify-parity` and `workspace-checks:test-invalidation` tasks.
 

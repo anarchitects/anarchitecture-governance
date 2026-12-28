@@ -1,6 +1,6 @@
 {
   "name": "@anarchitects/governance-core",
-  "version": "0.4.6",
+  "version": "0.4.7",
   "private": true,
   "description": "Portable workspace contracts, policy evaluation, assessment and extension APIs for Governance Core.",
   "keywords": [
@@ -95,7 +95,8 @@
         "command": "node tools/governance-cargo/pack-npm-candidate.mjs --portable",
         "dependsOn": [
           "build",
-          "^cargo-build"
+          "^cargo-build",
+          "^wasm-prepare"
         ],
         "cache": false,
         "outputs": [

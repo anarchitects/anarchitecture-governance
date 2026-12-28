@@ -1,7 +1,7 @@
-// Copied into host/ in the release archive. Both paths use the same JS exports.
+// Installed as host/binding.mjs in the portable distribution.
+import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import * as javascript from '../dist/index.js';
-export * from '../dist/index.js';
+import * as wasm from './anarchitects_governance_core_napi.js';
 
 const qualified =
   process.platform === 'darwin' &&
@@ -10,45 +10,25 @@ const qualified =
   Number(process.versions.napi) >= 10 &&
   process.features.require_module;
 
-let implementation = javascript;
-if (qualified) {
-  try {
-    implementation = createRequire(import.meta.url)('./index.mjs');
-  } catch (error) {
-    // Older system libraries and local addon policies can reject a binary
-    // even on the qualified architecture. Decide before any consumer call.
-    if (!['ERR_DLOPEN_FAILED', 'ERR_DLOPEN_DISABLED'].includes(error.code))
-      throw error;
+function load() {
+  if (qualified) {
+    try {
+      return createRequire(import.meta.url)(
+        '../bindings/napi/dist/native/governance-core.node',
+      );
+    } catch (error) {
+      if (!['ERR_DLOPEN_FAILED', 'ERR_DLOPEN_DISABLED'].includes(error.code))
+        throw error;
+    }
   }
+
+  // Select once, before the first call. Never replay a failed operation.
+  const binary = new URL(
+    './anarchitects_governance_core_napi_bg.wasm',
+    import.meta.url,
+  );
+  wasm.initSync({ module: readFileSync(binary) });
+  return { ...wasm };
 }
 
-export const {
-  buildGovernanceAssessmentArtifacts,
-  normalizeGovernanceGraph,
-  buildGovernanceWorkspace,
-  buildGovernanceInventory,
-  buildGovernanceWorkspaceFromAdapterResult,
-  normalizeGovernanceWorkspace,
-  evaluateGovernancePolicies,
-  evaluateCoreBuiltInPolicyViolations,
-  evaluateBuiltInGovernancePolicies,
-  calculateGovernanceMetrics,
-  calculateMetrics,
-  buildGovernanceGraphSignals,
-  buildGovernanceConformanceSignals,
-  buildGovernancePolicySignals,
-  buildGovernanceSignals,
-  mergeGovernanceSignals,
-  filterViolationsForReportType,
-  filterSignalsForReportType,
-  filterMeasurementsForReportType,
-  buildTopIssues,
-  buildTopSignals,
-  buildSignalBreakdown,
-  buildMetricBreakdown,
-  buildGovernanceAssessment,
-  buildGovernanceRecommendations,
-  buildRecommendations,
-  calculateGovernanceHealth,
-  calculateHealthScore,
-} = implementation;
+export const binding = load();

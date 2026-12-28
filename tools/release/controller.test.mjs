@@ -76,18 +76,33 @@ function fixture(t, selected = ['npm', 'cargo']) {
   const manifest = structuredClone(npm);
   delete manifest.private;
   delete manifest.nx;
+  manifest.exports['./architecture'] = {
+    types: './dist/architecture.d.ts',
+    node: './host/architecture.mjs',
+  };
   manifest.exports['.'] = {
     types: manifest.types,
-    'node-addons': './host/portable-entry.mjs',
+    node: './host/index.mjs',
     default: manifest.main,
   };
-  manifest.files.push('host/*.mjs', 'bindings/napi/dist/native/governance-core.node', 'NOTICE');
+  manifest.files.push(
+    'host/*.mjs',
+    'bindings/napi/dist/native/governance-core.node',
+    'NOTICE',
+    'host/*.js',
+    'host/*.wasm',
+  );
   const contents = {
     npm: {
       'package.json': JSON.stringify(manifest),
       'dist/index.js': 'js',
       'dist/index.d.ts': 'types',
-      'host/portable-entry.mjs': 'loader',
+      'host/index.mjs': 'entry',
+      'host/architecture.mjs': 'architecture',
+      'dist/architecture.d.ts': 'types',
+      'host/binding.mjs': 'loader',
+      'host/anarchitects_governance_core_napi.js': 'glue',
+      'host/anarchitects_governance_core_napi_bg.wasm': 'binary',
       'bindings/napi/dist/native/governance-core.node': 'addon',
     },
     cargo: {
@@ -278,7 +293,8 @@ test('rejects signed archives with missing VCS evidence, unexpected staging or u
     ],
     ['npm', { 'package.json': JSON.stringify(npm) }],
     ['npm', { 'package.json': JSON.stringify({ ...manifest, dependencies: { other: '1' } }) }],
-    ['npm', { 'host/portable-entry.mjs': undefined }],
+    ['npm', { 'host/index.mjs': undefined }],
+    ['npm', { 'host/anarchitects_governance_core_napi_bg.wasm': undefined }],
     ['npm', { '../outside': 'escape' }],
     ['npm', { 'README.md': undefined }],
   ]) {
