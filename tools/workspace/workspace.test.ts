@@ -118,7 +118,7 @@ test('Cargo membership agrees with the Nx graph and the Core package contract', 
   for (const [name, version] of [
     ['anarchitects-governance-architecture', '0.0.0'],
     ['anarchitects-governance-core', '0.0.3'],
-    ['anarchitects-governance-cli', '0.0.3'],
+    ['anarchitects-governance-cli', '0.0.4'],
     ['anarchitects-governance-dbt', '0.0.2'],
     ['anarchitects-governance-runtime', '0.0.2'],
     ['anarchitects-governance-host-dbt', '0.0.11'],

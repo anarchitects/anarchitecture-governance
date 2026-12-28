@@ -1,3 +1,13 @@
+## 0.0.4
+
+### 🚀 Features
+
+- **governance-cli-rust:** plan evidence-backed architecture remediation in agov
+
+### ❤️ Thank You
+
+- Johan Vrolix
+
 ## 0.0.3
 
 ### 🚀 Features

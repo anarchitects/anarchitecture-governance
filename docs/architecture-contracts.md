@@ -312,7 +312,7 @@ inconclusive evidence. The CLI tests cover [#82](https://github.com/anarchitects
 
 ### Plan interventions with agov
 
-The development CLI extends `plan` (unreleased, after 0.0.3). Run the
+Starting with agov 0.0.4, `plan` groups related findings. Run the
 [CLI example](../packages/governance/cli/README.md#reconcile-architecture-intent)
 with the direct dependency variant. Keep the environment and approved
 plan separate. The CLI reconciles them afresh and sends the complete result
@@ -322,8 +322,8 @@ Join `findingIds` to the original `findings` for the decision, qualified
 model element, mapping, evidence and observed relations.
 
 The following POSIX shell example uses `jq` and the synthetic fixture.
-Run it in the directory containing the five inputs with a development
-build of `agov` on PATH. The review reference and location are example
+Run it in the directory containing the five inputs with `agov` 0.0.4
+on PATH. The review reference and location are example
 reviewer inputs. In a real assessment, supply only independently reviewed
 facts. Omit the context entirely to start with discovery requests.
 
@@ -413,7 +413,7 @@ model runtime, product-specific logic or profile language.
 
 ## Native CLI workflow
 
-[agov 0.0.3](../packages/governance/cli/README.md#reconcile-architecture-intent)
+[agov 0.0.4](../packages/governance/cli/README.md#reconcile-architecture-intent)
 reads two JSON files. No live adapter, Workbench, Nx installation or
 profile discovery is required. A producer supplies the projected intent,
 observations and candidate links before the command runs.
@@ -442,6 +442,8 @@ with its stable finding ID, then follow `expectation.diagnosticRef`,
 outcomes, findings and mappings. Coverage and gating still describe the
 whole plan. `plan` includes the full snapshot and adds `recommendations`
 with `findingId`, `diagnosticRef`, `suggestion` and `executed: false`.
+The [remediation plan](#plan-interventions-with-agov) groups those findings
+into proposals and orders the review and verification steps.
 Use JSON for automation and Markdown for review. There is no SARIF output
 because the contract does not guarantee source locations or tool severity.
 
@@ -465,7 +467,7 @@ on stdout or in `--output` even when its gate fails.
 
 ### Run from CI or Nx
 
-With agov 0.0.3 on PATH, run the following from any workspace
+With agov 0.0.4 on PATH, run the following from any workspace
 containing the five fixture files under `governance/`.
 
 ```sh

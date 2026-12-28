@@ -1,6 +1,6 @@
 [package]
 name = "anarchitects-governance-cli"
-version = "0.0.3"
+version = "0.0.4"
 description = "Standalone agov command-line host for Governance Core"
 readme = "README.md"
 keywords = ["governance", "architecture", "cli"]
