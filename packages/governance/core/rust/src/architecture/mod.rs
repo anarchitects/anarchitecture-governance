@@ -3,8 +3,10 @@
 mod drift;
 mod mapping;
 mod reconciliation;
+mod remediation;
 pub use drift::{ArchitectureSnapshot, baseline_snapshot, compare_baselines};
 use reconciliation::{Stage, Trace};
+pub use remediation::propose_remediation;
 
 use crate::{
     composition::{Index, with_environment},

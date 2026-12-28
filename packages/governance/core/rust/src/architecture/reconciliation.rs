@@ -3,6 +3,10 @@
 use super::*;
 use crate::snapshot::metric_snapshot;
 
+pub(super) fn outcome_id(environment: &str, expectation: &str, version: &str) -> String {
+    json!([environment, expectation, version]).to_string()
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub(super) enum Stage {
     Scope,
@@ -165,8 +169,11 @@ impl Trace {
         mapping: &Value,
     ) {
         let (category, hint) = self.gap(expectation, outcome);
-        let identity = json!([env["id"], expectation.id, expectation.version]);
-        outcome["id"] = Value::String(identity.to_string());
+        outcome["id"] = Value::String(outcome_id(
+            field(env, "id"),
+            &expectation.id,
+            &expectation.version,
+        ));
         outcome["category"] = json!(category);
         outcome["hint"] = if outcome["status"] == "waived" {
             json!("Review the waiver and its expiry before acting on the underlying gap.")
