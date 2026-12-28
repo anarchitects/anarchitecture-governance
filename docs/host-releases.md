@@ -14,7 +14,7 @@ a GitHub Actions publisher on each existing package. Enter owner
 
 | Input    | Existing package                                                                         | Environment     | Signed tag                   |
 | -------- | ---------------------------------------------------------------------------------------- | --------------- | ---------------------------- |
-| `agov`   | [anarchitects-governance-cli](https://crates.io/crates/anarchitects-governance-cli)      | `cargo-release` | `governance-cli-rust@0.0.3`  |
+| `agov`   | [anarchitects-governance-cli](https://crates.io/crates/anarchitects-governance-cli)      | `cargo-release` | `governance-cli-rust@0.0.4`  |
 | `python` | [anarchitecture-dbt-governance](https://pypi.org/project/anarchitecture-dbt-governance/) | `pypi-release`  | `governance-host-dbt@0.0.11` |
 
 Follow [crates.io](https://crates.io/docs/trusted-publishing) and

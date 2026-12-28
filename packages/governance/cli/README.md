@@ -5,23 +5,24 @@ profile locally or in CI. The `anarchitects-governance-cli` crate installs a sin
 executable that embeds `anarchitects-governance-core` 0.0.3. You only need
 Node.js for [JavaScript integrations](#use-existing-javascript-integrations).
 
-## Install agov 0.0.3
+## Install agov 0.0.4
 
 Use Rust 1.100.1, Cargo and a system linker. The native CLI targets Linux
 (glibc), macOS and Windows on x64 and ARM64. These POSIX shell commands use
 a fresh directory so you can keep an existing npm installation.
 
-[Version 0.0.3 on crates.io](https://crates.io/crates/anarchitects-governance-cli/0.0.3)
-adds [composed assessments](#assess-an-environment) and [architecture reconciliation](#reconcile-architecture-intent).
+[Version 0.0.4 on crates.io](https://crates.io/crates/anarchitects-governance-cli/0.0.4)
+adds [grouped remediation proposals](#group-remediation-proposals) and local
+GitHub issue drafts to `agov plan`.
 
 ```sh
 prefix="$(mktemp -d)"
-cargo install --locked --version 0.0.3 anarchitects-governance-cli --root "$prefix"
+cargo install --locked --version 0.0.4 anarchitects-governance-cli --root "$prefix"
 agov="$prefix/bin/agov"
 "$agov" --version
 ```
 
-Expect `0.0.3`. On Windows use a fresh directory for `--root` and run
+Expect `0.0.4`. On Windows use a fresh directory for `--root` and run
 `bin\agov.exe` under that directory.
 
 ## Check a workspace
@@ -70,7 +71,7 @@ owner or diagnostic is no proof of compliance.
 
 Use `--workspace` to apply one policy to a manual inventory. Use
 `assess --environment` to follow explicit links across independent
-inventories. This mode requires agov 0.0.3.
+inventories. This mode requires agov 0.0.3 or later.
 See the [runnable migration example](https://github.com/anarchitects/anarchitecture-governance/blob/main/docs/agov-compatibility.md#trace-a-core-migration-with-agov)
 for a comparison using the same executable.
 
@@ -146,14 +147,14 @@ of the report format. Configuration errors (2) and source failures (3)
 always fail. A passing gate alone cannot establish compliance.
 See the [plan, report and Nx examples](https://github.com/anarchitects/anarchitecture-governance/blob/main/docs/architecture-contracts.md#native-cli-workflow).
 
-### Group remediation proposals (unreleased)
+### Group remediation proposals
 
-The development CLI adds `remediation` to `plan`. Released 0.0.3 provides
-individual recommendations only. Using the direct dependency example
-above, run the development executable with the same arguments.
+Starting with 0.0.4, `plan` groups related findings under `remediation`
+and keeps individual `recommendations`. After changing the `method-pack`
+relation to `dependency` above, run the installed executable with the same inputs.
 
 ```sh
-agov plan "$@" --fail-on none --format github --output draft.md
+"$agov" plan "$@" --fail-on none --format github --output draft.md
 ```
 
 Expect a local Markdown issue draft with one proposed intervention and a
@@ -252,7 +253,7 @@ nor a dbt installation.
 
 ```sh
 prefix="$(mktemp -d)"
-cargo install --locked --version 0.0.3 anarchitects-governance-cli --root "$prefix/cli"
+cargo install --locked --version 0.0.4 anarchitects-governance-cli --root "$prefix/cli"
 agov="$prefix/cli/bin/agov"
 cargo install --locked --version 0.0.1 anarchitects-governance-dbt --root "$prefix/dbt"
 export AGOV_ADAPTER_DBT="$prefix/dbt/bin/agov-adapter-dbt"
@@ -371,9 +372,9 @@ path, omit `--adapter` and remove any configured extensions.
 ## Upgrades and migration from npm
 
 See the [CLI changelog](https://github.com/anarchitects/anarchitecture-governance/blob/main/packages/governance/cli/CHANGELOG.md)
-for the 0.0.3 changes. To roll back, restore your original configuration
-and 0.0.2 executable. That version supports adapters but lacks the
-environment and architecture commands.
+for the 0.0.4 changes. To roll back, restore your original configuration
+and 0.0.3 executable. Remove `--remediation-context` and use JSON or Markdown
+output. Version 0.0.3 provides individual recommendations only.
 Before 1.0, minor releases can introduce
 breaking changes. Pin the version in automation and review the target
 version’s release notes before upgrading.
