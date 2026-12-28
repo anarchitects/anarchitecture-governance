@@ -150,7 +150,7 @@ as `generation.json` beside your application's `Cargo.toml`. Use the same
 prerequisites and `serde_json` dependency as the quick start.
 
 ```rust
-use anarchitects_governance_core::architecture::reconcile;
+use anarchitects_governance_core::architecture::{baseline_snapshot, compare_baselines, reconcile};
 use serde_json::{Value, json};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -165,13 +165,26 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     assert!(outcomes.iter().all(|o| o["status"] == "satisfied"));
     assert_eq!(report["coverage"]["verification"]["verified"], 5);
 
+    let pins = json!({
+        "baseline": {"id":"engine-policy", "revision":"policy-3", "approvalId":"review-7",
+                     "environmentId":"generation", "ruleVersion":"1"},
+        "extensions": {}
+    });
+    let before = baseline_snapshot(&request, &example["plan"], &pins)?;
+
     // Replace a configured extension with a direct dependency.
+    request["environment"]["asOf"] = json!("2026-01-03T00:00:00Z");
     let implementation = &mut request["environment"]["inventories"][1]["workspace"];
     implementation["relations"][2]["kind"] = json!("dependency");
     let changed = reconcile(&request, &example["plan"])?;
     let finding = &changed["findings"][0];
     assert_eq!(finding["category"], "forbidden-dependency");
     assert_eq!(finding["relations"][0]["relationId"], "method-pack");
+    let after = baseline_snapshot(&request, &example["plan"], &pins)?;
+    let drift = compare_baselines(&before, &after)?;
+    assert_eq!(drift["status"], "changed");
+    assert!(drift["changes"].as_array().unwrap().iter()
+        .any(|change| change["transition"] == "unexpected-dependency"));
     Ok(())
 }
 ```
@@ -181,6 +194,15 @@ both dependency restrictions satisfied. The direct dependency produces a
 violation linked to the observed edge. A separate inferred mapping remains
 unverified. Check each outcome directly. An empty findings list alone cannot
 establish compliance.
+
+Use the development build for [baseline comparison](https://github.com/anarchitects/anarchitecture-governance/blob/main/docs/architecture-contracts.md#architecture-baseline-drift).
+Supply the reviewed baseline reference and exact extension versions for each
+observation. The example changes one synthetic edge to isolate its impact.
+For a new build, update the source revision, reviewed links and evidence pins
+to match the artifacts you actually collected. Inspect `status` before using
+an empty change list. A failed read or lost verification gives `incomplete`.
+Snapshots include the input inventories and profiles. Keep them within the
+same access boundary as their sources.
 
 ## Troubleshooting
 
