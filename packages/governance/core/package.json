@@ -95,7 +95,8 @@
         "command": "node tools/governance-cargo/pack-npm-candidate.mjs --portable",
         "dependsOn": [
           "build",
-          "^cargo-build"
+          "^cargo-build",
+          "^wasm-prepare"
         ],
         "cache": false,
         "outputs": [

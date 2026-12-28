@@ -1,3 +1,4 @@
+import { verifyArchitecture } from '../../packages/governance/core/tests/conformance/architecture.mjs';
 // Exercise the portable tarball without workspace linking or registry access.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -57,15 +58,19 @@ try {
     assert.ok(!(key in manifest), key);
   assert.deepEqual(manifest.exports, {
     './package.json': './package.json',
+    './architecture': {
+      types: './dist/architecture.d.ts',
+      node: './host/architecture.mjs',
+    },
     '.': {
       types: './dist/index.d.ts',
-      'node-addons': './host/portable-entry.mjs',
+      node: './host/index.mjs',
       default: './dist/index.js',
     },
   });
   assert.deepEqual(Object.keys(manifest.exports['.']), [
     'types',
-    'node-addons',
+    'node',
     'default',
   ]);
   for (const file of ['LICENSE', 'README.md'])
@@ -98,6 +103,13 @@ try {
     join(consumer, 'consumer.ts'),
     types.replaceAll('../src/index.js', name),
   );
+  writeFileSync(
+    join(consumer, 'architecture.ts'),
+    read(join(source, 'tests/architecture.types.ts')).replaceAll(
+      '../src/architecture.js',
+      name + '/architecture',
+    ),
+  );
   run(process.execPath, [
     createRequire(import.meta.url).resolve('typescript/bin/tsc'),
     '--noEmit',
@@ -105,6 +117,7 @@ try {
     '--module',
     'nodenext',
     'consumer.ts',
+    'architecture.ts',
     'example.mts',
   ]);
 
@@ -128,6 +141,7 @@ try {
     require(name).buildGovernanceWorkspace,
     installed.buildGovernanceWorkspace,
   );
+  verifyArchitecture(require(name + '/architecture'));
   const calls = read(trace)
     .trim()
     .split('\n')
@@ -138,11 +152,15 @@ try {
       join(root, 'bindings/napi/dist/native/governance-core.node'),
     );
   assert.deepEqual(calls.map((call) => call.name).sort(), [
+    'assessArchitecture',
+    'assessEnvironment',
     'assessPolicy',
     'assessmentMeasurements',
     'assessmentSignals',
     'assessmentWorkspace',
     'calculateHealth',
+    'captureArchitectureBaseline',
+    'compareArchitectureBaselines',
     'conformanceSignals',
     'evaluatePolicies',
     'finishAssessment',
@@ -150,7 +168,9 @@ try {
     'mergeAssessmentSignals',
     'metricBreakdown',
     'policySignals',
+    'proposeRemediation',
     'recommendations',
+    'reconcileArchitecture',
     'reportIndices',
     'signalBreakdown',
     'topGroups',

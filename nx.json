@@ -38,6 +38,14 @@
       "include": ["packages/governance/**/Cargo.toml"],
       "options": {
         "members": {
+          "packages/governance/core/bindings/napi/Cargo.toml": {
+            "wasm": {
+              "packageJson": "packages/governance/core/package.json",
+              "semanticManifest": "packages/governance/core/rust/Cargo.toml",
+              "outputPath": "dist/governance-core-wasm",
+              "execution": { "profile": "release" }
+            }
+          },
           "packages/governance/architecture/Cargo.toml": {
             "targetNames": { "test": "cargo-test-modeling", "lint": "cargo-lint-modeling" }
           },

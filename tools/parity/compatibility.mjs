@@ -1,6 +1,6 @@
 // Run on the actual consumer runtime, outside the Nx toolchain.
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import * as core from '../../packages/governance/core/dist/index.js';
@@ -26,6 +26,15 @@ console.log('Core JS passed', cases.length, 'cases and callback checks');
 // Exercise the raw local addon and facade independently of release selection.
 await import('../governance-cargo/check-binding.mjs');
 console.log('Core Node-API passed', cases.length, 'cases and callback checks');
+
+execFileSync(
+  process.execPath,
+  ['--no-addons', 'tools/governance-cargo/check-binding.mjs', '--wasm'],
+  {
+    stdio: 'inherit',
+  },
+);
+console.log('Core WASM passed', cases.length, 'cases and callback checks');
 
 const root = process.env.RUNNER_TEMP;
 const agov = join(root, 'agov', 'bin', platform === 'win32' ? 'agov.exe' : 'agov');

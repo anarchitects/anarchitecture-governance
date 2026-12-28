@@ -20,7 +20,11 @@ def inspect(line, name, version, commit, repository, source):
     cli = name == "@anarchitects/governance-cli"
     if npm:
         required.update({"dist/index.js", "dist/index.d.ts"})
-        required.update({"dist/bin/agov.js"} if cli else {"host/portable-entry.mjs", addon})
+        required.update({"dist/bin/agov.js"} if cli else {
+            "host/index.mjs", "host/binding.mjs", "host/architecture.mjs", "dist/architecture.d.ts", addon,
+            "host/anarchitects_governance_core_napi.js",
+            "host/anarchitects_governance_core_napi_bg.wasm",
+        })
     else:
         required.update({"Cargo.lock", "src/lib.rs", "CHANGELOG.md"})
     files, seen = {}, set()
@@ -49,9 +53,12 @@ def inspect(line, name, version, commit, repository, source):
             require(package["bin"] == {"agov": "dist/bin/agov.js"}, "Wrong CLI entry")
         else:
             require(name == "@anarchitects/governance-core", "Unexpected npm project")
-            original["files"].extend(["host/*.mjs", addon, "NOTICE"])
+            original["files"].extend(["host/*.mjs", addon, "NOTICE", "host/*.js", "host/*.wasm"])
+            original["exports"]["./architecture"] = {
+                "types": "./dist/architecture.d.ts", "node": "./host/architecture.mjs",
+            }
             original["exports"]["."] = {
-                "types": original["types"], "node-addons": "./host/portable-entry.mjs",
+                "types": original["types"], "node": "./host/index.mjs",
                 "default": original["main"],
             }
         require(original == package, "Unexpected npm manifest change")

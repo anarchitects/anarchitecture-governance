@@ -1,8 +1,5 @@
-import { createRequire } from 'node:module';
 import { types } from 'node:util';
-export const binding = createRequire(import.meta.url)(
-  '../bindings/napi/dist/native/governance-core.node',
-);
+export { binding } from './binding.mjs';
 
 // Select the implementation before encoding. A fallback never replays a
 // callback. Accessors, custom serializers and cyclic objects stay in JS.
@@ -61,8 +58,34 @@ export function dataRecord(value) {
   const prototype = Object.getPrototypeOf(value);
   return (
     (prototype === Object.prototype || prototype === null) &&
+    Object.getOwnPropertySymbols(value).length === 0 &&
     Object.values(Object.getOwnPropertyDescriptors(value)).every(
-      (field) => 'value' in field,
+      (field) => field.enumerable && 'value' in field,
     )
+  );
+}
+
+// Inspect just the container. Selection operations can borrow fields without
+// walking the retained values, calling accessors or invoking proxy traps.
+export function dataRecords(values) {
+  if (
+    types.isProxy(values) ||
+    !Array.isArray(values) ||
+    Object.getPrototypeOf(values) !== Array.prototype
+  )
+    return false;
+  const keys = Reflect.ownKeys(values);
+  return (
+    keys.length === values.length + 1 &&
+    keys.every((key, index) => {
+      if (key === 'length') return true;
+      const field = Object.getOwnPropertyDescriptor(values, key);
+      return (
+        key === String(index) &&
+        field.enumerable &&
+        'value' in field &&
+        dataRecord(field.value)
+      );
+    })
   );
 }

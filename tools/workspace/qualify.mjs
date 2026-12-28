@@ -80,6 +80,7 @@ try {
   assert.deepEqual(needs(core + ':test-portable-candidate'), [core + ':pack-portable-candidate']);
   assert.deepEqual(needs(core + ':pack-portable-candidate'), [
     napi + ':cargo-build',
+    napi + ':wasm-prepare',
     core + ':build',
   ]);
   assert.deepEqual(needs(napi + ':cargo-build'), [rust + ':cargo-build']);

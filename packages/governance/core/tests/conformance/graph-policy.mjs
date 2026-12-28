@@ -51,6 +51,16 @@ async function compare(reference, core, dispatched) {
     }
   }
 
+  const opaque = { callback: () => 1, count: 1n };
+  opaque.self = opaque;
+  const borrowed = core.buildGovernanceWorkspace({
+    nodes: [{ id: 'a' }, { id: 'a', metadata: opaque }],
+    metadata: opaque,
+  });
+  assert.equal(borrowed.nodes[0].metadata, opaque);
+  assert.equal(borrowed.metadata, opaque);
+  dispatched('assessmentWorkspace');
+
   let reads = 0;
   const error = new RangeError('unexpected header');
   const guarded = {

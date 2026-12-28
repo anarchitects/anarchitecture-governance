@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { verifyArchitecture } from '../../packages/governance/core/tests/conformance/architecture.mjs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
@@ -40,6 +42,7 @@ try {
     const readme = read(path + '/README.md');
     assert.ok(readme.includes(spec(pkg)));
     if (key === 'core') {
+      verifyArchitecture(createRequire(join(work, 'consumer.cjs'))(pkg.name + '/architecture'));
       write('example.mts', readme.split('## Quick Start')[1].split('```ts\n')[1].split('```')[0]);
       for (const flags of [[], ['--no-addons']]) {
         assert.equal(run(process.execPath, ...flags, 'example.mts'), 'package:api\ndependency');
@@ -91,6 +94,7 @@ try {
     `,
     );
     run(process.execPath, 'callback.mjs', pkg.version);
+    run(process.execPath, '--no-addons', 'callback.mjs', pkg.version);
     console.log(spec(pkg), 'passed agov, JS API, callbacks and injected Node adapter checks');
   }
 } finally {

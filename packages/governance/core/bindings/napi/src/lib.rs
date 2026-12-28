@@ -1,28 +1,27 @@
-use anarchitects_governance_core::{
-    CORE_BUILT_IN_RULE_PACK_ID, EvaluationError, assessment, metrics, policy, signals,
-};
-use napi::{Env, Error, JsSyntaxError, Result, Status};
-use napi_derive::napi;
-use serde_json::{Value, json};
+//! One JSON boundary for the Node-API and WebAssembly hosts.
+mod operations;
 
+use anarchitects_governance_core::{CORE_BUILT_IN_RULE_PACK_ID, EvaluationError};
+#[cfg(not(target_arch = "wasm32"))]
+use napi::{Env, Error, JsSyntaxError, Status};
+#[cfg(not(target_arch = "wasm32"))]
+use napi_derive::napi;
+#[cfg(target_arch = "wasm32")]
+use wasm_bindgen::prelude::*;
+
+#[cfg(not(target_arch = "wasm32"))]
 #[napi]
 pub fn built_in_rule_pack_id() -> &'static str {
     CORE_BUILT_IN_RULE_PACK_ID
 }
 
-fn decode(input: &str) -> Result<Value> {
-    serde_json::from_str(input).map_err(|error| Error::new(Status::InvalidArg, error.to_string()))
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen(js_name = builtInRulePackId)]
+pub fn built_in_rule_pack_id() -> String {
+    CORE_BUILT_IN_RULE_PACK_ID.into()
 }
 
-fn array<'a>(input: &'a Value, field: &str) -> Result<&'a Vec<Value>> {
-    input[field].as_array().ok_or_else(|| {
-        Error::new(
-            Status::InvalidArg,
-            format!("Expected an array for {field}."),
-        )
-    })
-}
-
+#[cfg(not(target_arch = "wasm32"))]
 fn evaluation_error(env: Env, error: EvaluationError) -> Error {
     if error.name == "SyntaxError" {
         return JsSyntaxError::from(Error::from_reason(error.message))
@@ -37,143 +36,50 @@ fn evaluation_error(env: Env, error: EvaluationError) -> Error {
     Error::new(status, error.message)
 }
 
-#[napi]
-pub fn assessment_workspace(env: Env, input: String) -> Result<String> {
-    Ok(assessment::assessment_workspace(&decode(&input)?)
-        .map_err(|error| evaluation_error(env, error))?
-        .to_string())
+#[cfg(target_arch = "wasm32")]
+fn evaluation_error(error: EvaluationError) -> JsValue {
+    match error.name {
+        "SyntaxError" => js_sys::SyntaxError::new(&error.message).into(),
+        "TypeError" => js_sys::TypeError::new(&error.message).into(),
+        _ => js_sys::Error::new(&error.message).into(),
+    }
 }
 
-#[napi]
-pub fn evaluate_policies(env: Env, input: String) -> Result<String> {
-    let data = decode(&input)?;
-    let violations = policy::evaluate_policies(&data["workspace"], &data["profile"])
-        .map_err(|error| evaluation_error(env, error))?;
-    Ok(json!(violations).to_string())
+macro_rules! export {
+    ($operation:ident, $name:ident) => {
+        #[cfg(not(target_arch = "wasm32"))]
+        #[napi]
+        pub fn $operation(env: Env, input: String) -> napi::Result<String> {
+            operations::$operation(&input).map_err(|error| evaluation_error(env, error))
+        }
+
+        #[cfg(target_arch = "wasm32")]
+        #[wasm_bindgen(js_name = $name)]
+        pub fn $operation(input: &str) -> Result<String, JsValue> {
+            operations::$operation(input).map_err(evaluation_error)
+        }
+    };
 }
 
-#[napi]
-pub fn assess_policy(env: Env, input: String) -> Result<String> {
-    let data = decode(&input)?;
-    Ok(assessment::assess_policy(&data, &data["workspace"])
-        .map_err(|error| evaluation_error(env, error))?
-        .to_string())
-}
-
-#[napi]
-pub fn assessment_signals(env: Env, input: String) -> Result<String> {
-    let data = decode(&input)?;
-    let signals =
-        assessment::indexed_assessment_signals(&data, &data["workspace"], &data["application"])
-            .map_err(|error| evaluation_error(env, error))?;
-    Ok(json!(signals).to_string())
-}
-
-#[napi]
-pub fn graph_signals(input: String) -> Result<String> {
-    let data = decode(&input)?;
-    Ok(json!(signals::graph_signals(
-        &data["snapshot"],
-        &data["options"]["allowedDomainDependencies"]
-    ))
-    .to_string())
-}
-
-#[napi]
-pub fn conformance_signals(input: String) -> Result<String> {
-    Ok(json!(signals::indexed_conformance_signals(&decode(&input)?)).to_string())
-}
-
-#[napi]
-pub fn policy_signals(input: String) -> Result<String> {
-    let data = decode(&input)?;
-    Ok(json!(signals::indexed_policy_signals(
-        array(&data, "violations")?,
-        data["createdAt"].as_str().unwrap_or_default()
-    ))
-    .to_string())
-}
-
-#[napi]
-pub fn merge_assessment_signals(input: String) -> Result<String> {
-    let data = decode(&input)?;
-    Ok(json!(signals::merged_signal_indices(array(&data, "signals")?)).to_string())
-}
-
-#[napi]
-pub fn assessment_measurements(input: String) -> Result<String> {
-    let data = decode(&input)?;
-    Ok(json!(metrics::calculate_metrics(
-        &data["workspace"],
-        array(&data, "signals")?,
-        &data["profile"]
-    ))
-    .to_string())
-}
-
-#[napi]
-pub fn report_indices(input: String) -> Result<String> {
-    let data = decode(&input)?;
-    Ok(json!(assessment::report_indices(
-        array(&data, "records")?,
-        data["reportType"].as_str().unwrap_or_default(),
-        data["metric"] == true
-    ))
-    .to_string())
-}
-
-#[napi]
-pub fn top_groups(input: String) -> Result<String> {
-    let data = decode(&input)?;
-    Ok(json!(assessment::top_groups(
-        array(&data, "signals")?,
-        data["issuesOnly"] == true
-    ))
-    .to_string())
-}
-
-#[napi]
-pub fn signal_breakdown(input: String) -> Result<String> {
-    Ok(assessment::signal_breakdown(array(&decode(&input)?, "signals")?).to_string())
-}
-
-#[napi]
-pub fn metric_breakdown(input: String) -> Result<String> {
-    Ok(assessment::metric_breakdown(array(&decode(&input)?, "measurements")?).to_string())
-}
-
-#[napi]
-pub fn calculate_health(input: String) -> Result<String> {
-    let data = decode(&input)?;
-    Ok(metrics::calculate_health(
-        array(&data, "measurements")?,
-        &data["weights"],
-        &data["thresholds"],
-        &data["explain"],
-    )
-    .to_string())
-}
-
-#[napi]
-pub fn recommendations(input: String) -> Result<String> {
-    let data = decode(&input)?;
-    Ok(json!(metrics::recommendations(
-        array(&data, "violations")?,
-        array(&data, "measurements")?
-    ))
-    .to_string())
-}
-
-#[napi]
-pub fn finish_assessment(input: String) -> Result<String> {
-    let data = decode(&input)?;
-    let report = assessment::finish_assessment(
-        &data,
-        &data["workspace"],
-        &data["application"],
-        array(&data, "violations")?,
-        array(&data, "signals")?,
-        array(&data, "measurements")?,
-    );
-    Ok(report.to_string())
-}
+export!(assessment_workspace, assessmentWorkspace);
+export!(evaluate_policies, evaluatePolicies);
+export!(assess_policy, assessPolicy);
+export!(assessment_signals, assessmentSignals);
+export!(graph_signals, graphSignals);
+export!(conformance_signals, conformanceSignals);
+export!(policy_signals, policySignals);
+export!(merge_assessment_signals, mergeAssessmentSignals);
+export!(assessment_measurements, assessmentMeasurements);
+export!(report_indices, reportIndices);
+export!(top_groups, topGroups);
+export!(signal_breakdown, signalBreakdown);
+export!(metric_breakdown, metricBreakdown);
+export!(calculate_health, calculateHealth);
+export!(recommendations, recommendations);
+export!(finish_assessment, finishAssessment);
+export!(assess_environment, assessEnvironment);
+export!(assess_architecture, assessArchitecture);
+export!(reconcile_architecture, reconcileArchitecture);
+export!(capture_architecture_baseline, captureArchitectureBaseline);
+export!(compare_architecture_baselines, compareArchitectureBaselines);
+export!(propose_remediation, proposeRemediation);

@@ -208,6 +208,12 @@ async function compare(reference, core, dispatched) {
   });
   assert.equal(signal.metadata.opaque, opaque);
   assert.equal(core.mergeGovernanceSignals([signal])[0], signal);
+  const selected = { ...signal, category: 'ownership' };
+  assert.equal(
+    core.filterSignalsForReportType([selected], 'ownership')[0],
+    selected,
+  );
+  dispatched('mergeAssessmentSignals', 'reportIndices');
   const reason = new Error('getter');
   let reads = 0;
   const group = [signal];
