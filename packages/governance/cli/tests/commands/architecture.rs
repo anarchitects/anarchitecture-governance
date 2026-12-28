@@ -143,6 +143,11 @@ fn unresolved_and_stale_evidence_are_independent_of_proven_violations() {
     let stale = case.json(&[&args[..], &["--fail-on", "violation"]].concat(), 0);
     assert_eq!(stale["findings"][0]["category"], "stale-evidence");
     assert_eq!(stale["gate"]["incomplete"], true);
+    let stale_plan = case.json(PLAN, 4);
+    assert_eq!(
+        stale_plan["remediation"]["proposals"][0]["intervention"],
+        "evidence-collection"
+    );
     assert_eq!(case.json(&args, 4)["findings"], stale["findings"]);
 
     let mixed = fixture();
@@ -259,5 +264,249 @@ fn partial_waived_and_out_of_scope_have_distinct_gate_effects() {
     assert_eq!(future["coverage"]["outcomes"], json!({"not-applicable":2}));
     assert_eq!(future["gate"]["hasApplicableChecks"], false);
     edit(&case, "plan.json", |p| p["expectations"] = json!([]));
+    case.error(&args, 2);
+}
+
+const PLAN: &[&str] = &[
+    "plan",
+    "--environment",
+    "environment.json",
+    "--plan",
+    "plan.json",
+];
+const REVIEW: &[&str] = &["--remediation-context", "review.json"];
+
+fn context(report: &Value) -> Value {
+    json!({"version":1,"baseline":report["baseline"],"sources":report["sources"],"annotations":{}})
+}
+
+#[test]
+fn three_findings_yield_one_reviewed_upstream_action_and_one_verification() {
+    let case = fixture();
+    violation(&case);
+    edit(&case, "plan.json", |p| {
+        for (name, decision) in [
+            ("independent-providers", "ADR-8"),
+            ("portable-engine", "ADR-9"),
+        ] {
+            let mut check = p["expectations"][1].clone();
+            check["id"] = json!(name);
+            check["source"]["reference"] = json!(decision);
+            check["diagnosticRef"] = json!(name);
+            p["expectations"].as_array_mut().unwrap().push(check);
+        }
+    });
+    let report = case.json(PLAN, 1);
+    let mut notes = context(&report);
+    let id = report["findings"][0]["id"].as_str().unwrap();
+    notes["annotations"][id] = json!({
+        "reference":"review-8","owner":"@engine-team","impact":["pack-loaders"],"weight":4,
+        "action":{"location":{"repository":"example/engine","path":"src/load.rs","workspaceId":"implementation"},
+                  "criticality":"business-critical","severity":"high","effort":"two days","confidence":0.8,
+                  "review":"release-deployment"}
+    });
+    case.write("review.json", notes);
+    let args = [PLAN, REVIEW].concat();
+    let result = case.json(&args, 1);
+    for key in ["findings", "gate", "coverage", "recommendations"] {
+        assert_eq!(report[key], result[key]);
+    }
+    let plan = &result["remediation"];
+    let [proposal] = plan["proposals"].as_array().unwrap().as_slice() else {
+        panic!("{plan}")
+    };
+    assert_eq!(proposal["intervention"], "implementation");
+    assert_eq!(
+        proposal["hypothesis"]["relation"]["relationId"],
+        "method-pack"
+    );
+    assert!(proposal["hypothesis"]["confidence"].is_null());
+    assert_eq!(proposal["owner"], "@engine-team");
+    assert_eq!(proposal["impact"], json!(["pack-loaders"]));
+    assert_eq!(proposal["discovery"], json!([]));
+    let location = &plan["annotations"][id]["action"]["location"];
+    assert_eq!(location["revision"], "build-9");
+    assert_eq!(location["sourceId"], "inventory");
+    assert_eq!(proposal["findingIds"].as_array().unwrap().len(), 3);
+    assert_eq!(plan["steps"].as_array().unwrap().len(), 2);
+    assert_eq!(
+        plan["steps"][0],
+        json!({"kind":"review","proposalIds":[proposal["id"]]})
+    );
+    assert_eq!(plan["steps"][1]["kind"], "verify");
+    assert_eq!(plan["steps"][1]["findingIds"], proposal["findingIds"]);
+    let draft = [&args[..], &["--format", "github"]].concat();
+    let before = case.run(&draft, 1).stdout;
+    let text = std::str::from_utf8(&before).unwrap();
+    for word in [
+        "Advisory issue draft",
+        "Hypothesis",
+        "review-8",
+        "example/engine",
+        "src/load.rs",
+        "build-9",
+        "business-critical",
+        "two days",
+        "release-deployment",
+        "verify",
+        "ADR-9",
+    ] {
+        assert!(text.contains(word), "{word} missing from {text}");
+    }
+    assert!(!text.contains("@engine-team"));
+    edit(&case, "review.json", |d| {
+        d["sources"].as_array_mut().unwrap().reverse()
+    });
+    edit(&case, "plan.json", |p| {
+        p["expectations"].as_array_mut().unwrap().reverse()
+    });
+    assert_eq!(case.json(&args, 1), result);
+    assert_eq!(case.run(&draft, 1).stdout, before);
+}
+
+#[test]
+fn obsolete_intent_is_a_decision_review_and_incomplete_context_stays_unknown() {
+    let case = fixture();
+    violation(&case);
+    let report = case.json(PLAN, 1);
+    let mut notes = context(&report);
+    let id = report["findings"][0]["id"].as_str().unwrap();
+    notes["annotations"][id] = json!({"reference":"ADR-12","architectureReview":"Supersedes ADR-7",
+        "action":{"location":{"repository":"example/design","path":"decisions/12.md","workspaceId":"intent"}}});
+    case.write("review.json", notes);
+    let args = [PLAN, REVIEW].concat();
+    let result = case.json(&args, 1);
+    let p = &result["remediation"]["proposals"][0];
+    assert_eq!(p["intervention"], "architecture-review");
+    assert_eq!(p["unknowns"], json!(["cause", "owner", "impact"]));
+    assert_eq!(p["discovery"].as_array().unwrap().len(), 2);
+    assert!(p["owner"].is_null() && p["weight"].is_null() && p["hypothesis"].is_null());
+    assert!(p.get("effort").is_none() && p.get("priority").is_none());
+    assert_eq!(result["findings"], report["findings"]);
+    let output = case.run(
+        &[&args[..], &["--format", "github", "--output", "draft.md"]].concat(),
+        1,
+    );
+    assert!(output.stdout.is_empty());
+    let body = fs::read_to_string(case.0.join("draft.md")).unwrap();
+    assert!(
+        body.contains("architecture-review")
+            && body.contains("design-4")
+            && body.contains("ADR-12")
+    );
+    assert!(!body.contains("redirecting"));
+    edit(&case, "plan.json", |p| {
+        p["mappings"][0]["candidateIds"] = json!([])
+    });
+    let mapping = case.json(PLAN, 4);
+    assert_eq!(
+        mapping["remediation"]["proposals"][0]["intervention"],
+        "mapping-review"
+    );
+    assert_eq!(
+        mapping["remediation"]["proposals"][0]["discovery"]
+            .as_array()
+            .unwrap()
+            .len(),
+        3
+    );
+}
+
+#[test]
+fn missing_weights_constraints_and_cycles_keep_core_ordering_and_gate() {
+    let case = fixture();
+    violation(&case);
+    edit(&case, "plan.json", |p| {
+        p["expectations"][0]["mappingId"] = json!("unresolved")
+    });
+    let report = case.json(PLAN, 1);
+    assert_eq!(
+        report["remediation"]["diagnostics"][0]["code"],
+        "ambiguous-order"
+    );
+    let a = &report["findings"][0]["id"];
+    let b = &report["findings"][1]["id"];
+    let mut notes = context(&report);
+    notes["annotations"][a.as_str().unwrap()] = json!({"reference":"board-1","weight":1});
+    notes["annotations"][b.as_str().unwrap()] = json!({"reference":"board-2","weight":4});
+    case.write("review.json", notes.clone());
+    let weighted = case.json(&[PLAN, REVIEW].concat(), 1);
+    assert_eq!(
+        weighted["remediation"]["steps"][1]["findingIds"],
+        json!([b])
+    );
+    notes["constraints"] = json!([{"before":a,"after":b,"reason":"Check isolation first"}]);
+    case.write("review.json", notes);
+    let args = [PLAN, REVIEW].concat();
+    let ordered = case.json(&args, 1);
+    assert_eq!(ordered["remediation"]["steps"][1]["findingIds"], json!([a]));
+    assert_eq!(ordered["remediation"]["steps"][3]["findingIds"], json!([b]));
+    edit(&case, "review.json", |d| {
+        d["constraints"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!({"before":b,"after":a,"reason":"Reverse"}))
+    });
+    let cycle = case.json(&args, 1);
+    assert_eq!(cycle["gate"], report["gate"]);
+    assert_eq!(cycle["remediation"]["diagnostics"][0]["code"], "cycle");
+    assert_eq!(cycle["remediation"]["steps"], json!([]));
+    let draft = case.run(&[&args[..], &["--format", "github"]].concat(), 1);
+    assert!(String::from_utf8(draft.stdout).unwrap().contains("cycle"));
+}
+
+#[test]
+fn intervention_context_is_explicit_scoped_and_never_approves_exceptions() {
+    let case = fixture();
+    violation(&case);
+    let args = [PLAN, REVIEW].concat();
+    case.error(&args, 3);
+    case.error(&[&["reconcile"][..], FILES, REVIEW].concat(), 2);
+    case.error(
+        &[&["reconcile"][..], FILES, &["--format", "github"]].concat(),
+        2,
+    );
+    let report = case.json(PLAN, 1);
+    let id = report["findings"][0]["id"].as_str().unwrap();
+    let mut notes = context(&report);
+    notes["annotations"][id] = json!({"reference":"ticket","action":{"review":"exception-review"}});
+    case.write("review.json", notes.clone());
+    let reviewed = case.json(&args, 1);
+    assert_eq!(reviewed["findings"], report["findings"]);
+    let review = &reviewed["remediation"]["proposals"][0]["reviews"][0];
+    assert_eq!(review["kind"], "exception-review");
+    assert_eq!(review["executed"], false);
+    assert_eq!(review["findingId"], id);
+    assert_eq!(
+        reviewed["remediation"]["annotations"][id]["action"]["review"],
+        "exception-review"
+    );
+    for action in [
+        json!({"review":"approved"}),
+        json!({"confidence":1.1}),
+        json!({"priority":"P1"}),
+        json!({"location":{"repository":"org/repo","path":"../private","workspaceId":"implementation"}}),
+        json!({"location":{"repository":"org/repo","path":"source","workspaceId":"checks"}}),
+    ] {
+        let mut bad = notes.clone();
+        bad["annotations"][id]["action"] = action;
+        case.write("review.json", bad);
+        case.error(&args, 2);
+    }
+    for path in ["/sources/0/revision", "/baseline/revision", "/version"] {
+        let mut bad = notes.clone();
+        *bad.pointer_mut(path).unwrap() = json!("wrong");
+        case.write("review.json", bad);
+        case.error(&args, 2);
+    }
+    case.write("review.json", notes);
+    edit(
+        &case,
+        "plan.json",
+        |p| {
+            p["expectations"][1]["waiver"] = json!({"id":"waiver","expiresAt":"2026-03-01T00:00:00Z","authority":"authoritative"})
+        },
+    );
+    assert_eq!(case.json(PLAN, 0)["remediation"]["proposals"], json!([]));
     case.error(&args, 2);
 }

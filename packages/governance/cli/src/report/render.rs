@@ -1,3 +1,5 @@
+mod planning;
+
 use super::field;
 use crate::input::list;
 use serde_json::{Value, json};
@@ -15,11 +17,13 @@ fn table(out: &mut Vec<String>, markdown: bool, title: &str, keys: &[&str], rows
         return;
     }
     out.push(String::new());
-    out.push(if markdown {
-        format!("## {title}\n")
-    } else {
-        title.to_owned()
-    });
+    if !title.is_empty() {
+        out.push(if markdown {
+            format!("## {title}\n")
+        } else {
+            title.to_owned()
+        });
+    }
     let mut grid = vec![keys.iter().map(|k| k.to_string()).collect::<Vec<_>>()];
     grid.extend(
         rows.iter()
@@ -66,6 +70,13 @@ pub fn render(result: &Value, format: &str) -> String {
     if format == "json" {
         return format!("{result:#}");
     }
+    if format == "github" {
+        let out = vec![
+            "# Review architecture gaps".into(),
+            "\nAdvisory issue draft. Check ownership and evidence before filing. No actions were executed.".into(),
+        ];
+        return architecture_report(out, result, true).replace('@', "&#64;");
+    }
     let markdown = format == "markdown";
     let mut out = vec![format!(
         "{}agov {}",
@@ -73,7 +84,7 @@ pub fn render(result: &Value, format: &str) -> String {
         field(result, "command")
     )];
     if matches!(field(result, "command"), "reconcile" | "explain" | "plan") {
-        return architecture_report(out, result);
+        return architecture_report(out, result, false);
     }
     let data = result.get("assessment").unwrap_or(result);
     let mut summary = vec![];
@@ -216,7 +227,7 @@ fn architecture_table(out: &mut Vec<String>, title: &str, keys: &[&str], rows: &
     table(out, true, title, keys, &escaped);
 }
 
-fn architecture_report(mut out: Vec<String>, result: &Value) -> String {
+fn architecture_report(mut out: Vec<String>, result: &Value, draft: bool) -> String {
     let baseline = &result["baseline"];
     let gate = &result["gate"];
     let coverage = &result["coverage"];
@@ -265,9 +276,12 @@ fn architecture_report(mut out: Vec<String>, result: &Value) -> String {
         &["workspaceId", "sourceId", "revision", "authority"],
         list(&result["sources"]),
     );
+    if draft {
+        planning::render(&mut out, result);
+    }
     let mut outcomes = Vec::new();
     let mut trace = Vec::new();
-    for row in list(&result["outcomes"]) {
+    for row in list(&result[if draft { "findings" } else { "outcomes" }]) {
         let e = &row["expectation"];
         let evidence = &e["evidence"];
         outcomes.push(
@@ -328,8 +342,9 @@ fn architecture_report(mut out: Vec<String>, result: &Value) -> String {
         ],
         &outcomes,
     );
-    if result["command"] == "plan" {
+    if result["command"] == "plan" && !draft {
         out.push("\nSuggestions only. No actions were executed.".into());
+        planning::render(&mut out, result);
         architecture_table(
             &mut out,
             "Recommendations",

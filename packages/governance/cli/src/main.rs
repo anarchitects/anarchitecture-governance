@@ -124,8 +124,18 @@ fn execute(request: &args::Request) -> Result<Value> {
             environment,
             plan,
             expectation,
+            context,
             fail_on,
-        } => return architecture::run(command, environment, plan, expectation.as_deref(), fail_on),
+        } => {
+            return architecture::run(
+                command,
+                environment,
+                plan,
+                expectation.as_deref(),
+                fail_on,
+                context.as_deref(),
+            );
+        }
         args::Source::Environment(path) => return environment::assess(path),
         args::Source::Workspace(path) => {
             let path = path.as_ref().ok_or_else(|| {
