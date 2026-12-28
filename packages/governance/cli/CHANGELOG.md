@@ -1,3 +1,23 @@
+## 0.0.3
+
+### 🚀 Features
+
+- **governance-cli-rust:** expose architecture reconciliation in agov
+- **governance-cli-rust:** assess composed environments with agov
+
+### 📦 Build
+
+- upgrade nx-rust to 0.0.4 and infer Cargo development tasks
+
+### 🏡 Chore
+
+- prepare npm Core 0.4.6 and CLI 0.6.5 on next
+- **governance-core-rust:** prepare 0.0.2 for crates.io
+
+### ❤️ Thank You
+
+- Johan Vrolix
+
 ## 0.0.2
 
 ### 🚀 Features

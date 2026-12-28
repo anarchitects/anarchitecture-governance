@@ -8,7 +8,7 @@ on:
         description: Select one independently versioned crate
         required: true
         type: choice
-        options: [core, dbt]
+        options: [core, runtime, dbt]
       publish:
         description: Use the signed tag to publish a previously prepared crate
         type: boolean
@@ -58,6 +58,11 @@ jobs:
               manifest=packages/governance/core/rust/Cargo.toml
               previous=0.0.2
               checksum=d7b7db7aeef9979b05c71d95ced1b958af9a41e8711d2bc920974e01a780d65c
+              ;;
+            anarchitects-governance-runtime)
+              manifest=packages/governance/runtime/Cargo.toml
+              previous=0.0.1
+              checksum=86f57e4dbd7e40a0f73899cb39d166a271c98e8af9ff1553c1e8e4e57dfdc299
               ;;
             anarchitects-governance-dbt)
               manifest=packages/governance/dbt/Cargo.toml
@@ -137,7 +142,11 @@ jobs:
           else
             cargo publish --locked --dry-run --no-verify --registry crates-io -p "$CRATE"
             cmp "target/package/$file" "target/package/tmp-crate/$file"
-            python3 tools/release/check-dbt.py "target/package/$file"
+            if [[ "$CRATE" == anarchitects-governance-runtime ]]; then
+              python3 tools/governance-cargo/qualify-crate.py --runtime "target/package/$file"
+            else
+              python3 tools/release/check-dbt.py "target/package/$file"
+            fi
           fi
           mkdir -p dist
           cp "target/package/$file" dist/
@@ -333,6 +342,8 @@ jobs:
             mkdir -p packages/governance/core/rust/dist/package
             cp "$dist/$file" packages/governance/core/rust/dist/package/
             python3 tools/governance-cargo/qualify-crate.py --registry
+          elif [[ "$CRATE" == anarchitects-governance-runtime ]]; then
+            python3 tools/governance-cargo/qualify-crate.py --runtime "$dist/$file" --registry
           else
             python3 tools/release/check-dbt.py "$dist/$file" --registry
           fi

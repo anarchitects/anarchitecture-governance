@@ -1,35 +1,41 @@
 """Run the packaged README example in an independent Cargo application."""
 
+import argparse
 import hashlib
+import json
 import os
 from pathlib import Path
 import subprocess
-import sys
 import tarfile
 import tempfile
 import tomllib
 
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--registry", action="store_true")
+parser.add_argument("--runtime", type=Path, metavar="ARCHIVE")
+args = parser.parse_args()
+registry = args.registry
 ROOT = Path(__file__).resolve().parents[2]
-RUST = ROOT / "packages/governance/core/rust"
+RUST = ROOT / "packages/governance" / ("runtime" if args.runtime else "core/rust")
 PIN = tomllib.loads((ROOT / "rust-toolchain.toml").read_text())["toolchain"]["channel"]
 PACKAGE = tomllib.loads((RUST / "Cargo.toml").read_text())["package"]
 NAME = PACKAGE["name"]
 VERSION = PACKAGE["version"]
 DIRECTORY = f"{NAME}-{VERSION}"
-if sys.argv[1:] not in ([], ["--registry"]):
-    raise ValueError("Expected no arguments or --registry")
-registry = sys.argv[1:] == ["--registry"]
-
-with tempfile.TemporaryDirectory(prefix="core-consumer-") as directory:
+with tempfile.TemporaryDirectory(prefix="governance-consumer-") as directory:
     consumer = Path(directory)
-    package = RUST / "dist/package" / f"{DIRECTORY}.crate"
+    package = args.runtime or RUST / "dist/package" / f"{DIRECTORY}.crate"
     with tarfile.open(package) as archive:
+        if args.runtime and os.environ.get("GITHUB_SHA"):
+            vcs = json.load(archive.extractfile(f"{DIRECTORY}/.cargo_vcs_info.json"))
+            if vcs["git"] != {"sha1": os.environ["GITHUB_SHA"]}:
+                raise ValueError("Unexpected crate source")
         archive.extractall(consumer, filter="data")
     for file in ("README.md", "CHANGELOG.md", "LICENSE", "NOTICE"):
         if (consumer / DIRECTORY / file).read_bytes() != (RUST / file).read_bytes():
             raise ValueError(f"Stale packaged {file}")
     readme = (consumer / DIRECTORY / "README.md").read_text()
-    example = readme.split("```rust\n", 1)[1].split("```", 1)[0]
+    examples = [block.split("```", 1)[0] for block in readme.split("```rust\n")[1:]]
     dependencies = readme.split("```toml\n", 1)[1].split("```", 1)[0]
     if tomllib.loads(dependencies)["dependencies"][NAME] != f"={VERSION}":
         raise ValueError("README version differs from the packed crate")
@@ -39,7 +45,7 @@ with tempfile.TemporaryDirectory(prefix="core-consumer-") as directory:
         '[package]\nname = "consumer"\nversion = "0.0.0"\nedition = "2024"\n' + dependencies
     )
     (consumer / "src").mkdir()
-    (consumer / "src/main.rs").write_text(example)
+    (consumer / "src/main.rs").write_text(examples[0])
     env = {**os.environ, "RUSTUP_TOOLCHAIN": PIN, "CARGO_TARGET_DIR": str(consumer / "target")}
     if registry:
         env["CARGO_HOME"] = str(consumer / "cargo-home")
@@ -49,17 +55,28 @@ with tempfile.TemporaryDirectory(prefix="core-consumer-") as directory:
         if (installed["version"] != VERSION
                 or installed.get("source") != "registry+https://github.com/rust-lang/crates.io-index"
                 or installed.get("checksum") != hashlib.sha256(package.read_bytes()).hexdigest()):
-            raise ValueError("Installed Core differs from the verified crates.io download")
+            raise ValueError("Installed crate differs from the verified crates.io download")
     command = ["cargo", "run", "--offline", "--quiet"]
     if registry:
         command.append("--locked")
     output = subprocess.check_output(command, cwd=consumer, env=env, text=True)
-    if output.strip() != "2 findings":
+    if output.strip() != ("/schemaVersion" if args.runtime else "2 findings"):
         raise ValueError(output)
     print(f"{DIRECTORY} README passed with {output.strip()}")
-    fixture = "composed-assessment.json"
-    (consumer / fixture).write_bytes((RUST / "tests/fixtures" / fixture).read_bytes())
-    composition = readme.split("```rust\n")[2].split("```", 1)[0]
-    (consumer / "src/main.rs").write_text(composition)
-    subprocess.run(["cargo", "run", "--frozen", "--quiet"], cwd=consumer, env=env, check=True)
-    print(f"{DIRECTORY} composition example passed with complete and missing evidence")
+    if args.runtime:
+        for key, name in (("id", "plan"), ("workspaceId", "app")):
+            (consumer / f"{name}.json").write_text(json.dumps({
+                key: name, "nodes": [{"id": "orders"}], "relations": []
+            }))
+        (consumer / "src/main.rs").write_text(examples[2])
+        output = subprocess.check_output(["cargo", "run", "--frozen", "--quiet"],
+                                         cwd=consumer, env=env, text=True)
+        if output.strip() != "not-assessed":
+            raise ValueError(output)
+        print(f"{DIRECTORY} independent inventories passed")
+    else:
+        for index, fixture in enumerate(("composed-assessment.json", "generation.json"), start=1):
+            (consumer / fixture).write_bytes((RUST / "tests/fixtures" / fixture).read_bytes())
+            (consumer / "src/main.rs").write_text(examples[index])
+            subprocess.run(["cargo", "run", "--frozen", "--quiet"], cwd=consumer, env=env, check=True)
+            print(f"{DIRECTORY} example passed with {fixture}")

@@ -21,7 +21,7 @@ dependencies = [
 
 [[package]]
 name = "anarchitects-governance-cli"
-version = "0.0.2"
+version = "0.0.3"
 dependencies = [
  "anarchitects-governance-core",
  "anarchitects-governance-runtime",
@@ -32,7 +32,7 @@ dependencies = [
 
 [[package]]
 name = "anarchitects-governance-core"
-version = "0.0.2"
+version = "0.0.3"
 dependencies = [
  "chrono",
  "icu_collator",
@@ -78,7 +78,7 @@ dependencies = [
 
 [[package]]
 name = "anarchitects-governance-runtime"
-version = "0.0.1"
+version = "0.0.2"
 dependencies = [
  "anarchitects-governance-core",
  "serde_json",

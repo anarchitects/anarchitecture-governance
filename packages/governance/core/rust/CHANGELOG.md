@@ -1,3 +1,16 @@
+## 0.0.3
+
+### 🚀 Features
+
+- **governance-core-rust:** group findings and order remediation proposals
+- **governance-core-rust:** compare architecture baselines and explain drift
+- **governance-core-rust:** reconcile architecture intent with implementation evidence
+- **governance-core-rust:** qualify realization links and assess architecture expectations
+
+### ❤️ Thank You
+
+- Johan Vrolix
+
 ## 0.0.2
 
 ### 🚀 Features

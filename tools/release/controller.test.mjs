@@ -21,7 +21,11 @@ const ci = {
 };
 const npm = JSON.parse(readFileSync('packages/governance/core/package.json'));
 npm.version = '0.4.6';
-const cargo = readFileSync('packages/governance/core/rust/Cargo.toml', 'utf8');
+// Keep both manifests on the historical successor to the Community baseline.
+const cargo = readFileSync('packages/governance/core/rust/Cargo.toml', 'utf8').replace(
+  /^version = ".*"$/m,
+  'version = "0.0.2"',
+);
 
 function pack(prefix, files) {
   return execFileSync(

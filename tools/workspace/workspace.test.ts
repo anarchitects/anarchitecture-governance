@@ -117,10 +117,10 @@ test('Cargo membership agrees with the Nx graph and the Core package contract', 
   ]);
   for (const [name, version] of [
     ['anarchitects-governance-architecture', '0.0.0'],
-    ['anarchitects-governance-core', '0.0.2'],
-    ['anarchitects-governance-cli', '0.0.2'],
+    ['anarchitects-governance-core', '0.0.3'],
+    ['anarchitects-governance-cli', '0.0.3'],
     ['anarchitects-governance-dbt', '0.0.2'],
-    ['anarchitects-governance-runtime', '0.0.1'],
+    ['anarchitects-governance-runtime', '0.0.2'],
     ['anarchitects-governance-host-dbt', '0.0.11'],
     ['anarchitects-governance-core-napi', '0.0.0'],
   ]) {
@@ -132,6 +132,7 @@ test('Cargo membership agrees with the Nx graph and the Core package contract', 
       [
         'anarchitects-governance-cli',
         'anarchitects-governance-core',
+        'anarchitects-governance-runtime',
         'anarchitects-governance-dbt',
       ].includes(name)
         ? ['crates-io']
@@ -148,8 +149,15 @@ test('Cargo membership agrees with the Nx graph and the Core package contract', 
       const dependency = member.dependencies.find(
         (dep: { name: string }) => dep.name === 'anarchitects-governance-core',
       );
-      assert.equal(dependency.req, '=0.0.2');
+      assert.equal(dependency.req, '=0.0.3');
       assert.equal(dependency.path, join(workspaceRoot, graph.nodes[rust].data.root));
+    }
+    if (name === 'anarchitects-governance-cli') {
+      const shared = member.dependencies.find(
+        (dep: { name: string }) => dep.name === 'anarchitects-governance-runtime',
+      );
+      assert.equal(shared.req, '=0.0.2');
+      assert.equal(shared.path, join(workspaceRoot, graph.nodes[runtime].data.root));
     }
     if (name !== 'anarchitects-governance-core-napi')
       assert.equal(member.repository, 'https://github.com/anarchitects/anarchitecture-governance');
@@ -401,7 +409,7 @@ test('crates.io review requires the signed tag and candidate for the selected pa
   assert.deepEqual(Object.keys(inputs), ['crate', 'publish']);
   assert.equal(inputs.crate.type, 'choice');
   assert.equal(inputs.crate.required, true);
-  assert.deepEqual(inputs.crate.options, ['core', 'dbt']);
+  assert.deepEqual(inputs.crate.options, ['core', 'runtime', 'dbt']);
   assert.equal(inputs.publish.type, 'boolean');
   assert.equal(inputs.publish.default, false);
   assert.deepEqual(workflow.permissions, { contents: 'read', actions: 'read' });
@@ -480,6 +488,10 @@ test('crates.io review requires the signed tag and candidate for the selected pa
     'cargo publish --locked --no-verify --registry crates-io -p "$CRATE"',
   );
   assert.match(verify.steps.at(-1).run, /qualify-crate\.py --registry/);
+  assert.match(prepare.steps.at(-2).run, /qualify-crate\.py --runtime/);
+  assert.ok(
+    verify.steps.at(-1).run.includes('qualify-crate.py --runtime "$dist/$file" --registry'),
+  );
   assert.ok(verify.steps.at(-1).run.includes('check-dbt.py "$dist/$file" --registry'));
   assert.ok(verify.steps.at(-1).run.includes('.version.trustpub_data'));
 });

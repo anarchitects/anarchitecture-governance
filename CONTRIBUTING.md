@@ -74,7 +74,7 @@ each distribution at its next planned release.
 Automatic releases stay disabled. For portable Core and the JavaScript CLI,
 follow the [npm release procedure](docs/release-readiness.md#publish-to-npm).
 Use the [shared crates.io workflow](docs/release-readiness.md#publish-to-cratesio)
-for Rust Core and the dbt adapter. The [manual host workflow](docs/host-releases.md)
+for Rust Core, Runtime and the dbt adapter. The [manual host workflow](docs/host-releases.md)
 continues to handle agov and Python until they migrate. Each run selects one
 package for upload. Workflows never create tags. Keep independent versions, existing
 public identities and reachable tags.
