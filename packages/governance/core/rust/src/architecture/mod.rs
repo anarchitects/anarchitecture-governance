@@ -1,7 +1,9 @@
 //! Version 1 realization selection, architecture predicates and reconciliation.
 //! The caller supplies all inventories, observations and decisions.
+mod drift;
 mod mapping;
 mod reconciliation;
+pub use drift::{ArchitectureSnapshot, baseline_snapshot, compare_baselines};
 use reconciliation::{Stage, Trace};
 
 use crate::{
@@ -403,17 +405,24 @@ fn has_blank(value: &Value) -> bool {
 /// `environment`. Invalid compositions retain their original diagnostics.
 /// Results are ordered by mapping and expectation ID, independently of input order.
 pub fn assess(input: &Value, plan: &Value) -> Result<Value, EvaluationError> {
-    run(input, plan, false)
+    run(input, plan, Mode::Assess)
 }
 
 /// Reconcile v1 expectations with observed implementation facts. The report
 /// adds evidence references, coverage, gap categories and local metric snapshots
 /// without computing an aggregate score or mutating the subject.
 pub fn reconcile(input: &Value, plan: &Value) -> Result<Value, EvaluationError> {
-    run(input, plan, true)
+    run(input, plan, Mode::Reconcile)
 }
 
-fn run(input: &Value, plan: &Value, detailed: bool) -> Result<Value, EvaluationError> {
+enum Mode {
+    Assess,
+    Reconcile,
+    Snapshot,
+}
+
+fn run(input: &Value, plan: &Value, mode: Mode) -> Result<Value, EvaluationError> {
+    let detailed = !matches!(mode, Mode::Assess);
     if has_blank(plan) {
         return Err(EvaluationError::invalid(
             "Expected nonblank architecture identifiers.",
@@ -434,7 +443,7 @@ fn run(input: &Value, plan: &Value, detailed: bool) -> Result<Value, EvaluationE
     if plan.expectations.windows(2).any(|p| p[0].id == p[1].id) {
         return Err(EvaluationError::invalid("Duplicate expectation ID."));
     }
-    with_environment(input, |index, report| {
+    with_environment(input, |index, mut report| {
         let env = &report["environment"];
         let links = list(&env["links"])
             .iter()
@@ -475,6 +484,9 @@ fn run(input: &Value, plan: &Value, detailed: bool) -> Result<Value, EvaluationE
             "mappings":mappings.values().collect::<Vec<_>>(), "outcomes":outcomes,"findings":findings});
         if detailed {
             reconciliation::finish(&mut output, &report);
+        }
+        if matches!(mode, Mode::Snapshot) {
+            output["environment"] = report["environment"].take();
         }
         Ok(output)
     })

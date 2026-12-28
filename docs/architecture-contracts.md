@@ -143,6 +143,87 @@ retrieval errors, stale reports and inconclusive observations remain unverified.
 Only declared expectations are checked. Unmapped inventory records do not
 automatically constitute unexpected implementation or drift.
 
+## Architecture baseline drift
+
+The [development Core example](../packages/governance/core/rust/README.md#checking-architecture-expectations-unreleased)
+compares two observations of the same generation environment. Use
+`architecture::baseline_snapshot(input, plan, context)` for each instant and
+`architecture::compare_baselines(&before, &after)` in chronological order.
+The host supplies trusted approvals, exact versions and a fixed `asOf`.
+Core does no file access, clock lookup or version resolution for this workflow.
+
+Pass the same environment request and Core plan as for reconciliation. In
+`context`, reuse the CLI plan's `baseline` separately from the Core plan.
+List extension IDs and versions in `extensions`, using an empty object when
+none participated.
+
+```json
+{
+  "baseline": {
+    "id": "engine-policy",
+    "revision": "policy-3",
+    "approvalId": "review-7",
+    "environmentId": "generation",
+    "ruleVersion": "1"
+  },
+  "extensions": { "observer": "1.0" }
+}
+```
+
+The serializable v1 `ArchitectureSnapshot` holds the context, assessment
+instant and reconciliation report. Only this snapshot adds the ordered
+environment to the report. It retains workspace profiles, source revisions,
+links, capabilities, requirements, qualified records and local metric snapshots.
+Protect stored snapshots like the source artifacts. Only compare trusted
+snapshots. The envelope checks cannot authenticate an approval or verify
+the contents of a file against its producer.
+
+If a host cannot retrieve a required source, include a nonempty `failures`
+map in the context, for example `{"observer":"permission-denied"}`. Supply
+the environment header with version, ID and instant. Core skips evaluation,
+records no report and returns an incomplete comparison without inferring
+removals from a partial inventory. For a retrieved workspace that reports
+an inaccessible capability or stale observation, keep the actual records.
+Core can still compare other observations. Invalid compositions, mismatched
+pins, different environments and reversed instants return errors.
+
+### Interpret a comparison
+
+Read `status` first. `incomplete` takes precedence when either assessment
+failed, contains partial or unverified checks, has no expectations or lacks
+comparable local metric values. Inspect both summaries for failures, coverage
+and gaps. Otherwise `changed` indicates a recorded difference and `unchanged`
+means no differences in the compared facts. A persistent violation can be
+unchanged. Advancing the clock alone produces no drift unless it affects
+evaluation, such as a freshness window, planned transition or waiver expiry.
+
+- `changes` pairs records by stable, qualified identity. `domain` distinguishes
+  intent, implementation, mapping, evidence, scope, policy and evaluation.
+  `before` and `after` preserve the values and provenance. Source revision
+  changes appear separately from edits to individual nodes or relations.
+  Additions and removals describe observations within the supplied scope.
+  Missing observations behind inaccessible capabilities have change `unknown`.
+- Follow an expectation by ID across versions. Each outcome carries its
+  versioned finding ID, exact expectation, mapping and verification trace.
+  `lost-verification` marks a satisfied check that became partial or unverified.
+  `planned` retains the approved `effectiveFrom` date. `effective` marks
+  activation of that dated check. `unexpected-dependency` requires a
+  previously satisfied boundary on the same implementation and predicate.
+  Tightening the policy alone cannot establish that an edge was added.
+- For a node or relation, `impact` lists related expectations with their
+  intent subjects and direct observed consumers of the node or edge source.
+  Configured extensions do not establish hard dependencies. These references
+  support investigation without claiming causality or transitive impact.
+- `localComparisons` reuses metric snapshot comparison within a workspace
+  with the same producer and profile. A missing numeric series yields a null
+  comparison. Profile changes appear as policy changes. There is no combined
+  environment score.
+
+The [time-paired tests](../packages/governance/core/rust/tests/architecture_drift.rs)
+exercise these distinctions. [#68](https://github.com/anarchitects/anarchitecture-governance/issues/68)
+owns snapshot files and CLI commands. Root-cause hypotheses and proposed
+interventions remain separate from observed differences.
+
 ## Reading the result and reusing the proof
 
 Invalid compositions retain their existing diagnostics and withhold all
