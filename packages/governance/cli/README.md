@@ -146,6 +146,25 @@ of the report format. Configuration errors (2) and source failures (3)
 always fail. A passing gate alone cannot establish compliance.
 See the [plan, report and Nx examples](https://github.com/anarchitects/anarchitecture-governance/blob/main/docs/architecture-contracts.md#native-cli-workflow).
 
+### Group remediation proposals (unreleased)
+
+The development CLI adds `remediation` to `plan`. Released 0.0.3 provides
+individual recommendations only. Using the direct dependency example
+above, run the development executable with the same arguments.
+
+```sh
+agov plan "$@" --fail-on none --format github --output draft.md
+```
+
+Expect a local Markdown issue draft with one proposed intervention and a
+follow-up verification step. The CLI requests missing owner and location
+details. It never creates an issue or grants a waiver. Use a distinct
+path for the draft because `--output` replaces its destination. For a reviewed repository
+path, impact, dependencies or an obsolete decision, supply
+[`--remediation-context review.json`](https://github.com/anarchitects/anarchitecture-governance/blob/main/docs/architecture-contracts.md#plan-interventions-with-agov).
+Use JSON for stable finding and proposal IDs. The existing gate still
+evaluates all expectations.
+
 ## Command reference
 
 Use `agov --help` or `agov <command> --help`. The workspace and profile commands below accept

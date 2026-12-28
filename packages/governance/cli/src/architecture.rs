@@ -1,4 +1,6 @@
 //! Host policy and views over the same read-only Core reconciliation.
+mod remediation;
+
 use crate::{Failure, Result, environment, input::list};
 use anarchitects_governance_runtime::reconcile_environment;
 use serde_json::{Value, json};
@@ -69,6 +71,7 @@ pub fn run(
     path: &Path,
     focus: Option<&str>,
     fail_on: &str,
+    context: Option<&Path>,
 ) -> Result<Value> {
     let (baseline, plan) = load_plan(path)?;
     let environment = environment::load(manifest)?;
@@ -111,6 +114,7 @@ pub fn run(
         report["focus"] = json!(id);
     }
     if command == "plan" {
+        report["remediation"] = remediation::plan(&report, context)?;
         report["recommendations"] = Value::Array(list(&report["findings"]).iter().map(|finding| json!({
             "findingId":finding["id"], "diagnosticRef":finding["expectation"]["diagnosticRef"],
             "suggestion":finding["hint"], "executed":false

@@ -308,9 +308,79 @@ proceeding to dependent proposals.
 
 The [remediation tests](../packages/governance/core/rust/tests/remediation.rs)
 exercise three decisions affected by one dependency, obsolete intent and
-inconclusive evidence. [#82](https://github.com/anarchitects/anarchitecture-governance/issues/82)
-owns discovery, host interaction and export. The current CLI `plan` command
-continues to expose individual reconciliation hints.
+inconclusive evidence. The CLI tests cover [#82](https://github.com/anarchitects/anarchitecture-governance/issues/82) through the same command boundary.
+
+### Plan interventions with agov
+
+The development CLI extends `plan` (unreleased, after 0.0.3). Run the
+[CLI example](../packages/governance/cli/README.md#reconcile-architecture-intent)
+with the direct dependency variant. Keep the environment and approved
+plan separate. The CLI reconciles them afresh and sends the complete result
+to Core. The JSON report retains `recommendations` for existing consumers.
+Use `remediation.proposals`, `steps` and `diagnostics` for grouped planning.
+Join `findingIds` to the original `findings` for the decision, qualified
+model element, mapping, evidence and observed relations.
+
+The following POSIX shell example uses `jq` and the synthetic fixture.
+Run it in the directory containing the five inputs with a development
+build of `agov` on PATH. The review reference and location are example
+reviewer inputs. In a real assessment, supply only independently reviewed
+facts. Omit the context entirely to start with discovery requests.
+
+```sh
+set -- --environment environment.json --plan plan.json --fail-on none
+agov reconcile "$@" --output report.json
+jq '{
+  version: 1, baseline, sources,
+  annotations: {
+    (.findings[] | select(.expectation.id == "method-boundary") | .id): {
+      reference: "dependency-review-8",
+      owner: "engine-team",
+      impact: ["pack-loading"],
+      weight: 3,
+      action: {
+        location: {workspaceId: "implementation", repository: "example/engine", path: "src/load.rs"},
+        severity: "high", criticality: "generation", effort: "two days", confidence: 0.8,
+        review: "release-deployment"
+      }
+    }
+  }
+}' report.json > review.json
+agov plan "$@" --remediation-context review.json --output actions.json
+agov plan "$@" --remediation-context review.json --format github --output draft.md
+```
+
+Expect one upstream proposal targeting the `method-pack` relation at
+`build-9`, a release review and a subsequent verification step. The violation
+remains visible even though `--fail-on none` permits exit 0. Review the
+draft for private details before sharing it. This command never contacts
+GitHub, assigns work, approves waivers or applies changes.
+
+- `--remediation-context` accepts the [Core context](#supply-review-context)
+  plus the exact report `baseline` and complete `sources` in any order.
+  Review the context again when a pin changes. References describe the
+  reviewer's evidence. The CLI does not authenticate it or scan repositories.
+  Unknown or waived findings, stale pins and invalid fields exit 2. An
+  unreadable context exits 3.
+- Each annotation can include an optional `action`. A `location` supplies
+  a repository identifier, repository-relative path and workspace ID.
+  The CLI resolves the source and revision from the current inventory for
+  the implementation, architectural subject or evidence producer according
+  to the proposal. Mapping review uses the expectation's mapping ID.
+  Where a file or owner is unknown, follow the proposal's `discovery`
+  requests. Never derive a path from a matching name.
+- `severity`, `criticality` and `effort` are optional reviewer descriptions.
+  `confidence` (0–1) applies to the proposed action. It changes neither
+  link confidence nor the hypothesis. Only explicit `weight` and
+  [prerequisites](#interpret-the-order) influence scheduling.
+- For a verified violation, `review` can request `release-deployment`
+  or `exception-review` within the same action. Neither is a decision.
+  Use `architectureReview` for obsolete intent instead. Cycles remain
+  unscheduled and ties stay in one batch. Ordering diagnostics do not
+  change the reconciliation gate.
+- `--format github` writes a Markdown issue draft with whole-plan coverage,
+  proposals, dependencies, verification instructions and finding traces.
+  Action numbers are local display labels. Use JSON IDs for automation.
 
 ## Reading the result and reusing the proof
 

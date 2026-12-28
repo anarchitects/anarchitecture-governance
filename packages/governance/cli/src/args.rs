@@ -57,6 +57,7 @@ pub enum Source {
         environment: PathBuf,
         plan: PathBuf,
         expectation: Option<String>,
+        context: Option<PathBuf>,
         fail_on: String,
     },
     Integration(Box<crate::native::Integration>),
@@ -84,6 +85,8 @@ fn flags(command: &str) -> Vec<&'static str> {
         let mut keys = vec!["environment", "plan", "fail-on", "format", "output"];
         if command == "explain" {
             keys.push("expectation");
+        } else if command == "plan" {
+            keys.push("remediation-context");
         }
         return keys;
     }
@@ -141,13 +144,16 @@ pub fn parse(argv: &[String]) -> Result<Option<Options>> {
     while let Some(arg) = args.next() {
         if matches!(arg, "-h" | "--help") {
             if architecture(&options.command) {
-                let focus = if options.command == "explain" {
-                    " --expectation <id>"
-                } else {
-                    ""
+                let (focus, formats) = match options.command.as_str() {
+                    "plan" => (
+                        " [--remediation-context <review.json>]",
+                        "json|markdown|github",
+                    ),
+                    "explain" => (" --expectation <id>", "json|markdown"),
+                    _ => ("", "json|markdown"),
                 };
                 println!(
-                    "agov {} --environment <manifest.json> --plan <plan.json>{focus}\n  [--format json|markdown] [--output <file>] [--fail-on both|violation|unverified|none]\nDefaults: json, both. All views check the entire plan. No actions are executed.\nExit codes: 0 passed, 1 violation, 2 configuration, 3 source failure, 4 incomplete evidence.",
+                    "agov {} --environment <manifest.json> --plan <plan.json>{focus}\n  [--format {formats}] [--output <file>] [--fail-on both|violation|unverified|none]\nDefaults: json, both. All views check the entire plan. No actions are executed.\nExit codes: 0 passed, 1 violation, 2 configuration, 3 source failure, 4 incomplete evidence.",
                     options.command
                 );
                 return Ok(None);
@@ -304,8 +310,10 @@ impl Options {
             };
             let format = self.flags["format"].as_str().unwrap_or("json");
             let fail_on = self.flags["fail-on"].as_str().unwrap_or("both");
-            if !matches!(format, "json" | "markdown") {
-                return Err(invalid("Use --format json or markdown."));
+            match (self.command.as_str(), format) {
+                (_, "json" | "markdown") | ("plan", "github") => {}
+                ("plan", _) => return Err(invalid("Use --format json, markdown or github.")),
+                _ => return Err(invalid("Use --format json or markdown.")),
             }
             if !matches!(fail_on, "both" | "violation" | "unverified" | "none") {
                 return Err(invalid(
@@ -315,6 +323,7 @@ impl Options {
             let source = Source::Architecture {
                 environment: cwd.join(required("environment")?),
                 plan: cwd.join(required("plan")?),
+                context: explicit("remediation-context"),
                 expectation: if self.command == "explain" {
                     Some(required("expectation")?.to_owned())
                 } else {
