@@ -9,7 +9,7 @@
     "packages/governance/cli-js"
   ],
   "devDependencies": {
-    "@anarchitects/nx-rust": "0.0.5",
+    "@anarchitects/nx-rust": "0.0.6",
     "@nx/devkit": "24.2.1",
     "@nx/js": "24.2.1",
     "@nx/oxlint": "24.2.1",

@@ -22,7 +22,8 @@ with tempfile.TemporaryDirectory(prefix="core-invalidation-") as directory:
     env = {k: v for k, v in os.environ.items() if not k.startswith("NX_")}
     env.pop("FORCE_COLOR", None)
     env.update(NX_DAEMON="false", NX_ISOLATE_PLUGINS="false", NX_NO_CLOUD="true",
-               NX_ANALYTICS="false", CARGO_NET_OFFLINE="true", YARN_ENABLE_NETWORK="false",
+               NX_DISABLE_REMOTE_CACHE="true", NX_ANALYTICS="false", CARGO_NET_OFFLINE="true",
+               YARN_ENABLE_NETWORK="false",
                npm_config_offline="true", npm_config_cache=str(scratch / "npm"), NO_COLOR="1")
     subprocess.run(["git", "clone", "--quiet", "--no-hardlinks", str(ROOT), str(work)], check=True)
     subprocess.run(["git", "remote", "remove", "origin"], cwd=work, check=True)
@@ -68,7 +69,15 @@ with tempfile.TemporaryDirectory(prefix="core-invalidation-") as directory:
             check(result.strip() == expected, (expected, result))
         return [hashlib.sha256(p.read_bytes()).hexdigest() for p in paths], log
 
-    initial, _ = pack("unknown")
+    initial, cold = pack("unknown")
+    check("[local cache]" not in cold, cold)
+    script = core / "bindings/napi/build.rs"
+    reviewed = script.read_text()
+    script.write_text(reviewed + "\n// Unreviewed script change\n")
+    rejection = yarn("nx", "run", "governance-core-napi:cargo-build-check",
+                     "--excludeTaskDependencies", "--output-style=static", fail=True)
+    check("Review the frozen crates.io selection" in rejection and not paths[1].exists(), rejection)
+    script.write_text(reviewed)
     rust.write_text(edited)
     affected = json.loads(yarn("nx", "show", "projects", "--affected", "--files=" +
                                str(rust.relative_to(work)), "--json"))
@@ -88,6 +97,10 @@ with tempfile.TemporaryDirectory(prefix="core-invalidation-") as directory:
     rust.write_text(original)
     restored, log = pack("unknown")
     check(restored == initial, "Original package was not restored")
-    check(log.count("[local cache]") == 3, log)
+    hits = [line for line in log.splitlines() if "[local cache]" in line]
+    check(len(hits) == 3, log)
+    for task in ("governance-core-napi:cargo-build-compile",
+                 "governance-core-rust:cargo-build-compile", "governance-core:build"):
+        check(any(task in line.split() for line in hits), log)
     print("Three local producer cache hits. Fresh pack and install passed.")
     print("Failed compilation blocked packaging. Restored baseline matches all six digests.")

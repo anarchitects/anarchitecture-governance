@@ -85,10 +85,12 @@ NX_NO_CLOUD=true yarn nx run workspace-checks:qualify-core
 The check uses this checkout and preloaded dependencies offline. It verifies
 affected selection, build order, the native and WebAssembly bindings, callbacks,
 the public types and both packed artifacts in temporary consumers. No sibling
-checkout is required. To repeat just the archive checks, run
+checkout is required. The [reviewed local cache](docs/core-parity.md#nx-rust-006-integration)
+covers the two native compile steps on this host. To repeat just the archive
+checks with that cache, run
 
 ```sh
-export CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUSTFLAGS="--remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}=/cargo-work/cargo-home"
+export NX_NO_CLOUD=true NX_DISABLE_REMOTE_CACHE=true NX_DAEMON=false
 yarn nx run governance-core:test-portable-candidate
 yarn nx run governance-core-rust:test-cargo-candidate
 ```

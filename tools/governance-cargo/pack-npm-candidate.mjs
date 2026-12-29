@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import {
+  chmodSync,
   copyFileSync,
   cpSync,
   mkdirSync,
@@ -81,6 +82,8 @@ try {
     );
   }
   copyFileSync(path.join(project, addon), path.join(scratch, addon));
+  // Cargo marks fresh dylibs executable. Preserve the npm addon mode on both paths.
+  chmodSync(path.join(scratch, addon), 0o644);
   copyFileSync(
     path.join(project, 'README.md'),
     path.join(scratch, 'README.md'),

@@ -24,15 +24,87 @@ legacy contract. They require portable data and never replay a failed call.
 See the [current package instructions](../packages/governance/core/README.md)
 and [caller inventory](#javascript-callers-after-cutover).
 
+### Nx Rust 0.0.6 integration
+
+[The workspace](../nx.json) retains isolated discovery and both bindings on the
+same private crate. The [published plugin](https://www.npmjs.com/package/@anarchitects/nx-rust/v/0.0.6)
+now supplies both `cargo-build` targets. Core uses `stageBuilds.release` for
+`rust/dist/native/libanarchitects_governance_core.rlib`. The binding uses
+`nodeApi.native` for `bindings/napi/dist/native/governance-core.node`.
+Both use the release profile with default features disabled. The semantic
+build precedes the addon and the separate `wasm-build`. The portable pack
+waits for `node-prepare`, `wasm-prepare` and the JS build.
+
+**Cache boundary.** [The registration](../tools/governance-cargo/nx-rust.cjs)
+selects reviewed caching on macOS ARM64 with `NX_NO_CLOUD=true`,
+`NX_DISABLE_REMOTE_CACHE=true` and `NX_DAEMON=false`. Each fresh
+`cargo-build-check` fingerprints live inputs before the local lookup.
+Only `cargo-build-compile` can restore compiled files. The public target
+revalidates inputs and digests before staging. Leave `native-inputs` and
+`native-compiled` to the plugin. Tests and consumers depend on public targets.
+
+For ordinary fresh execution, keep `NX_NO_CLOUD=true` and unset
+`NX_DISABLE_REMOTE_CACHE` before starting Nx. This also works for an unreviewed
+selection or intentional compiler flags. Other hosts use fresh inference.
+The [WASM task](../packages/governance/core/bindings/napi/.env.wasm-build) and
+[fresh macOS addon](../packages/governance/core/bindings/napi/.env.cargo-build.fresh)
+remap Cargo home independently. Reviewed builds remap their private Cargo home
+internally. The packer normalizes the addon mode to 0644 on both paths.
+
+**Registry review, 29 December 2026.** The frozen macOS ARM64 selections
+contained 64 registry packages for the library and 88 for the addon.
+We checked the archives against `Cargo.lock` and reviewed the selected features
+and executable dependencies against the plugin's isolated environment.
+
+- The library's 13 registry build scripts use compiler and target probes,
+  packaged ICU data and generated files under Cargo's output directory.
+  The five macros derive code from Rust inputs (displaydoc, Serde, Yoke,
+  ZeroFrom and ZeroVec).
+- The addon adds the napi and napi-sys target checks and the futures and
+  napi derive macros. The [local build script](../packages/governance/core/bindings/napi/build.rs)
+  selects napi-build's dynamic lookup on macOS. The isolated compiler receives
+  neither ICU data overrides nor NAPI declaration output settings. The external
+  conformance corpus remains an input to `test-native-crate`.
+
+A changed selection fails closed. To review a change, set the relevant
+`localCache.reviewedRegistry` to `inspect` and run the project's
+`cargo-build-check` in the local environment above, library first. Review
+the reported selection and build-time reads before accepting a new digest.
+Repeat [qualification](../README.md#qualify-local-packages) and
+`workspace-checks:test-invalidation` on the candidate revision. To roll back
+both producers, use a clean checkout of [the 0.0.5 integration](https://github.com/anarchitects/anarchitecture-governance/commit/a9a25ca2a8f31354376fad0785a565e92789cbbf)
+with its lockfile and an immutable install.
+
+**Verification.** [Plugins #800](https://github.com/anarchitects/anarchitecture-plugins/pull/800)
+demonstrated clean restoration on this graph with Rust/Cargo 1.100.1, Nx
+24.2.1 and Yarn 4.19.0. Local checks used that tuple, Node 24.24.0 and
+wasm-bindgen 0.2.130. The npm plugin archive SHA-256 was
+`831bfd82e66fc4e299821db9e21e4555e268e16f14ef5a3505b0ff682081a559`.
+Project names and local edges matched 0.0.5. The original Vitest placeholder
+worked. The [invalidation probe](../tools/parity/invalidation.py) rejected a
+changed build script, propagated a Rust edit to both installed bindings and
+blocked packing after a compile error. After cleaning outputs and restoring
+source, both compile steps and the JS build hit local cache. Fresh WASM and
+packing reproduced all six digests.
+
+The fresh and reviewed portable archives matched the clean 0.0.5 rollback
+(SHA-256 `59a67536e14fd4d96c0524ec002308bfae4593fecf38b36b7712153712b97c69`).
+The installed addon retained `@rpath/governance-core.node`. Checks covered
+330 exports, 22 traced operations, 43 cases on each binding, callbacks,
+JavaScript fallback and rejected addons. An offline Linux x64 Node 24.24.0
+consumer passed all 43 cases with and without addons. Cache qualification
+remains local to macOS ARM64.
+
 ### Nx Rust 0.0.5 integration
 
-[The workspace](../nx.json) registers `nodeApi` and `wasm` on the same private
+This historical record describes [the 0.0.5 checkout](https://github.com/anarchitects/anarchitecture-governance/tree/a9a25ca2a8f31354376fad0785a565e92789cbbf).
+[The workspace](https://github.com/anarchitects/anarchitecture-governance/blob/a9a25ca2a8f31354376fad0785a565e92789cbbf/nx.json) registers `nodeApi` and `wasm` on the same private
 cdylib. Both point to the Core Rust crate for semantics and to the existing npm
 package for distribution. The plugin now infers the npm-to-binding dependency.
 The npm packer still owns the synchronous loader, declarations and export conditions.
 
-- `node-prepare` waits for the [explicit addon build](../packages/governance/core/bindings/napi/project.json),
-  which depends on the Core rlib. Both [producers](../tools/governance-cargo/run.py)
+- `node-prepare` waits for the [explicit addon build](https://github.com/anarchitects/anarchitecture-governance/blob/a9a25ca2a8f31354376fad0785a565e92789cbbf/packages/governance/core/bindings/napi/project.json),
+  which depends on the Core rlib. Both [producers](https://github.com/anarchitects/anarchitecture-governance/blob/a9a25ca2a8f31354376fad0785a565e92789cbbf/tools/governance-cargo/run.py)
   fingerprint the toolchain and Apple SDK and restore staged outputs from local
   cache. The addon stays at `bindings/napi/dist/native/governance-core.node`.
 - `wasm-prepare` waits for `wasm-build` and its Core release prerequisite.
