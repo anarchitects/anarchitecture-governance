@@ -90,7 +90,8 @@ jobs:
             blocker)
               corepack enable
               yarn install --immutable
-              set -- blocker --node "$NODE26" ;;
+              curl -fsS https://registry.npmjs.org/@anarchitects/nx-rust/-/nx-rust-0.0.4.tgz -o "$RUNNER_TEMP/control.tgz"
+              set -- blocker --control-archive "$RUNNER_TEMP/control.tgz" --node "$NODE26" ;;
             *) exit 2 ;;
           esac
           python3 "$RVB" "$@" --output reports/rvb/result.json

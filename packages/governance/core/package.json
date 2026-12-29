@@ -34,9 +34,6 @@
   },
   "nx": {
     "name": "governance-core",
-    "implicitDependencies": [
-      "governance-core-napi"
-    ],
     "targets": {
       "build": {
         "inputs": [
@@ -57,7 +54,7 @@
         "command": "node tools/governance-cargo/check-binding.mjs",
         "dependsOn": [
           "build",
-          "^cargo-build"
+          "^node-prepare"
         ],
         "inputs": [
           "default",
@@ -78,7 +75,7 @@
         "command": "node tools/governance-cargo/pack-npm-candidate.mjs",
         "dependsOn": [
           "build",
-          "^cargo-build"
+          "^node-prepare"
         ],
         "cache": false,
         "outputs": [
@@ -95,7 +92,7 @@
         "command": "node tools/governance-cargo/pack-npm-candidate.mjs --portable",
         "dependsOn": [
           "build",
-          "^cargo-build",
+          "^node-prepare",
           "^wasm-prepare"
         ],
         "cache": false,

@@ -17,6 +17,7 @@ from baseline import (
     SCOPE,
     Unavailable,
     compare,
+    compare_blocker,
     matrix,
     measure,
     report,
@@ -80,23 +81,40 @@ def execute(doc, args, temp):
                 )
 
             measure(doc, "dogfood", "example", demo)
+    elif proof == "blocker":
+        doc["blocker"] = BLOCKER
+        nodes = [Path(shutil.which("node") or "missing"), *args.node]
+        comparisons = []
+        for index, node in enumerate(dict.fromkeys(nodes)):
+            for kind in ("historical", "candidate"):
+                work = temp / str(index) / kind
+                work.mkdir(parents=True)
+                measure(
+                    doc,
+                    proof,
+                    kind,
+                    lambda row: blocker(row, work, node, args.control_archive),
+                    pinnedNode=index == 0,
+                )
+            outcome = compare_blocker(*doc["results"][-2:])
+            doc["results"][-1]["comparison"] = outcome
+            comparisons.append(outcome)
+        doc["comparison"] = next(
+            (v for v in comparisons if v != "resolved in tested scope"), comparisons[0]
+        )
     else:
-        nx = proof == "blocker"
-        if nx:
-            doc["blocker"] = BLOCKER
-        control = Path(shutil.which("node" if nx else "cargo") or "missing")
-        pair = [control, *args.node] if nx else [control.parent, args.candidate_bin]
-        for kind, path in zip(("operational", "candidate"), pair):
+        control = Path(shutil.which("cargo") or "missing").parent
+        for kind, path in (("operational", control), ("candidate", args.candidate_bin)):
             work = temp / kind
             work.mkdir()
 
             def check(row):
                 if not path or not path.exists():
                     raise Unavailable("Missing toolchain")
-                (blocker if nx else compiler)(row, work, path)
+                compiler(row, work, path)
 
             measure(doc, proof, kind, check)
-        doc["comparison"] = compare(*doc["results"], blocker=nx)
+        doc["comparison"] = compare(*doc["results"])
 
 
 def main():
@@ -112,6 +130,7 @@ def main():
     parser.add_argument("--python", type=Path, action="append")
     parser.add_argument("--node", type=Path, action="append", default=[])
     parser.add_argument("--candidate-bin", type=Path)
+    parser.add_argument("--control-archive", type=Path)
     parser.add_argument("--dogfood", action="store_true")
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
@@ -119,8 +138,8 @@ def main():
         parser.error("--watch requires an unscoped plan --event daily")
     if args.proof in ("stage", "native", "wheel") and not args.bundle:
         parser.error("--bundle is required")
-    if args.proof == "blocker" and len(args.node) != 1:
-        parser.error("Pass one candidate --node executable")
+    if args.proof == "blocker" and not args.control_archive:
+        parser.error("Pass the published 0.0.4 tarball as --control-archive")
     if args.proof == "compiler" and not args.candidate_bin:
         parser.error("Pass --candidate-bin containing the candidate rustc and cargo")
     if args.node:
@@ -161,6 +180,9 @@ def main():
         print(data)
     if doc.get("watch", {}).get("status") == "inconclusive":
         return 1
+    if args.proof == "blocker":
+        # The historical graph must fail for the exact #791 reason.
+        return 0 if doc["comparison"] == "resolved in tested scope" else 1
     if args.proof != "plan" and (
         not doc["results"]
         or any(r["status"] != "passed" for r in doc["results"] if r["proof"] in executed)

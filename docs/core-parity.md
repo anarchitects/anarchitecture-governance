@@ -24,26 +24,67 @@ legacy contract. They require portable data and never replay a failed call.
 See the [current package instructions](../packages/governance/core/README.md)
 and [caller inventory](#javascript-callers-after-cutover).
 
-### Nx Rust 0.0.4 workarounds
+### Nx Rust 0.0.5 integration
 
-- [Plugins #791](https://github.com/anarchitects/anarchitecture-plugins/issues/791)
-  tracks the single-member restriction. Both registrations work individually.
-  Together, graph discovery reports `use separate members for wasm and nodeApi.`
-  Keep one private cdylib and register `wasm` in [nx.json](../nx.json).
-  The inferred `wasm-prepare` task stages the web module and glue. The npm
-  packer owns the synchronous Node loader, declarations and export conditions.
-- [Plugins #790](https://github.com/anarchitects/anarchitecture-plugins/issues/790)
-  tracks the macOS install name. The explicit
-  [native producer](../tools/governance-cargo/run.py) remaps temporary paths
-  and sets `@rpath/governance-core.node`. Keep its target until the plugin
-  handles both bindings and two independent builds reproduce the same bytes,
-  stable install name and installed behavior.
-- [Plugins #741](https://github.com/anarchitects/anarchitecture-plugins/issues/741)
-  covers artifact restoration and cache safety. Keep inferred Cargo work
-  uncached. Toolchain provisioning and checksum checks stay with the caller.
-  The plugin passes target flags to Cargo. The [local qualification](../README.md#qualify-local-packages)
-  and hosted builds remap Cargo home to `/cargo-work/cargo-home` so diagnostic
-  paths in the WebAssembly module do not include the builder’s home directory.
+[The workspace](../nx.json) registers `nodeApi` and `wasm` on the same private
+cdylib. Both point to the Core Rust crate for semantics and to the existing npm
+package for distribution. The plugin now infers the npm-to-binding dependency.
+The npm packer still owns the synchronous loader, declarations and export conditions.
+
+- `node-prepare` waits for the [explicit addon build](../packages/governance/core/bindings/napi/project.json),
+  which depends on the Core rlib. Both [producers](../tools/governance-cargo/run.py)
+  fingerprint the toolchain and Apple SDK and restore staged outputs from local
+  cache. The addon stays at `bindings/napi/dist/native/governance-core.node`.
+- `wasm-prepare` waits for `wasm-build` and its Core release prerequisite.
+  The uncached web build writes to `dist/governance-core-wasm`. Portable packing
+  waits for both preparation tasks and the JavaScript build.
+- [Plugins #792](https://github.com/anarchitects/anarchitecture-plugins/issues/792)
+  lets `isolateDiscovery` ignore caller flags and wrappers during Cargo discovery.
+  Fresh graphs succeeded with invalid `RUSTFLAGS`, `CARGO_ENCODED_RUSTFLAGS`,
+  `RUSTC_WRAPPER` or `RUSTC_WORKSPACE_WRAPPER`. Actual Cargo checks rejected
+  invalid flags and a missing wrapper. Keep the WASM target flags that remap
+  Cargo home to `/cargo-work/cargo-home` and the caller’s toolchain checks.
+
+**Local verification, 29 December 2026.** On macOS ARM64, Node 24.24.0, Nx 24.2.1,
+Rust/Cargo 1.100.1 and wasm-bindgen 0.2.130, the [published plugin](https://github.com/anarchitects/anarchitecture-plugins/releases/tag/nx-rust%400.0.5)
+matched archive SHA-256 `3719dc2ea0ea44aed79e108f75e94faaa85f5c1b8ad4e2840ec8c299960c96d4`.
+The [paired graph regression](rolling-validated-baseline.md#compare-one-changed-toolchain)
+confirmed [Plugins #791](https://github.com/anarchitects/anarchitecture-plugins/issues/791).
+The project set and local edges matched 0.0.4. A separate 0.0.4 checkout passed
+immutable installation and workspace tests.
+
+For [Plugins #790](https://github.com/anarchitects/anarchitecture-plugins/issues/790),
+a disposable checkout used inferred `node-build` with the release profile,
+no default features and the same addon path. The trial also used the concrete
+Vitest output `{workspaceRoot}/coverage/packages/governance/core` from the
+upstream reproduction. With the original `{options.coverage.reportsDirectory}`
+placeholder, the plugin reported an overlap with the addon directory during
+graph discovery. [Plugins #796](https://github.com/anarchitects/anarchitecture-plugins/issues/796)
+tracks this false positive. The retained producer needs no coverage change.
+
+Each producer ran twice without Nx cache, once independently and once
+alongside WASM. All four outputs had install name `@rpath/governance-core.node`. Each pair matched byte
+for byte. The two producers yielded different binaries.
+
+| Producer | Addon SHA-256                                                      |
+| -------- | ------------------------------------------------------------------ |
+| Explicit | `da4e834044fdee6c1d2e4f90d1320419f10469c6f1f7a5490848ee052cf919ff` |
+| Inferred | `32dc700d23eb205d5ba93243d4da3697316f4e9e1b1113cdbbbdbe7123fb157c` |
+
+Both installed tarballs preserved their staged addon bytes and passed 330 exports,
+43 cases on each binding, 22 traced native operations and loader failure checks.
+Both modules returned `core` from `builtInRulePackId()`. Independent and parallel
+builds preserved all four WASM files. In the inferred trial, invalid Rust flags
+and a missing wasm-bindgen each failed the intended task, removed its stale
+output and left the other binding intact.
+
+[Plugins #741](https://github.com/anarchitects/anarchitecture-plugins/issues/741)
+remains the reason to retain explicit compilation. The plugin can cache a local
+copy after recompilation. Its build cache does not cover this dependency graph
+and build script. The [invalidation probe](../tools/parity/invalidation.py)
+propagated a Rust edit to both installed paths, blocked packing on compilation
+failure and restored the rlib, addon and JavaScript from three local cache hits.
+Fresh WASM and packaging reproduced all six baseline hashes.
 
 ## Historical qualification
 

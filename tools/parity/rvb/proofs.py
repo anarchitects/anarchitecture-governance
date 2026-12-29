@@ -7,6 +7,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tarfile
 import urllib.request
 from pathlib import Path
 
@@ -88,27 +89,61 @@ def node_info(row, node, work):
 
 
 def config_files(work):
-    return {f: sha(work / f) for f in ("nx.json", "package.json", "yarn.lock", "Cargo.lock", NAPI)}
-
-
-def blocker(row, work, node):
-    version = node_info(row, node, ROOT)
-    if row["baseline"] == "operational":
-        require(version == PIN, "Expected pinned Node")
-    plugin = read(ROOT / "node_modules/@anarchitects/nx-rust/package.json")
-    row["plugin"] = plugin["version"]
-    row["nx"] = read(ROOT / "node_modules/nx/package.json")["version"]
-    require(
-        row["plugin"] == BLOCKER["original"] and row["nx"] == DEV["devDependencies"]["nx"],
-        "Recheck the blocker control and installed graph",
+    files = (
+        "nx.json",
+        "package.json",
+        "yarn.lock",
+        "Cargo.toml",
+        "Cargo.lock",
+        NAPI,
+        "packages/governance/core/package.json",
+        "packages/governance/core/rust/Cargo.toml",
+        "packages/governance/core/bindings/napi/project.json",
     )
-    # Only the disposable reproduction gets the extra registration.
+    return {f: sha(work / f) for f in files}
+
+
+def blocker(row, work, node, archive):
+    version = node_info(row, node, ROOT)
+    if row["pinnedNode"]:
+        require(version == PIN, "Expected pinned Node")
+    # Keep the immutable dependency closure. Only the historical probe substitutes
+    # the verified 0.0.4 package, which has the same dependencies and peers.
     subprocess.run(["git", "checkout-index", "--all", f"--prefix={work}/"], cwd=ROOT, check=True)
     inputs = config_files(work)
     if inputs != config_files(ROOT):
         raise Unavailable("Stage or revert local graph input changes before comparison")
-    row["graphInput"] = identity(inputs)
-    (work / "node_modules").symlink_to(ROOT / "node_modules", target_is_directory=True)
+    run(
+        row,
+        work,
+        "yarn",
+        "install",
+        "--immutable",
+        "--mode=skip-build",
+        env=dict(os.environ, YARN_ENABLE_NETWORK="false"),
+    )
+    plugin = work / "node_modules" / BLOCKER["dependency"]
+    current = read(plugin / "package.json")
+    require(current["version"] == BLOCKER["candidate"], "Unexpected installed plugin")
+    if row["baseline"] == "historical":
+        # Verify the private copy we extract, never replace the caller's installation.
+        copy = work.parent / "control.tgz"
+        shutil.copyfile(archive, copy)
+        row["archiveSha256"] = sha(copy)
+        require(row["archiveSha256"] == BLOCKER["controlSha256"], "Unexpected historical archive")
+        with tarfile.open(copy, "r:gz") as package_tar:
+            package_tar.extractall(work.parent, filter="data")
+        plugin.rename(work.parent / "current")
+        (work.parent / "package").rename(plugin)
+    installed = read(plugin / "package.json")
+    row["plugin"] = installed["version"]
+    row["nx"] = read(work / "node_modules/nx/package.json")["version"]
+    require(
+        installed["name"] == BLOCKER["dependency"]
+        and row["nx"] == DEV["devDependencies"]["nx"]
+        and all(installed.get(k) == current.get(k) for k in ("dependencies", "peerDependencies")),
+        "Recheck the blocker control and installed graph",
+    )
     env = dict(
         os.environ,
         PATH=str(node.parent) + os.pathsep + os.environ["PATH"],
@@ -116,6 +151,7 @@ def blocker(row, work, node):
         NX_DAEMON="false",
         NX_ISOLATE_PLUGINS="false",
         NX_SKIP_NX_CACHE="true",
+        NX_WORKSPACE_DATA_DIRECTORY=str(work / ".nx/single"),
         CARGO_NET_OFFLINE="true",
     )
     cmd = (
@@ -126,18 +162,25 @@ def blocker(row, work, node):
         "governance-core-napi",
         "--json",
     )
-    row["singleBinding"] = False
-    graph = json.loads(run(row, work, *cmd, env=env))
-    require("wasm-prepare" in graph["targets"], "Single binding regression")
-    row["singleBinding"] = True
     config = read(work / "nx.json")
-    rust = next(p for p in config["plugins"] if p["plugin"] == BLOCKER["dependency"])
-    member = rust["options"]["members"][NAPI]
-    member["nodeApi"] = {k: member["wasm"][k] for k in ("packageJson", "semanticManifest")}
+    plugins = {p["plugin"]: p for p in config["plugins"] if isinstance(p, dict)}
+    options = plugins[BLOCKER["dependency"]]["options"]
+    # Both versions must exercise the same bindings. 0.0.4 predates #792.
+    options.pop("isolateDiscovery", None)
+    member = options["members"][NAPI]
+    row["graphInput"] = identity([inputs, config])
+    node_api = member.pop("nodeApi")
+    (work / "nx.json").write_text(json.dumps(config))
+    graph = json.loads(run(row, work, *cmd, env=env))
+    targets = graph["targets"]
+    row["singleBinding"] = "wasm-prepare" in targets and "node-prepare" not in targets
+    require(row["singleBinding"], "Single binding regression")
+    member["nodeApi"] = node_api
     (work / "nx.json").write_text(json.dumps(config))
     env["NX_WORKSPACE_DATA_DIRECTORY"] = str(work / ".nx/dual")
     targets = json.loads(run(row, work, *cmd, env=env))["targets"]
-    require({"wasm-prepare", "node-prepare"} <= targets.keys(), "Both bindings required")
+    row["dualBinding"] = {"wasm-prepare", "node-prepare"} <= targets.keys()
+    require(row["dualBinding"], "Both bindings required")
 
 
 def isolated_env(work):

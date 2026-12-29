@@ -196,7 +196,9 @@ test('Cargo membership agrees with the Nx graph and the Core package contract', 
       if (target.executor === '@anarchitects/nx-rust:cargo') assert.equal(target.cache, false);
       else assert.equal(action, 'build');
     }
-    assert.deepEqual(project.targets?.['cargo-build'].outputs, ['{projectRoot}/dist/native']);
+    const native = project.targets?.['cargo-build'];
+    assert.equal(native?.cache, true);
+    assert.deepEqual(native?.outputs, ['{projectRoot}/dist/native']);
   }
   assert.deepEqual(graph.nodes[rust].data.targets?.['test-cargo-candidate'].dependsOn, [
     'cargo-package',
@@ -205,9 +207,19 @@ test('Cargo membership agrees with the Nx graph and the Core package contract', 
     graph.dependencies[name].map((edge) => edge.target).filter((dep) => graph.nodes[dep]);
   assert.deepEqual(local(core), [napi]);
   assert.deepEqual(local(napi), [rust]);
-  const wasm = graph.nodes[napi].data.targets;
-  assert.equal(wasm?.['wasm-build'].executor, '@anarchitects/nx-rust:cargo');
-  assert.deepEqual(wasm?.['wasm-prepare'].dependsOn, ['wasm-build']);
+  const binding = graph.nodes[napi].data;
+  assert.ok(binding.metadata?.nxRust);
+  const { nodeApi, wasm } = binding.metadata.nxRust;
+  assert.equal(nodeApi.semantic.project, rust);
+  assert.equal(nodeApi.distribution.project, core);
+  assert.deepEqual(wasm.semantic, nodeApi.semantic);
+  assert.deepEqual(wasm.distribution, nodeApi.distribution);
+  const targets = binding.targets;
+  assert.deepEqual(targets?.['node-prepare'].dependsOn, ['cargo-build']);
+  assert.deepEqual(targets?.['wasm-prepare'].dependsOn, ['wasm-build']);
+  assert.equal(targets?.['wasm-build'].executor, '@anarchitects/nx-rust:cargo');
+  assert.equal(targets?.['wasm-build'].cache, false);
+  assert.deepEqual(targets?.['wasm-build'].outputs, ['{workspaceRoot}/dist/governance-core-wasm']);
   assert.deepEqual(local(rust), []);
   assert.deepEqual(local(cli).sort(), [rust, runtime]);
   assert.deepEqual(local(runtime), [rust]);

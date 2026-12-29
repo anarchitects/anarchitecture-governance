@@ -256,18 +256,57 @@ class Evidence(unittest.TestCase):
         self.assertEqual(rvb.compare(before, after | {"status": "inconclusive"}), "inconclusive")
 
     def test_synthetic_blocker_dispositions(self):
-        before = dict(status="failed", runtime="old", reason=rvb.BLOCKER["failure"], graphInput="abc")
-        candidate = dict(before, runtime="new")
-        self.assertEqual(rvb.compare(before, candidate, True), "still failing")
-        self.assertEqual(
-            rvb.compare(before, dict(candidate, status="passed"), True), "resolved in tested scope"
+        before = dict(
+            status="failed",
+            runtime="same",
+            nx="24",
+            reason=rvb.BLOCKER["failure"],
+            graphInput="abc",
+            plugin=rvb.BLOCKER["original"],
+            singleBinding=True,
         )
-        for delta in [{"reason": "other failure"}, {"graphInput": "changed"}, {"status": "inconclusive"}]:
-            self.assertEqual(rvb.compare(before, candidate | delta, True), "inconclusive")
-        self.assertEqual(rvb.compare(dict(before, status="passed"), candidate, True), "inconclusive")
-        self.assertEqual(
-            rvb.compare(before, dict(candidate, singleBinding=False), True), "regression detected"
-        )
+        candidate = dict(before, plugin=rvb.BLOCKER["candidate"])
+        compare = rvb.compare_blocker
+        self.assertEqual(compare(before, candidate), "still failing")
+        after = dict(candidate, status="passed", dualBinding=True)
+        self.assertEqual(compare(before, after), "resolved in tested scope")
+        for delta in [{"reason": "other failure"}, {"status": "inconclusive"}]:
+            self.assertEqual(compare(before, candidate | delta), "inconclusive")
+        for delta in [
+            {"graphInput": "changed"},
+            {"nx": "other"},
+            {"runtime": "other"},
+            {"plugin": before["plugin"]},
+            {"dualBinding": False},
+        ]:
+            self.assertEqual(compare(before, after | delta), "inconclusive")
+        for delta in [{"status": "passed"}, {"singleBinding": False}, {"reason": "other"}]:
+            self.assertEqual(compare(before | delta, after), "inconclusive")
+        for field in ("singleBinding", "dualBinding"):
+            self.assertEqual(compare(before, candidate | {field: False}), "regression detected")
+
+    def test_blocker_exit_requires_each_runtime_pair_to_resolve(self):
+        def probe(row, work, node, archive):
+            row.update(runtime=str(node), nx="24", graphInput="inputs", singleBinding=True)
+            if row["baseline"] == "historical":
+                row["plugin"] = rvb.BLOCKER["original"]
+                raise ValueError(rvb.BLOCKER["failure"])
+            row.update(plugin=rvb.BLOCKER["candidate"], dualBinding=True)
+            if fail_extra and not row["pinnedNode"]:
+                raise rvb.Unavailable("missing")
+
+        with (
+            patch.object(cli, "blocker", probe),
+            patch.object(
+                sys, "argv", ["rvb.py", "blocker", "--control-archive", "old.tgz", "--node", "extra"]
+            ),
+            contextlib.redirect_stdout(io.StringIO()),
+            contextlib.redirect_stderr(io.StringIO()),
+        ):
+            fail_extra = False
+            self.assertEqual(cli.main(), 0)
+            fail_extra = True
+            self.assertEqual(cli.main(), 1)
 
 
 if __name__ == "__main__":

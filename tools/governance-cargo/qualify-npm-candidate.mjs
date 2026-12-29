@@ -50,6 +50,19 @@ try {
   ]);
   writeFileSync(entry, `export * from '${name}';\n`);
   const require = createRequire(entry);
+  const addon = 'bindings/napi/dist/native/governance-core.node';
+  const installedAddon = join(root, addon);
+  assert.ok(
+    readFileSync(installedAddon).equals(readFileSync(join(source, addon))),
+    'Installed addon differs from the staged native build',
+  );
+  assert.equal(
+    execFileSync('otool', ['-D', installedAddon], { encoding: 'utf8' })
+      .trim()
+      .split('\n')
+      .at(-1),
+    '@rpath/governance-core.node',
+  );
   const manifest = require(name + '/package.json');
   assert.equal(manifest.name, name);
   assert.equal(manifest.version, version);
@@ -128,9 +141,7 @@ try {
   const installed = await import(pathToFileURL(entry));
   const verified = await verifyCoreSurface(root, manifest, installed);
   const js = await import(pathToFileURL(join(root, 'dist/index.js')));
-  const binding = require(
-    join(root, 'bindings/napi/dist/native/governance-core.node'),
-  );
+  const binding = require(installedAddon);
   await verifyGraphPolicy(js, installed, binding);
   await verifySignalsAndReports(js, installed, binding);
   await verifyCallbackBoundary(
@@ -147,11 +158,7 @@ try {
     .trim()
     .split('\n')
     .map((line) => JSON.parse(line));
-  for (const call of calls)
-    assert.equal(
-      call.filename,
-      join(root, 'bindings/napi/dist/native/governance-core.node'),
-    );
+  for (const call of calls) assert.equal(call.filename, installedAddon);
   assert.deepEqual(calls.map((call) => call.name).sort(), [
     'assessArchitecture',
     'assessEnvironment',
