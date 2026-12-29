@@ -506,15 +506,17 @@ test('daily RVB monitoring only reads metadata and retains the plan', () => {
   const workflow = parse(text);
   assert.deepEqual(workflow.on.schedule, [{ cron: '17 5 * * *' }]);
   assert.deepEqual(workflow.permissions, { contents: 'read' });
-  assert.deepEqual(Object.keys(workflow.jobs), ['watch']);
+  assert.deepEqual(Object.keys(workflow.jobs), ['watch', 'node']);
   const job = workflow.jobs.watch;
   assert.match(job.if, /github\.ref == 'refs\/heads\/main'/);
-  assert.equal(job.permissions, undefined);
+  assert.deepEqual(job.permissions, { contents: 'read', actions: 'read' });
   assert.equal(job.environment, undefined);
   assert.equal(job['runs-on'], 'ubuntu-24.04');
   assert.equal(job['timeout-minutes'], 2);
-  assert.equal(job.steps.length, 3);
-  const [checkout, plan, upload] = job.steps;
+  assert.equal(job.steps.length, 4);
+  const [checkout, plan, select, upload] = job.steps;
+  assert.equal(select.run, 'python3 tools/parity/rvb/pilot.py select');
+  assert.match(select.if, /github\.event_name == 'schedule'/);
   assert.match(checkout.uses, /^actions\/checkout@[a-f0-9]{40}$/);
   assert.equal(checkout.with['persist-credentials'], false);
   assert.equal(
@@ -525,10 +527,25 @@ test('daily RVB monitoring only reads metadata and retains the plan', () => {
   assert.equal(upload.if, 'always()');
   assert.equal(upload.with.path, 'reports/rvb/watch.json');
   assert.equal(upload.with['retention-days'], 7);
-  assert.doesNotMatch(text, /secrets\.|github\.token|workflow_call/);
+  assert.doesNotMatch(text, /secrets\.|workflow_call/);
+  const pilot = workflow.jobs.node;
+  assert.equal(pilot.needs, 'watch');
+  assert.equal(pilot.permissions, undefined);
+  assert.equal(pilot.environment, undefined);
+  assert.equal(pilot['runs-on'], 'ubuntu-24.04');
+  assert.equal(pilot['timeout-minutes'], 5);
+  assert.match(pilot.if, /github\.event_name == 'schedule' && github\.run_attempt == 1/);
+  assert.match(pilot.if, /needs\.watch\.outputs\.version != '' && vars\.RVB_NODE_PILOT != ''/);
+  assert.equal(pilot.steps.length, 3);
+  assert.deepEqual(pilot.steps[0], checkout);
+  assert.equal(pilot.steps[1].run, 'python3 tools/parity/rvb/pilot.py run');
+  assert.doesNotMatch(JSON.stringify(pilot), /github\.token|GH_TOKEN/);
+  assert.equal(pilot.steps[2].uses, upload.uses);
+  assert.equal(pilot.steps[2].with.path, 'reports/rvb/node.json');
+  assert.equal(pilot.steps[2].with['retention-days'], 7);
 });
 
-test('rolling proofs stay manual, read-only and separate from the operational checks', () => {
+test('general rolling proofs stay manual, read-only and separate from operational checks', () => {
   const { parse } = createRequire(require.resolve('nx/package.json'))('yaml');
   const workflow = parse(readFileSync('.github/workflows/rvb.yml', 'utf8'));
   assert.deepEqual(Object.keys(workflow.on), ['workflow_dispatch']);

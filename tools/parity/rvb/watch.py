@@ -92,7 +92,7 @@ def summary(result):
     lines = [
         "## RVB metadata only",
         "",
-        "No candidate ran. Review differences against the repository pins.",
+        "This plan records observations only. See the separate Node pilot job for any execution.",
         "",
         "| Feed | Pin | Observed | Status | Suggested checks |",
         "| --- | --- | --- | --- | --- |",

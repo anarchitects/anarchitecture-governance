@@ -121,7 +121,8 @@ with other toolchains, OS images or consumer runtimes. They carry no support cha
   A difference means a version differs from a pin, even if seen yesterday.
   An unavailable, malformed or older feed fails the watch as `inconclusive`
   and preserves the other observations. All suggested checks stay `not-run`.
-  The watch never installs packages, executes candidates or dispatches jobs.
+  The watch job only reads metadata. A separate job can run the
+  [Node pilot](#node-consumer-pilot) on eligible scheduled observations.
 - **On an event** check advisories promptly with Dependabot. Use `--event` for
   image, OS, SDK, libc, linker, ABI, runtime, EOL, security, registry, yank,
   protocol, schema or skew changes. Use `--scope` to narrow a known exposure.
@@ -157,21 +158,57 @@ mapping and required-evidence expectation. Published Core reconciles the actual
 claim. Synthetic failures exercise drift and advisory remediation. Missing and
 stale observations must remain unverified. No other proof depends on Core being installed.
 
-## Execution limits
+## Node consumer pilot
 
-The daily watch uses one read-only Ubuntu 24.04 job with a two-minute timeout
-and seven-day JSON retention. At 31 scheduled runs this caps scheduled work
-at 62 runner-minutes per month. Manual runs are additional. Only the three
-[public feeds](../tools/parity/rvb/watch.py) are queried for release metadata.
+The [daily workflow](../.github/workflows/rvb-watch.yml) can compare published
+npm packages on Linux x64 when the latest Node LTS changes. The first eligible
+release counts as a new observation. Manual watch runs only report metadata.
+The [general proof workflow](../.github/workflows/rvb.yml) stays manual.
 
-**Candidate checks remain manual.** An initial estimate for one standard Linux job is
-2–5 minutes for npm or graph checks and 5–15 minutes for compilation or hosts,
-with a 20-minute job limit. A pilot capped at five jobs per month would use
-at most 100 runner-minutes with seven-day JSON retention.
-Expected incremental runner fees are $0 on [standard public runners](https://docs.github.com/en/billing/concepts/product-billing/github-actions).
-Check artifact storage separately. Stop if runner availability or billing differs. Before automatic
-execution the owner must authorize the expiring scope under RVB-05, including
-proofs, versions, runner and isolation, acquisition/security and age checks,
-credentials, egress, synthetic data, cost, retention, reporting, executor and
-backup, review, stop and renewal conditions. No authority for upgrades, releases
-or blocker closure follows from a result.
+- **Trigger and budget.** From 30 December 2026 through 26 January 2027 UTC,
+  only the first scheduled attempt on Governance main is eligible. The watch
+  reads Actions job history to skip versions already tried, older releases and
+  skipped days. At most five distinct pairs run for up to five minutes each.
+  An incomplete history or unsuccessful pilot stops further selection.
+- **Inputs.** Compare Node 24.24.0 with the newest Node 26 LTS from 26.15.1.
+  Wait one full day after the end of the release date. Check Linux x64
+  archives against Node's official SHA-256 list and the reviewed license
+  texts. The initial pair also has fixed archive digests. A change to the
+  reviewed Node Security Working Group advisory index requires reassessment.
+- **Packages.** Verify npm publication age of at least 24 hours, licenses,
+  deprecation, integrity and the public npm advisory response. Install once
+  with lifecycle scripts disabled. The exact reviewed closure is Core 0.4.7,
+  CLI 0.6.6 and yaml 2.9.1. Reject other versions or integrity values.
+- **Isolation.** The standard Ubuntu 24.04 x64 runner acquires public inputs
+  from Node.js, npm, GitHub and Docker Hub. The GitHub history token is only
+  provided to the watch selector. Each runtime gets a fresh non-root, offline,
+  read-only Ubuntu container pinned by digest. It sees the same installation,
+  synthetic fixtures and existing architecture assertions. The default and
+  forced WASM paths and CLI version must pass. A failed control prevents
+  candidate execution. This measures Linux WASM compatibility only.
+- **Review.** GitHub Actions executes. Johan reviews and can take over
+  manually. Read `rvb-node-1/node.json` in the same run as the watch. Keep
+  accepted evidence with the original run before the seven-day artifact
+  expires. A pass never adopts a runtime or changes public support.
+
+### Activation and stop
+
+Under [Meta #72](https://github.com/anarchitects/anarchitecture-meta/issues/72),
+the owner authorizes a particular scope. Compute its SHA-256 on the reviewed
+checkout with `python3 tools/parity/rvb/pilot.py scope`. The repository variable
+`RVB_NODE_PILOT` must match that digest. The [pilot](../tools/parity/rvb/pilot.py)
+binds the workflow, Python code, npm manifests, Node pin, harness and fixtures.
+A missing or mismatched value leaves only the metadata watch active.
+The job rechecks the approved inputs and expiry before each runtime.
+
+To revoke, remove the variable **and cancel queued and active watch runs**.
+GitHub can retain variable values for runs already queued. Stop on security,
+integrity, authorization, cost or isolation changes. Review failed runs before
+resuming. There is no automatic retry or renewal.
+
+The daily watch has a two-minute timeout, at most 62 scheduled minutes per
+31-day month. The pilot adds at most 25 runner-minutes across its entire window.
+Manual runs are separate. The paid spending limit is $0. Use only
+[standard public runners](https://docs.github.com/en/billing/concepts/product-billing/github-actions)
+and existing storage. Keep JSON artifacts for seven days. Stop if billing or
+runner availability changes.

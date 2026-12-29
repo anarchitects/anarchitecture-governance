@@ -17,6 +17,11 @@ jobs:
     if: github.repository == 'anarchitects/anarchitecture-governance' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 2
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      version: ${{ steps.select.outputs.version }}
     env:
       RVB_RUNNER: ubuntu-24.04
     steps:
@@ -25,10 +30,40 @@ jobs:
           persist-credentials: false
       - name: Compare release metadata with repository pins
         run: python3 tools/parity/rvb/rvb.py plan --event daily --watch --output reports/rvb/watch.json
+      - id: select
+        if: github.event_name == 'schedule' && github.run_attempt == 1 && vars.RVB_NODE_PILOT != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RVB_NODE_PILOT: ${{ vars.RVB_NODE_PILOT }}
+        run: python3 tools/parity/rvb/pilot.py select
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: rvb-watch-${{ github.run_attempt }}
           path: reports/rvb/watch.json
+          retention-days: 7
+          if-no-files-found: error
+
+  node:
+    name: Node pilot ${{ needs.watch.outputs.version }}
+    needs: watch
+    if: github.event_name == 'schedule' && github.run_attempt == 1 && needs.watch.outputs.version != '' && vars.RVB_NODE_PILOT != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Verify the same installed npm packages offline on both runtimes
+        env:
+          RVB_RUNNER: ubuntu-24.04
+          RVB_NODE_PILOT: ${{ vars.RVB_NODE_PILOT }}
+          CANDIDATE: ${{ needs.watch.outputs.version }}
+        run: python3 tools/parity/rvb/pilot.py run
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: rvb-node-${{ github.run_attempt }}
+          path: reports/rvb/node.json
           retention-days: 7
           if-no-files-found: error
