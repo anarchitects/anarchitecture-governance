@@ -12,7 +12,9 @@ import tomllib
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--registry", action="store_true")
-parser.add_argument("--runtime", type=Path, metavar="ARCHIVE")
+archives = parser.add_mutually_exclusive_group()
+archives.add_argument("--runtime", type=Path, metavar="ARCHIVE")
+archives.add_argument("--core", type=Path, metavar="ARCHIVE")
 args = parser.parse_args()
 registry = args.registry
 ROOT = Path(__file__).resolve().parents[2]
@@ -24,7 +26,7 @@ VERSION = PACKAGE["version"]
 DIRECTORY = f"{NAME}-{VERSION}"
 with tempfile.TemporaryDirectory(prefix="governance-consumer-") as directory:
     consumer = Path(directory)
-    package = args.runtime or RUST / "dist/package" / f"{DIRECTORY}.crate"
+    package = args.runtime or args.core or RUST / "dist/package" / f"{DIRECTORY}.crate"
     with tarfile.open(package) as archive:
         if args.runtime and os.environ.get("GITHUB_SHA"):
             vcs = json.load(archive.extractfile(f"{DIRECTORY}/.cargo_vcs_info.json"))
