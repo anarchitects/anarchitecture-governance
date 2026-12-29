@@ -24,6 +24,8 @@ BLOCKER = {
     "issue": "anarchitects/anarchitecture-plugins#791",
     "dependency": "@anarchitects/nx-rust",
     "original": "0.0.4",
+    "controlSha256": "b2d1588444d315e43dacc9dc802e05b4b2e7ea21705f80099e146ba6a2f41e9f",
+    "candidate": DEV["devDependencies"]["@anarchitects/nx-rust"],
     "capability": "Node-API and WASM targets on the same Cargo member",
     "failure": "use separate members for wasm and nodeApi.",
 }
@@ -154,8 +156,7 @@ def matrix():
         },
         "blocker": {
             **BLOCKER,
-            "control": PIN,
-            "candidate": "explicit Node executable",
+            "node": PIN,
             "proof": "nx show project governance-core-napi --json",
         },
     }
@@ -352,12 +353,32 @@ def measure(doc, proof, kind, action, **inputs):
     return row
 
 
-def compare(control, candidate, blocker=False):
-    if not candidate or control["status"] != ("failed" if blocker else "passed"):
+def compare_blocker(control, candidate):
+    if (
+        not candidate
+        or control["status"] != "failed"
+        or BLOCKER["failure"] not in control.get("reason", "")
+        or not control.get("singleBinding")
+        or control.get("plugin") != BLOCKER["original"]
+        or candidate.get("plugin") != BLOCKER["candidate"]
+        or control["plugin"] == candidate["plugin"]
+        or any(
+            not control.get(k) or control[k] != candidate.get(k) for k in ("graphInput", "runtime", "nx")
+        )
+    ):
         return "inconclusive"
-    if blocker and BLOCKER["failure"] not in control.get("reason", ""):
-        return "inconclusive"
-    if blocker and control.get("graphInput") != candidate.get("graphInput"):
+    if candidate["status"] == "failed":
+        if candidate.get("singleBinding") is False or candidate.get("dualBinding") is False:
+            return "regression detected"
+        if candidate.get("singleBinding") and BLOCKER["failure"] in candidate.get("reason", ""):
+            return "still failing"
+    if candidate["status"] == "passed" and candidate.get("singleBinding") and candidate.get("dualBinding"):
+        return "resolved in tested scope"
+    return "inconclusive"
+
+
+def compare(control, candidate):
+    if not candidate or control["status"] != "passed":
         return "inconclusive"
     if (
         not control.get("runtime")
@@ -365,16 +386,10 @@ def compare(control, candidate, blocker=False):
         or control["runtime"] == candidate["runtime"]
     ):
         return "inconclusive"
-    if blocker and candidate.get("singleBinding") is False:
-        return "regression detected"
     if candidate["status"] == "passed":
         if candidate.get("tests") != control.get("tests") or candidate.get("assertions") != control.get(
             "assertions"
         ):
             return "regression detected"
-        return "resolved in tested scope" if blocker else "passed"
-    if candidate["status"] != "failed":
-        return "inconclusive"
-    if blocker:
-        return "still failing" if BLOCKER["failure"] in candidate.get("reason", "") else "inconclusive"
-    return "regression detected"
+        return "passed"
+    return "regression detected" if candidate["status"] == "failed" else "inconclusive"

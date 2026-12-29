@@ -37,8 +37,14 @@
       "plugin": "@anarchitects/nx-rust",
       "include": ["packages/governance/**/Cargo.toml"],
       "options": {
+        "isolateDiscovery": true,
         "members": {
           "packages/governance/core/bindings/napi/Cargo.toml": {
+            "nodeApi": {
+              "packageJson": "packages/governance/core/package.json",
+              "semanticManifest": "packages/governance/core/rust/Cargo.toml",
+              "tasks": { "producer": "cargo-build", "build": false, "test": false }
+            },
             "wasm": {
               "packageJson": "packages/governance/core/package.json",
               "semanticManifest": "packages/governance/core/rust/Cargo.toml",

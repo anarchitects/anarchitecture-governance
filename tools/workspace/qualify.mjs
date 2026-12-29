@@ -78,16 +78,27 @@ try {
     );
   }
   const graph = join(scratch, 'tasks.json');
-  run('nx', 'run', core + ':test-portable-candidate', '--graph=' + graph);
+  // Graph construction must not try to use a task-only compiler wrapper.
+  execFileSync('yarn', ['nx', 'run', core + ':test-portable-candidate', '--graph=' + graph], {
+    env: {
+      ...env,
+      NX_WORKSPACE_DATA_DIRECTORY: join(scratch, 'graph'),
+      RUSTC_WRAPPER: join(scratch, 'missing-wrapper'),
+    },
+    stdio: 'inherit',
+  });
   const { dependencies } = JSON.parse(read(graph)).tasks;
   const needs = (id) => dependencies[id].map((edge) => edge.id).sort();
   assert.deepEqual(needs(core + ':test-portable-candidate'), [core + ':pack-portable-candidate']);
   assert.deepEqual(needs(core + ':pack-portable-candidate'), [
-    napi + ':cargo-build',
+    napi + ':node-prepare',
     napi + ':wasm-prepare',
     core + ':build',
   ]);
+  assert.deepEqual(needs(napi + ':node-prepare'), [napi + ':cargo-build']);
   assert.deepEqual(needs(napi + ':cargo-build'), [rust + ':cargo-build']);
+  assert.deepEqual(needs(napi + ':wasm-prepare'), [napi + ':wasm-build']);
+  assert.deepEqual(needs(napi + ':wasm-build'), [rust + ':cargo-build-release']);
   run(
     'nx',
     'run-many',

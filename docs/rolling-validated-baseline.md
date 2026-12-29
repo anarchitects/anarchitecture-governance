@@ -65,7 +65,8 @@ python3 "$rvb" wheel --bundle "$out/hosts" --python "$PY39" --python "$PY315" --
 ```sh
 cargo fetch --locked
 python3 "$rvb" compiler --candidate-bin "$RUST_CANDIDATE_BIN" --output "$out/compiler.json"
-python3 "$rvb" blocker --node "$NODE26" --output "$out/blocker.json"
+curl -fsS https://registry.npmjs.org/@anarchitects/nx-rust/-/nx-rust-0.0.4.tgz -o "$out/control.tgz"
+python3 "$rvb" blocker --control-archive "$out/control.tgz" --node "$NODE26" --output "$out/blocker.json"
 ```
 
 `compiler` runs the same frozen Core, CLI and dbt tests with the pinned Rust/Cargo
@@ -74,17 +75,23 @@ names and counts. Each side uses a fresh target directory with incremental build
 and wrappers disabled. No candidate becomes the default.
 
 [Plugins #791](https://github.com/anarchitects/anarchitecture-plugins/issues/791)
-tracks combined Node-API and WASM inference on one Cargo member. `blocker` copies
-the Git index into disposable directories using the immutable workspace install.
-Each Node runtime must first discover the real WASM target. The unchanged
-regression then registers both bindings and requests the same Nx graph.
-The published nx-rust 0.0.4 rejects this with `use separate members for wasm and nodeApi.`
-A reproduced failure deliberately exits nonzero. Keep the explicit native producer.
-The candidate here is Node 26. No newer plugin was available at the initial check.
-When one appears, review its integrity and dependency closure before extending the
-candidate install in isolation. Keep the old control and both assertions.
-A different error, missing control or timeout is inconclusive. A pass requires
-technical review before any change to the workaround or upstream issue.
+originally reproduced on pinned Node and Node 26 with nx-rust 0.0.4. Keep that
+failure as the control. Use Python with `tarfile` data filters (3.11.4+), a
+populated Yarn cache and a Git index matching the workspace graph inputs.
+`blocker` runs on pinned Node and repeats the pair for each optional `--node`.
+
+Each side gets a fresh copy of the index and an immutable offline install.
+Only the control substitutes the SHA-256-verified 0.0.4 archive. Both versions
+must have matching dependencies and peers. Both omit the newer `isolateDiscovery`
+option, first discover WASM alone and then request both bindings on the same
+member. The historical row must fail with `use separate members for wasm and nodeApi.`
+The candidate must expose `node-prepare` and `wasm-prepare`. The command succeeds
+only when every pair resolves on matching runtime, Nx and graph inputs.
+
+On 29 December 2026, both Node 24.24.0 and 26.15.1 reproduced the 0.0.4
+failure and passed with 0.0.5 on macOS ARM64 and Nx 24.2.1. This result covers
+graph discovery. See [Core parity](core-parity.md#nx-rust-005-integration) for
+installed behavior and the remaining native cache requirement.
 
 ## Interpret the matrix
 
@@ -200,6 +207,8 @@ checkout with `python3 tools/parity/rvb/pilot.py scope`. The repository variable
 binds the workflow, Python code, npm manifests, Node pin, harness and fixtures.
 A missing or mismatched value leaves only the metadata watch active.
 The job rechecks the approved inputs and expiry before each runtime.
+The 0.0.5 integration changes the bound Core manifest and proof code. A digest
+from before this change cannot activate the pilot on the new revision.
 
 To revoke, remove the variable **and cancel queued and active watch runs**.
 GitHub can retain variable values for runs already queued. Stop on security,
