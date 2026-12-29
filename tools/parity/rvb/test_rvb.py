@@ -8,10 +8,12 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from datetime import datetime, timezone
 from pathlib import Path
 from unittest.mock import patch
 
 import baseline as rvb
+import pilot
 import proofs
 import rvb as cli
 import watch
@@ -110,6 +112,104 @@ class DailyWatch(unittest.TestCase):
         self.node = []
         self.rust = '[pkg.rust]\nversion = "1.1.0"'
         self.assertTrue(all(r["status"] == "inconclusive" for r in self.observe()["observations"]))
+
+
+class Pilot(unittest.TestCase):
+    def setUp(self):
+        self.instant = datetime(2027, 1, 2, tzinfo=timezone.utc)
+        self.env = dict(
+            GITHUB_REPOSITORY=pilot.REPO,
+            GITHUB_REF="refs/heads/main",
+            GITHUB_EVENT_NAME="schedule",
+            GITHUB_RUN_ATTEMPT="1",
+            RVB_NODE_PILOT=pilot.scope(),
+        )
+        self.node = dict(event="node-lts", upstream=[rvb.PIN, "26.15.1"], status="different")
+        self.plan = dict(watch=dict(status="observed", observations=[self.node]))
+
+    def test_only_approved_scheduled_main_during_pilot(self):
+        self.assertTrue(pilot.authorized(self.env, self.instant))
+        for key in self.env:
+            self.assertFalse(pilot.authorized(self.env | {key: "changed"}, self.instant))
+        for day in ("2026-12-29", "2027-01-27"):
+            self.assertFalse(pilot.authorized(self.env, datetime.fromisoformat(day)))
+        with patch.object(pilot, "scope", return_value="changed"):
+            self.assertFalse(pilot.authorized(self.env, self.instant))
+
+    def test_first_observation_then_only_new_lts_with_budget(self):
+        self.assertEqual(pilot.choose(self.plan, []), "26.15.1")
+        self.assertIsNone(pilot.choose(self.plan, ["26.15.1"]))
+        self.assertIsNone(pilot.choose(self.plan, ["26.15.2"]))
+        self.node["upstream"][-1] = "26.16.0"
+        self.assertEqual(pilot.choose(self.plan, ["26.15.1"]), "26.16.0")
+        self.assertIsNone(pilot.choose(self.plan, [f"26.15.{n}" for n in range(1, 6)]))
+        for v in ("26.15.0", "27.0.0"):
+            self.node["upstream"][-1] = v
+            self.assertIsNone(pilot.choose(self.plan, []))
+        self.node["upstream"][-1] = "26.15.2"
+        self.plan["watch"]["status"] = "inconclusive"
+        self.assertIsNone(pilot.choose(self.plan, []))
+
+    def test_age_and_newer_release_stop_stale_choice(self):
+        entry = dict(version="v26.15.1", lts="Lithium", date="2027-01-01")
+        with patch.object(pilot, "fetch", return_value=json.dumps([entry])):
+            self.assertFalse(pilot.released("26.15.1", self.instant))
+            with self.assertRaises(ValueError):
+                pilot.released("26.15.2", self.instant)
+        with patch.object(pilot, "fetch", return_value=json.dumps([entry | {"date": "2026-12-31"}])):
+            self.assertTrue(pilot.released("26.15.1", self.instant))
+
+    def test_run_history_deduplication_and_failure_stop(self):
+        runs = dict(total_count=2, workflow_runs=[dict(id=2), dict(id=1, status="completed")])
+        job = dict(name="Node pilot 26.15.1", conclusion="success")
+        jobs = dict(total_count=2, jobs=[job, dict(name="Node pilot ", conclusion="skipped")])
+        with patch.dict(os.environ, GITHUB_RUN_ID="2"):
+            with patch.object(pilot, "api", side_effect=[runs, jobs]):
+                self.assertEqual(pilot.attempts(), ["26.15.1"])
+            job["conclusion"] = "failure"
+            with patch.object(pilot, "api", side_effect=[runs, jobs]), self.assertRaises(ValueError):
+                pilot.attempts()
+            with (
+                patch.object(pilot, "api", return_value=runs | {"total_count": 3}),
+                self.assertRaises(ValueError),
+            ):
+                pilot.attempts()
+
+    def test_failed_control_and_revocation_prevent_candidate(self):
+        def stage(row, *_):
+            row.update(runtimes={rvb.PIN: "control", "26.15.1": "candidate"}, lock="one")
+
+        for control, authority in [(ValueError("test"), [True]), (None, [True, False]), (None, [True, True])]:
+            doc = {"results": []}
+            with (
+                patch.object(pilot, "stage", side_effect=stage),
+                patch.object(pilot, "authorized", side_effect=authority),
+                patch.object(pilot, "sandbox", side_effect=control) as run,
+                contextlib.redirect_stderr(io.StringIO()),
+            ):
+                pilot.execute(doc, Path("."), "26.15.1")
+            if authority == [True, True]:
+                self.assertEqual(doc["comparison"], "passed")
+                self.assertEqual(run.call_count, 2)
+            else:
+                self.assertEqual(doc["results"][-1]["status"], "not-run")
+                self.assertEqual(doc["comparison"], "inconclusive")
+                self.assertEqual(run.call_count, 1)
+
+    def test_unreviewed_closure_and_changed_checksums_stop_acquisition(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with patch.object(pilot, "npm_install"), self.assertRaisesRegex(ValueError, "closure"):
+                pilot.installation({"artifacts": {}}, Path(tmp))
+            with (
+                patch.object(pilot, "fetch", return_value="changed  node-v26.15.1-linux-x64.tar.xz"),
+                self.assertRaisesRegex(ValueError, "checksum"),
+            ):
+                pilot.runtime(Path(tmp), "26.15.1")
+            with (
+                patch.object(pilot, "fetch", return_value="changed"),
+                self.assertRaisesRegex(ValueError, "advisories"),
+            ):
+                pilot.audit()
 
 
 class Evidence(unittest.TestCase):
