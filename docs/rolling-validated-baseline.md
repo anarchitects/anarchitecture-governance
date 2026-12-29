@@ -82,16 +82,18 @@ populated Yarn cache and a Git index matching the workspace graph inputs.
 
 Each side gets a fresh copy of the index and an immutable offline install.
 Only the control substitutes the SHA-256-verified 0.0.4 archive. Both versions
-must have matching dependencies and peers. Both omit the newer `isolateDiscovery`
-option, first discover WASM alone and then request both bindings on the same
-member. The historical row must fail with `use separate members for wasm and nodeApi.`
+must have matching dependencies and peers. The paired probe invokes the published plugin directly. It omits
+`isolateDiscovery`, `stageBuilds` and native `localCache` on both sides because
+0.0.4 predates them. Each side discovers WASM alone, then requests both bindings
+on the same member. The historical row must fail with `use separate members for wasm and nodeApi.`
 The candidate must expose `node-prepare` and `wasm-prepare`. The command succeeds
 only when every pair resolves on matching runtime, Nx and graph inputs.
 
 On 29 December 2026, both Node 24.24.0 and 26.15.1 reproduced the 0.0.4
-failure and passed with 0.0.5 on macOS ARM64 and Nx 24.2.1. This result covers
-graph discovery. See [Core parity](core-parity.md#nx-rust-005-integration) for
-installed behavior and the remaining native cache requirement.
+failure and passed with 0.0.5 on macOS ARM64 and Nx 24.2.1. A separate 0.0.6
+comparison reproduced the same historical failure and passed on both Node
+versions. This covers graph discovery. See [Core parity](core-parity.md#nx-rust-006-integration)
+for the full workspace configuration, restoration and installed behavior.
 
 ## Interpret the matrix
 
@@ -207,8 +209,9 @@ checkout with `python3 tools/parity/rvb/pilot.py scope`. The repository variable
 binds the workflow, Python code, npm manifests, Node pin, harness and fixtures.
 A missing or mismatched value leaves only the metadata watch active.
 The job rechecks the approved inputs and expiry before each runtime.
-The 0.0.5 integration changes the bound Core manifest and proof code. A digest
-from before this change cannot activate the pilot on the new revision.
+The 0.0.5 integration changed the bound Core manifest and proof code. The
+0.0.6 comparison also changes proof code. Earlier digests cannot activate the
+pilot on this revision.
 
 To revoke, remove the variable **and cancel queued and active watch runs**.
 GitHub can retain variable values for runs already queued. Stop on security,

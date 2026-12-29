@@ -51,8 +51,10 @@ Distribution stays off for this small graph pending measured benefit.
 
 Nx may cache deterministic compilation, typechecking, lint and tests with
 declared inputs. Graph and commit checks, live packaging and isolated qualification
-run fresh. Keep inferred Cargo tasks uncached. Revisit with Johan when the plugin
-can safely restore outputs for external dependencies and build scripts.
+run fresh. Among inferred Cargo tasks, only the two [reviewed Core compile
+steps](docs/core-parity.md#nx-rust-006-integration) may use the trusted local
+cache on macOS ARM64. Recheck the locked dependencies, features, build scripts
+and procedural macros before changing either review digest.
 
 ## Public package documentation
 

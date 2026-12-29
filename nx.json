@@ -28,22 +28,33 @@
       "{workspaceRoot}/Cargo.lock",
       "{workspaceRoot}/rust-toolchain.toml",
       "{workspaceRoot}/tools/governance-cargo/run.py",
+      "{workspaceRoot}/tools/governance-cargo/nx-rust.cjs",
       "{workspaceRoot}/packages/governance/core/rust/Cargo.toml",
       "{workspaceRoot}/packages/governance/core/bindings/napi/Cargo.toml"
     ]
   },
   "plugins": [
     {
-      "plugin": "@anarchitects/nx-rust",
+      "plugin": "./tools/governance-cargo/nx-rust.cjs",
       "include": ["packages/governance/**/Cargo.toml"],
       "options": {
         "isolateDiscovery": true,
         "members": {
           "packages/governance/core/bindings/napi/Cargo.toml": {
+            "targetNames": { "build": false },
             "nodeApi": {
               "packageJson": "packages/governance/core/package.json",
               "semanticManifest": "packages/governance/core/rust/Cargo.toml",
-              "tasks": { "producer": "cargo-build", "build": false, "test": false }
+              "tasks": { "build": "cargo-build", "test": false },
+              "native": {
+                "profile": "release",
+                "noDefaultFeatures": true,
+                "outputPath": "packages/governance/core/bindings/napi/dist/native",
+                "addon": "governance-core.node",
+                "localCache": {
+                  "reviewedRegistry": "a959fa910878e39a432324efcd63efc4740d45e8c5ba42ae08fa2e83b74e0804"
+                }
+              }
             },
             "wasm": {
               "packageJson": "packages/governance/core/package.json",
@@ -56,7 +67,17 @@
             "targetNames": { "test": "cargo-test-modeling", "lint": "cargo-lint-modeling" }
           },
           "packages/governance/core/rust/Cargo.toml": {
-            "targetNames": { "build": "cargo-build-dev" }
+            "targetNames": { "build": "cargo-build-dev", "buildRelease": "cargo-build" },
+            "stageBuilds": {
+              "release": {
+                "noDefaultFeatures": true,
+                "outputPath": "packages/governance/core/rust/dist/native",
+                "artifacts": [{ "kind": "rlib", "name": "anarchitects_governance_core" }],
+                "localCache": {
+                  "reviewedRegistry": "64e461f5170dea1d6bd364b7a1862f61aac03117bc4a3d05e5c65a249d9c7ec5"
+                }
+              }
+            }
           }
         }
       }

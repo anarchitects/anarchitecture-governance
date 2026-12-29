@@ -91,6 +91,8 @@ def node_info(row, node, work):
 def config_files(work):
     files = (
         "nx.json",
+        "tools/governance-cargo/nx-rust.cjs",
+        "packages/governance/core/rust/project.json",
         "package.json",
         "yarn.lock",
         "Cargo.toml",
@@ -163,11 +165,14 @@ def blocker(row, work, node, archive):
         "--json",
     )
     config = read(work / "nx.json")
-    plugins = {p["plugin"]: p for p in config["plugins"] if isinstance(p, dict)}
-    options = plugins[BLOCKER["dependency"]]["options"]
-    # Both versions must exercise the same bindings. 0.0.4 predates #792.
+    # Exercise #791 directly on both versions with the same 0.0.4 option set.
+    rust = config["plugins"][0]
+    rust["plugin"] = BLOCKER["dependency"]
+    options = rust["options"]
     options.pop("isolateDiscovery", None)
     member = options["members"][NAPI]
+    options["members"][member["wasm"]["semanticManifest"]].pop("stageBuilds")
+    member["nodeApi"]["native"].pop("localCache")
     row["graphInput"] = identity([inputs, config])
     node_api = member.pop("nodeApi")
     (work / "nx.json").write_text(json.dumps(config))

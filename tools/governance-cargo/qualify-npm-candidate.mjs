@@ -7,6 +7,7 @@ import {
   readFileSync,
   realpathSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -52,6 +53,7 @@ try {
   const require = createRequire(entry);
   const addon = 'bindings/napi/dist/native/governance-core.node';
   const installedAddon = join(root, addon);
+  assert.equal(statSync(installedAddon).mode & 0o111, 0);
   assert.ok(
     readFileSync(installedAddon).equals(readFileSync(join(source, addon))),
     'Installed addon differs from the staged native build',

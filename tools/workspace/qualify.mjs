@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { homedir, tmpdir } from 'node:os';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const pkg = 'packages/governance/core';
@@ -24,10 +24,7 @@ const env = Object.fromEntries(
   ),
 );
 Object.assign(env, {
-  CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUSTFLAGS:
-    '--remap-path-prefix=' +
-    (env.CARGO_HOME || join(homedir(), '.cargo')) +
-    '=/cargo-work/cargo-home',
+  NX_DISABLE_REMOTE_CACHE: 'true',
   NX_DAEMON: 'false',
   NX_NO_CLOUD: 'true',
   NX_ANALYTICS: 'false',
@@ -50,8 +47,6 @@ try {
   const lock = read('Cargo.lock');
   run('nx', 'sync:check');
   run('nx', 'run', 'workspace-checks:test', '--output-style=static');
-  // The committed Core manifests retain their own native producers. Inferred
-  // compilation must never substitute for their staged release artifacts.
   for (const [file, expected] of [
     [pkg + '/rust/src/lib.rs', rustConsumers],
     ['packages/governance/cli-js/src/index.ts', [host]],
@@ -65,6 +60,7 @@ try {
     [pkg + '/tests/conformance/v1/cases.json', rustConsumers],
     ['tools/governance-cargo/portable-entry.mjs', [host, core]],
     ['tools/governance-cargo/run.py', rustConsumers],
+    ['tools/governance-cargo/nx-rust.cjs', rustConsumers],
     ['Cargo.lock', rustConsumers],
     ['Cargo.toml', rustConsumers],
     ['rust-toolchain.toml', rustConsumers],
@@ -96,9 +92,14 @@ try {
     core + ':build',
   ]);
   assert.deepEqual(needs(napi + ':node-prepare'), [napi + ':cargo-build']);
-  assert.deepEqual(needs(napi + ':cargo-build'), [rust + ':cargo-build']);
+  for (const project of [rust, napi]) {
+    const build = project + ':cargo-build';
+    assert.deepEqual(needs(build), [build + '-compile']);
+    assert.deepEqual(needs(build + '-compile'), [build + '-check']);
+    assert.deepEqual(needs(build + '-check'), project === rust ? [] : [rust + ':cargo-build']);
+  }
   assert.deepEqual(needs(napi + ':wasm-prepare'), [napi + ':wasm-build']);
-  assert.deepEqual(needs(napi + ':wasm-build'), [rust + ':cargo-build-release']);
+  assert.deepEqual(needs(napi + ':wasm-build'), [rust + ':cargo-build']);
   run(
     'nx',
     'run-many',

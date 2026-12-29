@@ -26,7 +26,7 @@ test('workspace verification cannot succeed with missing tasks or split Nx runti
     assert.ok(targets?.[name], name);
   assert.equal(targets?.lint.executor, '@nx/oxlint:lint');
   const plugins = config.plugins.map((entry: { plugin: string }) => entry.plugin);
-  assert.equal(plugins[0], '@anarchitects/nx-rust');
+  assert.equal(plugins[0], './tools/governance-cargo/nx-rust.cjs');
   assert.equal(new Set(plugins).size, plugins.length);
   for (const name of [
     '@nx/devkit',
@@ -190,15 +190,34 @@ test('Cargo membership agrees with the Nx graph and the Core package contract', 
   ]) {
     const project = graph.nodes[name].data;
     assert.equal(project.root, root + '/' + path);
-    for (const action of ['build', 'build-release', 'check', 'lint', 'format', 'test']) {
+    for (const action of ['check', 'lint', 'format', 'test']) {
       const target = project.targets?.['cargo-' + action];
-      assert.ok(target, name + ' cargo-' + action);
-      if (target.executor === '@anarchitects/nx-rust:cargo') assert.equal(target.cache, false);
-      else assert.equal(action, 'build');
+      assert.equal(target?.executor, '@anarchitects/nx-rust:cargo');
+      assert.equal(target?.cache, false);
     }
-    const native = project.targets?.['cargo-build'];
-    assert.equal(native?.cache, true);
-    assert.deepEqual(native?.outputs, ['{projectRoot}/dist/native']);
+    const build = project.targets?.['cargo-build'];
+    const compile = project.targets?.['cargo-build-compile'];
+    const check = project.targets?.['cargo-build-check'];
+    const output = '{workspaceRoot}/' + project.root + '/dist/native';
+    assert.equal(build?.cache, false);
+    assert.deepEqual(build?.outputs, [output]);
+    assert.deepEqual((compile ?? build)?.options, { features: [], noDefaultFeatures: true });
+    if (compile) {
+      assert.equal(process.platform, 'darwin');
+      assert.equal(process.arch, 'arm64');
+      assert.equal(build?.executor, '@anarchitects/nx-rust:stage');
+      assert.equal(check?.cache, false);
+      assert.deepEqual(check?.outputs, [output + '-inputs']);
+      assert.equal(compile.executor, '@anarchitects/nx-rust:cargo');
+      assert.equal(compile.cache, true);
+      assert.deepEqual(compile.outputs, [output + '-compiled']);
+    } else {
+      assert.equal(check, undefined);
+      assert.equal(build?.executor, '@anarchitects/nx-rust:cargo');
+      if (name === napi && process.platform === 'darwin' && process.arch === 'arm64') {
+        assert.equal(build?.defaultConfiguration, 'fresh');
+      }
+    }
   }
   assert.deepEqual(graph.nodes[rust].data.targets?.['test-cargo-candidate'].dependsOn, [
     'cargo-package',
