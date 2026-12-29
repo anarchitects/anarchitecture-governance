@@ -15,7 +15,7 @@
     },
     "test": {
       "command": "node --test dist/workspace-checks/workspace.test.js tools/release/registry.test.mjs tools/release/review.test.mjs tools/release/controls.test.mjs tools/release/controller.test.mjs",
-      "dependsOn": ["build", "typecheck", "lint", "lint-release"],
+      "dependsOn": ["build", "typecheck", "lint", "lint-release", "test-rvb"],
       "cache": false
     },
     "format": {
@@ -73,6 +73,10 @@
     },
     "test-invalidation": {
       "command": "python3 tools/parity/invalidation.py",
+      "cache": false
+    },
+    "test-rvb": {
+      "command": "python3 tools/parity/rvb/test_rvb.py",
       "cache": false
     },
     "verify-release-approvals": {

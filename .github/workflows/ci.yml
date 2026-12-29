@@ -31,6 +31,19 @@ jobs:
           enable-cache: false
       - run: rustup toolchain install 1.100.1 --profile minimal --component clippy --component rustfmt
       - run: yarn install --immutable
+      - name: Record the resolved operational runner
+        run: |
+          echo "ubuntu-latest resolved to $ImageOS $ImageVersion ($RUNNER_ARCH)"
+          cat /etc/os-release
+          uname -srmo
+          ldd --version | head -1
+          ld --version | head -1
+          cc --version | head -1
+          rustc -vV
+          cargo -V
+          node -p 'JSON.stringify(process.versions)'
+          yarn --version
+          uv --version
       - if: hashFiles('packages/governance/core/rust/Cargo.toml') != ''
         run: cargo fetch --locked
       - run: yarn nx sync:check

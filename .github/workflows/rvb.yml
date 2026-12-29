@@ -1,0 +1,103 @@
+name: Rolling compatibility
+run-name: RVB / ${{ inputs.proof }} / ${{ github.sha }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      proof:
+        description: One reviewed proof on the current main revision
+        required: true
+        type: choice
+        options: [node, crates, hosts, compiler, blocker]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rvb-${{ inputs.proof }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    if: github.repository == 'anarchitects/anarchitecture-governance' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      RVB_RUNNER: ubuntu-24.04
+      RVB: tools/parity/rvb/rvb.py
+      NX_NO_CLOUD: 'true'
+      NX_DAEMON: 'false'
+      NX_SKIP_NX_CACHE: 'true'
+      CARGO_INCREMENTAL: '0'
+      PROOF: ${{ inputs.proof }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Record actual runner and the proposed scope even if setup fails
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          python3 "$RVB" plan --output reports/rvb/plan.json
+      - if: inputs.proof == 'node'
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '22.x'
+          check-latest: true
+          package-manager-cache: false
+      - if: inputs.proof == 'node'
+        run: echo "NODE22=$(command -v node)" >> "$GITHUB_ENV"
+      - if: inputs.proof == 'node' || inputs.proof == 'blocker'
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '26.x'
+          check-latest: true
+          package-manager-cache: false
+      - if: inputs.proof == 'node' || inputs.proof == 'blocker'
+        run: echo "NODE26=$(command -v node)" >> "$GITHUB_ENV"
+      - if: inputs.proof == 'node' || inputs.proof == 'blocker'
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - if: inputs.proof != 'node'
+        run: |
+          pin=$(python3 -c 'import tomllib; print(tomllib.load(open("rust-toolchain.toml", "rb"))["toolchain"]["channel"])')
+          rustup toolchain install "$pin" --profile minimal
+          rustup show active-toolchain
+          if [[ "$PROOF" == compiler || "$PROOF" == blocker ]]; then cargo fetch --locked; fi
+      - if: inputs.proof == 'hosts'
+        uses: astral-sh/setup-uv@08807647e7069bb48b6ef5acd8ec9567f424441b # v8.1.0
+        with:
+          enable-cache: false
+      - if: inputs.proof == 'hosts'
+        name: Build registry binaries once and exercise the installed CLI
+        run: |
+          python3 "$RVB" stage --bundle "$RUNNER_TEMP/hosts" --output reports/rvb/stage.json
+          python3 "$RVB" native --bundle "$RUNNER_TEMP/hosts" --output reports/rvb/native.json
+      - name: Run only the selected proof with fresh results
+        run: |
+          case "$PROOF" in
+            node) set -- node --node "$NODE22" --node "$NODE26" --dogfood ;;
+            crates) set -- crates ;;
+            hosts)
+              uv python install 3.9 3.15 --no-bin
+              set -- wheel --bundle "$RUNNER_TEMP/hosts" --python "$(uv python find 3.9)" --python "$(uv python find 3.15)" ;;
+            compiler)
+              candidate=1.101.0
+              rustup toolchain install "$candidate" --profile minimal
+              set -- compiler --candidate-bin "$(dirname "$(rustup which --toolchain "$candidate" rustc)")" ;;
+            blocker)
+              corepack enable
+              yarn install --immutable
+              set -- blocker --node "$NODE26" ;;
+            *) exit 2 ;;
+          esac
+          python3 "$RVB" "$@" --output reports/rvb/result.json
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: rvb-${{ inputs.proof }}-${{ github.run_attempt }}
+          path: reports/rvb/*.json
+          retention-days: 7
+          if-no-files-found: error

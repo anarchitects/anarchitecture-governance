@@ -44,6 +44,7 @@ test('workspace verification cannot succeed with missing tasks or split Nx runti
     'test-release',
     'qualify-parity',
     'test-invalidation',
+    'test-rvb',
     'preview-release',
     'verify-community-history',
     'verify-registries',
@@ -497,6 +498,55 @@ test('crates.io review requires the signed tag and candidate for the selected pa
   );
   assert.ok(verify.steps.at(-1).run.includes('check-dbt.py "$dist/$file" --registry'));
   assert.ok(verify.steps.at(-1).run.includes('.version.trustpub_data'));
+});
+
+test('daily RVB monitoring only reads metadata and retains the plan', () => {
+  const { parse } = createRequire(require.resolve('nx/package.json'))('yaml');
+  const text = readFileSync('.github/workflows/rvb-watch.yml', 'utf8');
+  const workflow = parse(text);
+  assert.deepEqual(workflow.on.schedule, [{ cron: '17 5 * * *' }]);
+  assert.deepEqual(workflow.permissions, { contents: 'read' });
+  assert.deepEqual(Object.keys(workflow.jobs), ['watch']);
+  const job = workflow.jobs.watch;
+  assert.match(job.if, /github\.ref == 'refs\/heads\/main'/);
+  assert.equal(job.permissions, undefined);
+  assert.equal(job.environment, undefined);
+  assert.equal(job['runs-on'], 'ubuntu-24.04');
+  assert.equal(job['timeout-minutes'], 2);
+  assert.equal(job.steps.length, 3);
+  const [checkout, plan, upload] = job.steps;
+  assert.match(checkout.uses, /^actions\/checkout@[a-f0-9]{40}$/);
+  assert.equal(checkout.with['persist-credentials'], false);
+  assert.equal(
+    plan.run,
+    'python3 tools/parity/rvb/rvb.py plan --event daily --watch --output reports/rvb/watch.json',
+  );
+  assert.match(upload.uses, /^actions\/upload-artifact@[a-f0-9]{40}$/);
+  assert.equal(upload.if, 'always()');
+  assert.equal(upload.with.path, 'reports/rvb/watch.json');
+  assert.equal(upload.with['retention-days'], 7);
+  assert.doesNotMatch(text, /secrets\.|github\.token|workflow_call/);
+});
+
+test('rolling proofs stay manual, read-only and separate from the operational checks', () => {
+  const { parse } = createRequire(require.resolve('nx/package.json'))('yaml');
+  const workflow = parse(readFileSync('.github/workflows/rvb.yml', 'utf8'));
+  assert.deepEqual(Object.keys(workflow.on), ['workflow_dispatch']);
+  assert.deepEqual(workflow.permissions, { contents: 'read' });
+  assert.deepEqual(Object.keys(workflow.jobs), ['verify']);
+  const job = workflow.jobs.verify;
+  assert.equal(job.permissions, undefined);
+  assert.equal(job.environment, undefined);
+  assert.equal(job.env.NX_NO_CLOUD, 'true');
+  assert.equal(job.env.NX_SKIP_NX_CACHE, 'true');
+  assert.equal(job['runs-on'], 'ubuntu-24.04');
+  const options = workflow.on.workflow_dispatch.inputs.proof.options;
+  const commands = job.steps.map((step: { run?: string }) => step.run).join('\n');
+  for (const proof of options) assert.ok(commands.includes(proof + ')'));
+  for (const step of job.steps) {
+    if (step.uses) assert.match(step.uses, /@[a-f0-9]{40}$/);
+  }
+  assert.doesNotMatch(commands, /\b(?:publish|git push|gh api)\b/);
 });
 
 test('Core and agov compatibility covers each supported host and Node LTS engine', () => {

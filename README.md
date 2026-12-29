@@ -34,7 +34,8 @@ groups issues by outcome.
 
 ## Verify the workspace
 
-Use Node 24.24.0, Corepack, Yarn 4.19.0 and Rust/Cargo 1.100.1 with Clippy and rustfmt.
+Use Node 24.24.0, Corepack, Yarn 4.19.0, Python 3.11+ for the verification
+tools and Rust/Cargo 1.100.1 with Clippy and rustfmt.
 The repository pins Nx 24.2.1 and TypeScript 6.0.3. From the repository root run
 
 ```sh
@@ -48,6 +49,8 @@ yarn nx run workspace-checks:test
 
 The test builds, typechecks and lints the verification tools, then checks the
 resolved Nx graph, Cargo membership, import boundaries and commit conventions.
+The [Rolling Validated Baseline](docs/rolling-validated-baseline.md) compares
+upstream metadata daily. Run the suggested compatibility checks separately.
 Run the TypeScript checks and the independent Rust suite with
 
 ```sh
