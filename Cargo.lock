@@ -24,6 +24,7 @@ name = "anarchitects-governance-bitol"
 version = "0.0.0"
 dependencies = [
  "anarchitects-governance-core",
+ "anarchitects-modeling-core",
  "chrono",
  "semver",
  "serde",

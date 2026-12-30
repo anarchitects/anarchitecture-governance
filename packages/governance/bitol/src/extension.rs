@@ -97,7 +97,7 @@ pub fn assess_references(
         if !key.starts_with("odps:") {
             continue;
         }
-        let ports = adapter::output_ports(bytes)?;
+        let ports = adapter::odps::output_ports(bytes)?;
         if ports.is_empty() {
             results.push(json!({"nodeId":key, "outcome":"unverified", "code":"no-output-ports"}));
         }
@@ -144,7 +144,7 @@ pub fn assess_compatibility(
     field: &Field<'_>,
     as_of: &str,
 ) -> Result<Value, String> {
-    use adapter::Declaration::*;
+    use adapter::odcs::Declaration::*;
     if [field.contract_id, field.object, field.property]
         .iter()
         .any(|s| s.trim().is_empty())
@@ -161,8 +161,8 @@ pub fn assess_compatibility(
     let new = after.node(&key).ok_or("Missing candidate contract")?;
     let original = &old["extensions"][EXTENSION]["data"];
     let proposed = &new["extensions"][EXTENSION]["data"];
-    let previous = adapter::declaration(before.documents[&key], field)?;
-    let current = adapter::declaration(after.documents[&key], field)?;
+    let previous = adapter::odcs::declaration(before.documents[&key], field)?;
+    let current = adapter::odcs::declaration(after.documents[&key], field)?;
     let (outcome, code) = if original["methodPack"] != proposed["methodPack"] {
         ("unsupported", "different-method-packs")
     } else {

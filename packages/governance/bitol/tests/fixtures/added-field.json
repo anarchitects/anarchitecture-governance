@@ -1,0 +1,19 @@
+{
+  "apiVersion": "v3.2.0",
+  "kind": "DataContract",
+  "id": "orchard-harvest",
+  "version": "2.1.0",
+  "name": "Harvest weights",
+  "status": "draft",
+  "team": { "name": "Orchard operations" },
+  "schema": [
+    {
+      "name": "harvest",
+      "logicalType": "object",
+      "properties": [
+        { "name": "kilograms", "logicalType": "number" },
+        { "name": "orchard", "logicalType": "string" }
+      ]
+    }
+  ]
+}
