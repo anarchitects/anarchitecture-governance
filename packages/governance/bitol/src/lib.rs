@@ -1,4 +1,4 @@
-//! Project pinned Bitol documents into a single Governance inventory.
+//! Project pinned Bitol documents into Governance inventories.
 //! The caller owns source selection, authentication, timestamps and I/O.
 
 mod adapter;
@@ -7,7 +7,9 @@ mod extension;
 use anarchitects_governance_core::{composition::assess_subject, normalize_workspace};
 use chrono::DateTime;
 use serde_json::{Value, json};
-use std::collections::BTreeSet;
+use std::collections::BTreeMap;
+
+pub use extension::{Field, assess_compatibility, assess_references};
 
 const EXTENSION: &str = "bitol:artifact";
 const VERSION: &str = "1";
@@ -35,6 +37,17 @@ pub struct Snapshot<'a> {
 /// Run Core's team presence check once. Inspect each validation result even
 /// when Core reports complete coverage of the selected source evidence.
 pub fn assess(snapshot: &Snapshot<'_>, as_of: &str) -> Result<Value, String> {
+    Ok(evaluate(snapshot, as_of)?.report)
+}
+
+// Keep verified bytes available to opt-in projections without changing the
+// team policy or exposing host documents through the Core report.
+struct Inventory<'a> {
+    report: Value,
+    documents: BTreeMap<String, &'a [u8]>,
+}
+
+fn evaluate<'a>(snapshot: &Snapshot<'a>, as_of: &str) -> Result<Inventory<'a>, String> {
     let observed = DateTime::parse_from_rfc3339(snapshot.observed_at)
         .map_err(|_| "Invalid observation time")?;
     let assessed = DateTime::parse_from_rfc3339(as_of).map_err(|_| "Invalid assessment time")?;
@@ -50,14 +63,14 @@ pub fn assess(snapshot: &Snapshot<'_>, as_of: &str) -> Result<Value, String> {
         return Err("Expected workspace, source, revision and artifacts".into());
     }
 
-    let mut ids = BTreeSet::new();
+    let mut documents = BTreeMap::new();
     let mut nodes = Vec::new();
     let mut requirements = Vec::new();
     for artifact in snapshot.artifacts {
         let node = adapter::extract(snapshot, artifact)?;
         // Normalization would silently keep the last occurrence.
         let key = node["id"].as_str().expect("adapter supplies a string ID");
-        if !ids.insert(key.to_owned()) {
+        if documents.insert(key.to_owned(), artifact.bytes).is_some() {
             return Err(format!("Duplicate artifact {key}"));
         }
         requirements.push(json!({
@@ -86,5 +99,5 @@ pub fn assess(snapshot: &Snapshot<'_>, as_of: &str) -> Result<Value, String> {
         ));
     }
     extension::attribute(&mut report["assessments"][0]["assessment"], as_of)?;
-    Ok(report)
+    Ok(Inventory { report, documents })
 }

@@ -26,8 +26,8 @@ The [Foundation roadmap](docs/core-backlog.md) connects native Rust delivery
 with executable architecture governance. The optional
 [architecture integration](packages/governance/architecture/README.md) projects
 reviewed intent and maps it to independently observed inventories.
-The [Bitol example](packages/governance/bitol/README.md) traces a declared
-team policy to pinned contract and product revisions.
+The [Bitol example](packages/governance/bitol/README.md) checks declared teams,
+output contract references and field compatibility across revisions.
 [Nx Governance](docs/core-backlog.md#nx-governance)
 extends native Nx capabilities and stays in [Plugins](https://github.com/anarchitects/anarchitecture-plugins).
 The [delivery board](https://github.com/orgs/anarchitects/projects/31/views/1)
