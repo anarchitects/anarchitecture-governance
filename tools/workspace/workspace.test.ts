@@ -15,6 +15,7 @@ const rust = core + '-rust';
 const napi = core + '-napi';
 const cli = 'governance-cli-rust';
 const architecture = 'governance-architecture-rust';
+const bitol = 'governance-bitol-rust';
 const dbt = 'governance-dbt-rust';
 const runtime = 'governance-runtime-rust';
 const python = 'governance-host-dbt';
@@ -112,12 +113,13 @@ test('Cargo membership agrees with the Nx graph and the Core package contract', 
       encoding: 'utf8',
     }),
   );
-  assert.equal(metadata.workspace_members.length, 7);
+  assert.equal(metadata.workspace_members.length, 8);
   assert.deepEqual(metadata.workspace_default_members, [
     metadata.packages.find((p: { name: string }) => p.name === 'anarchitects-governance-core').id,
   ]);
   for (const [name, version] of [
     ['anarchitects-governance-architecture', '0.0.0'],
+    ['anarchitects-governance-bitol', '0.0.0'],
     ['anarchitects-governance-core', '0.0.3'],
     ['anarchitects-governance-cli', '0.0.4'],
     ['anarchitects-governance-dbt', '0.0.2'],
@@ -143,6 +145,7 @@ test('Cargo membership agrees with the Nx graph and the Core package contract', 
       [
         'anarchitects-governance-cli',
         'anarchitects-governance-architecture',
+        'anarchitects-governance-bitol',
         'anarchitects-governance-runtime',
         'anarchitects-governance-dbt',
       ].includes(name)
@@ -254,6 +257,7 @@ test('Cargo membership agrees with the Nx graph and the Core package contract', 
     );
   }
   assert.deepEqual(local(architecture), [rust]);
+  assert.deepEqual(local(bitol), [rust]);
   assert.deepEqual(local(dbt), [rust]);
   const integration = graph.nodes[dbt].data;
   assert.equal(integration.root, 'packages/governance/dbt');
@@ -313,7 +317,7 @@ test('Rust development tasks stay independent of Apple SDK staging', () => {
   for (const name of ['cargo-test-modeling', 'cargo-lint-modeling']) {
     assert.deepEqual(inferred(architecture, name).options?.features, ['modeling']);
   }
-  for (const project of [cli, runtime, dbt]) {
+  for (const project of [cli, runtime, dbt, bitol]) {
     for (const action of ['build-release', 'check', 'lint', 'format'])
       inferred(project, 'cargo-' + action);
     assert.deepEqual(
