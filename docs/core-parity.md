@@ -78,6 +78,13 @@ Both inferred producers and the following registry reviews were introduced
 in [#123](https://github.com/anarchitects/anarchitecture-governance/pull/123).
 The same reviews apply to the unchanged macOS selections in 0.0.7.
 
+Adding the [Bitol workspace member](../packages/governance/bitol/README.md)
+changed both review digests because nx-rust includes the root Cargo manifest.
+On 30 December 2026 both frozen macOS ARM64 dependency graphs matched the
+0.0.7 review, including features, build scripts and procedural macros. The
+registry archives matched the lockfile checksums. Neither producer depends
+on the integration.
+
 **Registry review, 29 December 2026.** The frozen macOS ARM64 selections
 contained 64 registry packages for the library and 88 for the addon.
 We checked the archives against `Cargo.lock` and reviewed the selected features

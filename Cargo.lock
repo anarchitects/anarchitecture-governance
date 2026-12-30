@@ -20,6 +20,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "anarchitects-governance-bitol"
+version = "0.0.0"
+dependencies = [
+ "anarchitects-governance-core",
+ "chrono",
+ "semver",
+ "serde",
+ "serde_json",
+ "sha2",
+]
+
+[[package]]
 name = "anarchitects-governance-cli"
 version = "0.0.4"
 dependencies = [

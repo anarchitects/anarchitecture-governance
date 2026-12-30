@@ -1,0 +1,2 @@
+# The host pins the original UTF-8 bytes, including line endings.
+*.json text eol=lf

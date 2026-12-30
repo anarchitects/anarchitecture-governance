@@ -14,7 +14,8 @@ const dbt = 'governance-dbt-rust';
 const python = 'governance-host-dbt';
 const runtime = 'governance-runtime-rust';
 const architecture = 'governance-architecture-rust';
-const rustConsumers = [architecture, host, cli, core, napi, rust, dbt, python, runtime];
+const bitol = 'governance-bitol-rust';
+const rustConsumers = [architecture, bitol, host, cli, core, napi, rust, dbt, python, runtime];
 const scratch = mkdtempSync(join(tmpdir(), 'governance-workspace-'));
 const read = (file) => readFileSync(file, 'utf8');
 // Never reuse the outer task's Nx execution identity or daemon.
@@ -53,6 +54,7 @@ try {
     ['packages/governance/cli/src/main.rs', [cli]],
     ['packages/governance/runtime/src/lib.rs', [cli, python, runtime]],
     ['packages/governance/architecture/src/lib.rs', [architecture]],
+    ['packages/governance/bitol/tests/fixtures/contract.json', [bitol]],
     ['packages/governance/dbt/src/adapter/mod.rs', [dbt, python]],
     ['packages/governance/host-dbt/src/anarchitecture_dbt_governance/cli.py', [python]],
     [pkg + '/bindings/napi/build.rs', [host, core, napi]],
