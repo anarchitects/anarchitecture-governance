@@ -6,25 +6,60 @@ file discovery, network access, model editing or enforcement.
 
 ## Run the example
 
-With the [workspace prerequisites](../../../README.md#verify-the-workspace)
-and locked Cargo dependencies available, run the Nx suite or print individual
-examples with Cargo at the workspace root.
+Run [Orchard](examples/orchard/main.rs) from the workspace root with the
+[workspace prerequisites](../../../README.md#verify-the-workspace) and
+locked Cargo dependencies available. The first command prints a summary.
+The second prints the evidence. The Nx suite tests the same scenarios.
 
 ```sh
+cargo run --frozen --quiet -p anarchitects-governance-bitol --example orchard
+cargo run --frozen --quiet -p anarchitects-governance-bitol --example orchard -- --json
 NX_NO_CLOUD=true yarn nx run governance-bitol-rust:test
-cargo test --frozen -p anarchitects-governance-bitol --test projection -- --nocapture
-cargo test --frozen -p anarchitects-governance-bitol --test policies -- --nocapture
 ```
 
-The [example](tests/projection.rs) selects two original synthetic documents.
-Both documents have source
-evidence, so the [composed report](../../../docs/adr/0001-composed-assessment-subjects.md)
+One product points to one contract in the `orchard` workspace. The host
+selects four snapshots of the same catalog and supplies a required contract
+version for each. Both candidate revisions are compared with `snapshot-5`.
+
+| Catalog revision                                   | Model structure           | Output contract check                         | Consumer of `harvest.kilograms` |
+| -------------------------------------------------- | ------------------------- | --------------------------------------------- | ------------------------------- |
+| `snapshot-5`                                       | Valid                     | Resolves at 2.0.1                             | Baseline requires `number`      |
+| `no-contract`                                      | `model.missing-reference` | `dangling-contract`                           | No contract to compare          |
+| [`added-field`](tests/fixtures/added-field.json)   | Valid                     | `version-mismatch` at 2.1.0 against pin 2.0.1 | Compatible, still `number`      |
+| [`changed-type`](tests/fixtures/changed-type.json) | Valid                     | Resolves at the new pin 3.0.0                 | Incompatible, now `string`      |
+
+The failures are intentional. A successful run means the assessments ran.
+In the JSON, inspect `structure.diagnostics`, `references.results` and
+`compatibility.results` for the diagnostic, expected and actual versions,
+and the before and after declarations. Follow each `nodeId` to
+`artifacts.results` for the document digest and pack pins.
+
+The [baseline](tests/projection.rs) uses two original synthetic documents.
+Both have source evidence, so the
+[composed report](../../../docs/adr/0001-composed-assessment-subjects.md)
 says `covered`. Only the contract declares a team.
 
 | Document                                        | Standard and artifact version | Declared team policy              |
 | ----------------------------------------------- | ----------------------------- | --------------------------------- |
 | [Harvest weights](tests/fixtures/contract.json) | ODCS v3.2.0, artifact 2.0.1   | Passed for `odcs:orchard-harvest` |
 | [Daily yield](tests/fixtures/product.json)      | ODPS v1.1.0, artifact 1.4.0   | Failed for `odps:orchard-yield`   |
+
+### What runs where
+
+The example calls the public Rust APIs in this checkout. It needs no
+Blueprint project, sibling checkout or installed `agov` adapter. One
+[adapter](src/adapter.rs) verifies document identity and delegates port
+extraction to [ODPS](src/adapter/odps.rs) and field extraction to
+[ODCS](src/adapter/odcs.rs). The [extension](src/extension.rs) interprets
+these facts alongside Governance Core's workspace assessment.
+
+The [example host](examples/orchard/modeling.rs) maps each assessed artifact
+to a format 2 element and each declared output link to a relationship.
+It preserves the link even when the target is missing.
+[Modeling Core 0.0.2](https://docs.rs/anarchitects-modeling-core/0.0.2/)
+checks this graph with `validate_model_structure`. This development dependency
+stays outside the library's runtime. The example profile `example.orchard`
+version 1 describes only this projection.
 
 ## Supply a snapshot
 
@@ -88,7 +123,7 @@ subject and evidence, candidate pins, selected names and both declarations.
 | Candidate evidence                                     | Outcome        |
 | ------------------------------------------------------ | -------------- |
 | 2.1.0 adds `orchard` and keeps `kilograms` as `number` | `compatible`   |
-| 2.1.0 changes `kilograms` to `string`                  | `incompatible` |
+| 3.0.0 changes `kilograms` to `string`                  | `incompatible` |
 | An explicit list omits the selected object or field    | `incompatible` |
 | Missing schema, property list, type or baseline field  | `unverified`   |
 | Complex or unknown type, or different Method Pack pins | `unsupported`  |
@@ -101,6 +136,10 @@ from version numbers. A compatible result covers only the selected declaration.
 ## Coverage and sources
 
 Coverage is partial. Schema and Method Pack validation remain `unsupported`.
+The original synthetic fixtures use [example pack pins](tests/common/mod.rs).
+Modeling tracks ODCS and ODPS semantics in
+[#277](https://github.com/anarchitects/anarchitecture-modeling/issues/277)
+and [#278](https://github.com/anarchitects/anarchitecture-modeling/issues/278).
 The checks omit input ports, external catalogs, nested field traversal,
 constraints, physical types and data quality. Modeling owns semantic comparison.
 Legacy team arrays are outside this projection.
