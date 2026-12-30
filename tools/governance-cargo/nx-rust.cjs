@@ -1,26 +1,30 @@
 const { posix } = require('node:path');
 const rust = require('@anarchitects/nx-rust');
 const [pattern, infer] = rust.createNodes;
-const macArm = process.platform === 'darwin' && process.arch === 'arm64';
 
-// The reviewed cache is host-specific. Keep the same inferred producers
-// on other hosts, in CI and for ordinary builds, with fresh staging.
+// The two reviewedRegistry digests cover the Apple ARM64 Cargo closure.
+// nx-rust checks them even when the host cannot restore compiled artifacts.
+const reviewedHost = process.platform === 'darwin' && process.arch === 'arm64';
 exports.name = rust.name;
 exports.createDependencies = rust.createDependencies;
 exports.createNodes = [
   pattern,
   (files, options, context) => {
     const local =
-      macArm &&
       process.env.NX_NO_CLOUD === 'true' &&
       process.env.NX_DISABLE_REMOTE_CACHE === 'true' &&
       process.env.NX_DAEMON === 'false';
     const selected = structuredClone(options);
-    if (!local) {
-      for (const member of Object.values(selected.members)) {
-        if (member.stageBuilds?.release)
-          delete member.stageBuilds.release.localCache;
-        if (member.nodeApi?.native) delete member.nodeApi.native.localCache;
+    for (const member of Object.values(selected.members)) {
+      for (const build of [
+        member.stageBuilds?.release,
+        member.nodeApi?.native,
+      ]) {
+        if (!build?.localCache) continue;
+        // Leave artifact cache eligibility to nx-rust. Never supply a review
+        // for a different dependency graph or bypass a failed review.
+        if (!local || (build.localCache.reviewedRegistry && !reviewedHost))
+          delete build.localCache;
       }
     }
     // Preserve the plugin's check for overlapping manifest owners.
@@ -36,7 +40,7 @@ exports.createNodes = [
     });
     // Only the fresh addon needs the Cargo home remap. Reviewed builds
     // isolate and remap their own registry, and reject caller flags.
-    if (!local && macArm) {
+    if (!local && reviewedHost) {
       for (const [file, { projects }] of nodes) {
         const binding = selected.members[file]?.nodeApi;
         if (!binding?.native) continue;

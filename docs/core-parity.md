@@ -24,32 +24,59 @@ legacy contract. They require portable data and never replay a failed call.
 See the [current package instructions](../packages/governance/core/README.md)
 and [caller inventory](#javascript-callers-after-cutover).
 
-### Nx Rust 0.0.6 integration
+### Nx Rust 0.0.7 integration
 
 [The workspace](../nx.json) retains isolated discovery and both bindings on the
-same private crate. The [published plugin](https://www.npmjs.com/package/@anarchitects/nx-rust/v/0.0.6)
-now supplies both `cargo-build` targets. Core uses `stageBuilds.release` for
+same private crate. The [published plugin](https://www.npmjs.com/package/@anarchitects/nx-rust/v/0.0.7)
+supplies both `cargo-build` targets. Core uses `stageBuilds.release` for
 `rust/dist/native/libanarchitects_governance_core.rlib`. The binding uses
 `nodeApi.native` for `bindings/napi/dist/native/governance-core.node`.
 Both use the release profile with default features disabled. The semantic
 build precedes the addon and the separate `wasm-build`. The portable pack
 waits for `node-prepare`, `wasm-prepare` and the JS build.
 
-**Cache boundary.** [The registration](../tools/governance-cargo/nx-rust.cjs)
-selects reviewed caching on macOS ARM64 with `NX_NO_CLOUD=true`,
-`NX_DISABLE_REMOTE_CACHE=true` and `NX_DAEMON=false`. Each fresh
-`cargo-build-check` fingerprints live inputs before the local lookup.
+**Cache boundary.** [Plugins #804](https://github.com/anarchitects/anarchitecture-plugins/pull/804)
+qualifies local-only Cargo artifacts and Node-API staging copies on macOS
+ARM64, Linux x64 glibc and Windows x64 MSVC. Core compiles dependencies from
+crates.io. Its two reviewed compile steps can restore only on macOS ARM64.
+Governance keeps WASM generation fresh on every host.
+
+The [registration](../tools/governance-cargo/nx-rust.cjs) leaves cache
+eligibility to the plugin. It supplies the existing registry reviews only
+for their approved host with `NX_NO_CLOUD=true`, `NX_DISABLE_REMOTE_CACHE=true`
+and `NX_DAEMON=false`. Each fresh `cargo-build-check` fingerprints live inputs.
 Only `cargo-build-compile` can restore compiled files. The public target
 revalidates inputs and digests before staging. Leave `native-inputs` and
-`native-compiled` to the plugin. Tests and consumers depend on public targets.
+`native-compiled` to the plugin. Use `--skipNxCache` for a cold reviewed run.
 
-For ordinary fresh execution, keep `NX_NO_CLOUD=true` and unset
-`NX_DISABLE_REMOTE_CACHE` before starting Nx. This also works for an unreviewed
-selection or intentional compiler flags. Other hosts use fresh inference.
+Direct registration would require those environment settings even for
+ordinary builds. It would also apply the same digest on every host. The
+plugin checks that digest against Cargo's platform-filtered selection even
+when restoration is disabled. With the same frozen lockfile and options,
+the library and addon resolve 64 and 88 registry packages on macOS ARM64,
+62 and 87 on Linux x64 glibc and 62 and 86 on Windows x64 MSVC. For example,
+only the macOS selections include `core-foundation-sys`. An unmatched host
+uses ordinary fresh staging. A mismatch within a reviewed build fails closed.
+
+For ordinary execution with caller flags, keep `NX_NO_CLOUD=true` and unset
+`NX_DISABLE_REMOTE_CACHE` before starting Nx. The adapter preserves the plugin's
+manifest ownership check and selects the fresh macOS addon configuration.
 The [WASM task](../packages/governance/core/bindings/napi/.env.wasm-build) and
 [fresh macOS addon](../packages/governance/core/bindings/napi/.env.cargo-build.fresh)
 remap Cargo home independently. Reviewed builds remap their private Cargo home
 internally. The packer normalizes the addon mode to 0644 on both paths.
+
+The [native CI matrix](agov-compatibility.md#ci-coverage-for-core-and-agov)
+checks the actual staged outputs and exercises the addon, JS and WASM across
+Node LTS versions. The [upstream packed checks](https://github.com/anarchitects/anarchitecture-plugins/actions/runs/52629842683)
+cover the plugin fixtures independently. Neither expands the shipped native
+support policy.
+
+### Nx Rust 0.0.6 integration
+
+Both inferred producers and the following registry reviews were introduced
+in [#123](https://github.com/anarchitects/anarchitecture-governance/pull/123).
+The same reviews apply to the unchanged macOS selections in 0.0.7.
 
 **Registry review, 29 December 2026.** The frozen macOS ARM64 selections
 contained 64 registry packages for the library and 88 for the addon.

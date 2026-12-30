@@ -71,6 +71,17 @@ through its built entry. The [semantic crate](packages/governance/core/rust/READ
 is the default Cargo member. Rust-only consumers can use `cargo test --frozen`
 after fetching the locked dependencies, without installing Node or Nx.
 
+To stage the test addon and its Rust library on a native host, run
+
+```sh
+export NX_NO_CLOUD=true NX_DISABLE_REMOTE_CACHE=true NX_DAEMON=false
+yarn nx run governance-core-napi:node-prepare
+```
+
+The [compatibility matrix](docs/agov-compatibility.md#ci-coverage-for-core-and-agov)
+uses this target. Linux and Windows compile these registry selections fresh.
+The portable npm package continues to use WASM there.
+
 ## Qualify local packages
 
 On macOS ARM64 with the Apple SDK, Python 3.11.4+ and npm 11, install
@@ -85,7 +96,7 @@ NX_NO_CLOUD=true yarn nx run workspace-checks:qualify-core
 The check uses this checkout and preloaded dependencies offline. It verifies
 affected selection, build order, the native and WebAssembly bindings, callbacks,
 the public types and both packed artifacts in temporary consumers. No sibling
-checkout is required. The [reviewed local cache](docs/core-parity.md#nx-rust-006-integration)
+checkout is required. The [reviewed local cache](docs/core-parity.md#nx-rust-007-integration)
 covers the two native compile steps on this host. To repeat just the archive
 checks with that cache, run
 

@@ -22,16 +22,16 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@anarchitects/nx-rust@npm:0.0.6":
-  version: 0.0.6
-  resolution: "@anarchitects/nx-rust@npm:0.0.6"
+"@anarchitects/nx-rust@npm:0.0.7":
+  version: 0.0.7
+  resolution: "@anarchitects/nx-rust@npm:0.0.7"
   dependencies:
     smol-toml: "npm:1.9.0"
     tslib: "npm:^2.8.1"
   peerDependencies:
     "@nx/devkit": ">=24.1.0 <25"
     nx: ">=24.1.0 <25"
-  checksum: 10c0/55fa2ff23339dfffe4352c0d2545fcb527cbfc71e27c7a8eb4a7e0f86028ecc9257f06e142b8b33823826ab3c84786ba6c0171efbc33bfb3bf3ca6a38b159677
+  checksum: 10c0/3244ec871c390b4894c425a51ba5d9b610fdb8af858ca47c049a60a00338ef8342419cf7596ebdbf85cf867cde669ff02e0084dfc11fd982fc9319e542cf88f8
   languageName: node
   linkType: hard
 
@@ -39,7 +39,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@anarchitecture-governance/source@workspace:."
   dependencies:
-    "@anarchitects/nx-rust": "npm:0.0.6"
+    "@anarchitects/nx-rust": "npm:0.0.7"
     "@nx/devkit": "npm:24.2.1"
     "@nx/js": "npm:24.2.1"
     "@nx/oxlint": "npm:24.2.1"

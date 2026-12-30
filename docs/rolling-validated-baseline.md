@@ -92,7 +92,7 @@ only when every pair resolves on matching runtime, Nx and graph inputs.
 On 29 December 2026, both Node 24.24.0 and 26.15.1 reproduced the 0.0.4
 failure and passed with 0.0.5 on macOS ARM64 and Nx 24.2.1. A separate 0.0.6
 comparison reproduced the same historical failure and passed on both Node
-versions. This covers graph discovery. See [Core parity](core-parity.md#nx-rust-006-integration)
+versions. This covers graph discovery. See [Core parity](core-parity.md#nx-rust-007-integration)
 for the full workspace configuration, restoration and installed behavior.
 
 ## Interpret the matrix

@@ -199,17 +199,21 @@ test('Cargo membership agrees with the Nx graph and the Core package contract', 
     const compile = project.targets?.['cargo-build-compile'];
     const check = project.targets?.['cargo-build-check'];
     const output = '{workspaceRoot}/' + project.root + '/dist/native';
+    assert.deepEqual(
+      (check ?? build)?.dependsOn,
+      name === napi ? [{ projects: [rust], target: 'cargo-build' }] : [],
+    );
     assert.equal(build?.cache, false);
     assert.deepEqual(build?.outputs, [output]);
     assert.deepEqual((compile ?? build)?.options, { features: [], noDefaultFeatures: true });
     if (compile) {
-      assert.equal(process.platform, 'darwin');
-      assert.equal(process.arch, 'arm64');
+      assert.deepEqual(build?.dependsOn, ['cargo-build-compile']);
+      assert.deepEqual(compile.dependsOn, ['cargo-build-check']);
       assert.equal(build?.executor, '@anarchitects/nx-rust:stage');
       assert.equal(check?.cache, false);
       assert.deepEqual(check?.outputs, [output + '-inputs']);
       assert.equal(compile.executor, '@anarchitects/nx-rust:cargo');
-      assert.equal(compile.cache, true);
+      assert.equal(compile.cache, process.platform === 'darwin' && process.arch === 'arm64');
       assert.deepEqual(compile.outputs, [output + '-compiled']);
     } else {
       assert.equal(check, undefined);
@@ -603,6 +607,21 @@ test('Core and agov compatibility covers each supported host and Node LTS engine
   assert.deepEqual(workflow.permissions, { contents: 'read' });
   assert.equal(workflow.env.NX_NO_CLOUD, 'true');
   const job = workflow.jobs.compatibility;
+  assert.equal(job.env.NX_DISABLE_REMOTE_CACHE, 'true');
+  assert.equal(job.env.NX_DAEMON, 'false');
+  const native = job.steps.find((step: { id?: string }) => step.id === 'native');
+  assert.match(native.run, /yarn install --immutable/);
+  assert.match(native.run, /yarn nx run governance-core-napi:node-prepare/);
+  for (const host of [
+    'x86_64-unknown-linux-gnu',
+    'x86_64-pc-windows-msvc',
+    'aarch64-apple-darwin',
+  ]) {
+    assert.ok(
+      job.strategy.matrix.include.some((row: { host: string }) => row.host === host),
+      host,
+    );
+  }
   const rows: { os: string; arch: string; runner: string }[] = job.strategy.matrix.include;
   assert.equal(job.strategy['fail-fast'], false);
   assert.equal(rows.length, 6);

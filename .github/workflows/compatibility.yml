@@ -88,6 +88,8 @@ jobs:
           - { os: win32, arch: x64, runner: windows-2025, host: x86_64-pc-windows-msvc }
           - { os: win32, arch: arm64, runner: windows-11-arm, host: aarch64-pc-windows-msvc }
     env:
+      NX_DISABLE_REMOTE_CACHE: 'true'
+      NX_DAEMON: 'false'
       RUSTUP_TOOLCHAIN: 1.100.1-${{ matrix.host }}
     defaults:
       run:
@@ -107,8 +109,7 @@ jobs:
           rustc -vV | grep -Fx 'host: ${{ matrix.host }}'
           cargo fetch --locked
           cargo test --frozen -p anarchitects-governance-core -p anarchitects-governance-cli
-      - name: Test and install the agov crate and build the test-only Core binding
-        id: native
+      - name: Test and install the agov crate and dbt process
         run: |
           # Stage the whole native chain before the new registry pins are available.
           # Production publication always resolves dependencies from crates.io.
@@ -132,15 +133,19 @@ jobs:
           )
           # Install the optional process separately, after the standalone CLI.
           cargo install --frozen --path packages/governance/dbt --root "$RUNNER_TEMP/dbt" --target-dir target
-          cargo build --frozen --release -p anarchitects-governance-core-napi
-          case "$RUNNER_OS" in
-            Linux) lib=libanarchitects_governance_core_napi.so ;;
-            macOS) lib=libanarchitects_governance_core_napi.dylib ;;
-            Windows) lib=anarchitects_governance_core_napi.dll ;;
-          esac
-          dest=packages/governance/core/bindings/napi/dist/native
-          mkdir -p "$dest"
-          cp "target/release/$lib" "$dest/governance-core.node"
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .node-version
+          architecture: ${{ matrix.arch }}
+          package-manager-cache: false
+      - name: Stage the test-only Core library and addon through Nx
+        id: native
+        run: |
+          corepack enable
+          yarn install --immutable
+          yarn nx run governance-core-napi:node-prepare --output-style=static
+          test -s packages/governance/core/rust/dist/native/libanarchitects_governance_core.rlib
+          test -s packages/governance/core/bindings/napi/dist/native/governance-core.node
 
       # Reuse the same native binaries across LTS engines. Keep later checks
       # independent when a particular engine fails to install or run.
