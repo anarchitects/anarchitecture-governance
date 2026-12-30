@@ -307,10 +307,13 @@ host that returns a nonzero exit code.
 On pull requests, Nx selects Core and CLI changes before allocating the
 [standard runners](https://docs.github.com/en/actions/reference/runners/github-hosted-runners).
 Main and uncertain comparisons run the full matrix. One Linux job builds
-the JavaScript bundle with the pinned workspace toolchain and shares only
-the compiled JavaScript for one day. Platform jobs use Cargo directly to
-exercise native consumers independently of Nx and the macOS packaging tasks.
-These checks do not change the published package's native selection rules.
+the JavaScript bundle and WASM binding with the pinned workspace toolchain
+and shares them for one day. Each native job uses Cargo directly for crate
+tests and installation. With pinned Node and Yarn it then runs
+`governance-core-napi:node-prepare` to stage the rlib and test addon through
+Nx on the runner itself. Remote caching is disabled. See the [registry
+review boundary](core-parity.md#nx-rust-007-integration). The matrix keeps
+the published package's native selection rules unchanged.
 
 ## Distribution boundary
 
