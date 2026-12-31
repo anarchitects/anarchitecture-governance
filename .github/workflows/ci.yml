@@ -3,62 +3,38 @@ name: CI
 on:
   push:
     branches: [main]
-  pull_request:
-    types: [opened, synchronize, reopened, edited, ready_for_review]
 
 permissions:
   contents: read
 
 jobs:
   main:
+    environment:
+      name: nx-cloud-main
+      deployment: false
     runs-on: ubuntu-latest
     env:
       NX_COMMIT_SHA: ${{ github.sha }}
-      NX_NO_CLOUD: ${{ github.event_name == 'pull_request' }}
+      NX_NO_CLOUD: 'true'
+      NX_DISABLE_REMOTE_CACHE: 'true'
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
           persist-credentials: false
-      - run: test "$(git rev-parse HEAD)" = "$NX_COMMIT_SHA"
-      - uses: actions/setup-node@v6
-        with:
-          node-version-file: .node-version
-          package-manager-cache: false
-      - run: corepack enable
-      - uses: astral-sh/setup-uv@08807647e7069bb48b6ef5acd8ec9567f424441b # v8.1.0
-        with:
-          enable-cache: false
-      - run: rustup toolchain install 1.100.1 --profile minimal --component clippy --component rustfmt
-      - run: yarn install --immutable
-      - name: Record the resolved operational runner
-        run: |
-          echo "ubuntu-latest resolved to $ImageOS $ImageVersion ($RUNNER_ARCH)"
-          cat /etc/os-release
-          uname -srmo
-          ldd --version | head -1
-          ld --version | head -1
-          cc --version | head -1
-          rustc -vV
-          cargo -V
-          node -p 'JSON.stringify(process.versions)'
-          yarn --version
-          uv --version
-      - if: hashFiles('packages/governance/core/rust/Cargo.toml') != ''
-        run: cargo fetch --locked
-      - run: yarn nx sync:check
-      - run: yarn nx format:check --all
+      - uses: ./.github/actions/ci-setup
       # Always check the resolved graph. A missing project must fail the job.
       - run: yarn nx run workspace-checks:test
         env:
-          PR_TITLE: ${{ github.event.pull_request.title || github.event.head_commit.message }}
+          PR_TITLE: ${{ github.event.head_commit.message }}
       - name: Verify the affected projects or the full workspace
         if: hashFiles('packages/governance/core/package.json') != ''
         env:
-          BASE: ${{ github.event.pull_request.base.sha }}
+          NX_CLOUD_ACCESS_TOKEN: ${{ github.repository == 'anarchitects/anarchitecture-governance' && github.ref == 'refs/heads/main' && github.ref_protected && secrets.NX_CLOUD_ACCESS_TOKEN || '' }}
         run: |
-          if [[ -n "$BASE" ]] && git merge-base --is-ancestor "$BASE" HEAD; then
-            yarn nx affected -t lint test build typecheck --base="$BASE" --head=HEAD --exclude=workspace-checks
+          if [[ -n "$NX_CLOUD_ACCESS_TOKEN" ]]; then
+            unset NX_NO_CLOUD NX_DISABLE_REMOTE_CACHE
           else
-            yarn nx run-many -t lint test build typecheck --exclude=workspace-checks
+            echo "::warning::No protected Nx Cloud token available. Running with remote caching disabled."
           fi
+          yarn nx run-many -t lint test build typecheck --exclude=workspace-checks

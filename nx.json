@@ -11,6 +11,8 @@
     ],
     "sharedGlobals": [
       "{workspaceRoot}/.github/workflows/ci.yml",
+      "{workspaceRoot}/.github/workflows/ci-pr.yml",
+      "{workspaceRoot}/.github/actions/ci-setup/action.yml",
       "{workspaceRoot}/yarn.lock",
       "{workspaceRoot}/.node-version",
       "{workspaceRoot}/.yarnrc.yml",

@@ -1,0 +1,41 @@
+name: Prepare Governance CI
+description: Verify the checkout and prepare the pinned workspace with remote caching disabled
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: test "$(git rev-parse HEAD)" = "$NX_COMMIT_SHA"
+    - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+      with:
+        node-version-file: .node-version
+        package-manager-cache: false
+    - shell: bash
+      run: corepack enable
+    - uses: astral-sh/setup-uv@08807647e7069bb48b6ef5acd8ec9567f424441b # v8.1.0
+      with:
+        enable-cache: false
+    - shell: bash
+      run: rustup toolchain install 1.100.1 --profile minimal --component clippy --component rustfmt
+    - shell: bash
+      run: yarn install --immutable
+    - name: Record the resolved operational runner
+      shell: bash
+      run: |
+        echo "ubuntu-latest resolved to $ImageOS $ImageVersion ($RUNNER_ARCH)"
+        cat /etc/os-release
+        uname -srmo
+        ldd --version | head -1
+        ld --version | head -1
+        cc --version | head -1
+        rustc -vV
+        cargo -V
+        node -p 'JSON.stringify(process.versions)'
+        yarn --version
+        uv --version
+    - if: hashFiles('packages/governance/core/rust/Cargo.toml') != ''
+      shell: bash
+      run: cargo fetch --locked
+    - shell: bash
+      run: yarn nx sync:check
+    - shell: bash
+      run: yarn nx format:check --all

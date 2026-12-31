@@ -107,6 +107,47 @@ test('Conventional Commit scopes use the resolved graph', () => {
     checkCommit(process.env.PR_TITLE, process.env.GITHUB_EVENT_NAME === 'push');
 });
 
+test('only protected main verification can use the Nx Cloud write token', () => {
+  const { parse } = createRequire(require.resolve('nx/package.json'))('yaml');
+  const push = parse(readFileSync('.github/workflows/ci.yml', 'utf8'));
+  const pr = parse(readFileSync('.github/workflows/ci-pr.yml', 'utf8'));
+  const setup = readFileSync('.github/actions/ci-setup/action.yml', 'utf8');
+  assert.deepEqual(push.on, { push: { branches: ['main'] } });
+  assert.deepEqual(Object.keys(pr.on), ['pull_request']);
+  assert.equal(pr.jobs.main.environment, undefined);
+  assert.doesNotMatch(JSON.stringify(pr) + setup, /secrets\.|NX_CLOUD_ACCESS_TOKEN/);
+  for (const workflow of [pr, push]) {
+    assert.deepEqual(Object.keys(workflow.jobs), ['main']);
+    const { env, steps } = workflow.jobs.main;
+    assert.equal(env.NX_COMMIT_SHA, '${{ github.sha }}');
+    assert.equal(env.NX_NO_CLOUD, 'true');
+    assert.equal(env.NX_DISABLE_REMOTE_CACHE, 'true');
+    assert.equal(steps[1].uses, './.github/actions/ci-setup');
+    assert.equal(steps.at(-2).run, 'yarn nx run workspace-checks:test');
+    assert.equal(steps.at(-1).name, 'Verify the affected projects or the full workspace');
+  }
+  assert.equal(push.jobs.main.environment.name, 'nx-cloud-main');
+  const verify = push.jobs.main.steps.at(-1);
+  assert.equal(JSON.stringify(push).match(/secrets\.NX_CLOUD_ACCESS_TOKEN/g)?.length, 1);
+  assert.match(
+    verify.env.NX_CLOUD_ACCESS_TOKEN,
+    /github\.ref_protected && secrets\.NX_CLOUD_ACCESS_TOKEN/,
+  );
+  // Exercise the real shell with a stub so neither path contacts Nx Cloud.
+  for (const token of ['', 'synthetic']) {
+    const output = execFileSync(
+      'bash',
+      ['-ec', 'yarn() { echo "$NX_NO_CLOUD/$NX_DISABLE_REMOTE_CACHE $*"; }\n' + verify.run],
+      { env: { ...push.jobs.main.env, NX_CLOUD_ACCESS_TOKEN: token }, encoding: 'utf8' },
+    );
+    assert.equal(
+      output.trim().split('\n').at(-1),
+      (token ? '/' : 'true/true') +
+        ' nx run-many -t lint test build typecheck --exclude=workspace-checks',
+    );
+  }
+});
+
 test('Cargo membership agrees with the Nx graph and the Core package contract', () => {
   const metadata = JSON.parse(
     execFileSync('cargo', ['metadata', '--format-version', '1', '--no-deps', '--frozen'], {

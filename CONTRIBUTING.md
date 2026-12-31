@@ -49,6 +49,14 @@ packaging on the qualified host. Review actual PR and main attribution, remote
 cache access and runner cost with Johan before accepting hosted rollout.
 Distribution stays off for this small graph pending measured benefit.
 
+Keep the Nx Cloud workspace default read-only. Store the read-write CI token
+only as `NX_CLOUD_ACCESS_TOKEN` in the `nx-cloud-main` GitHub environment,
+restricted to the `main` branch. Only the full verification step on a
+protected push to `main` uses it. Without the token, checks run with remote
+caching disabled. PRs, setup and release builds stay off Nx Cloud. Never
+publish PR build outputs. After a cache security notice, clear each persistent
+checkout with `NX_NO_CLOUD=true yarn nx reset`.
+
 Nx may cache deterministic compilation, typechecking, lint and tests with
 declared inputs. Graph and commit checks, live packaging and isolated qualification
 run fresh. Among inferred Cargo tasks, only the two [reviewed Core compile
