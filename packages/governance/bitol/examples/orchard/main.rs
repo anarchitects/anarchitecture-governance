@@ -1,10 +1,13 @@
 //! A checkout consumer of the public Bitol and Modeling Core APIs.
 #[path = "../../tests/common/mod.rs"]
 mod fixtures;
+mod interchange;
 mod modeling;
+mod packs;
+mod published;
 
 use anarchitects_governance_bitol::{
-    Artifact, Field, Snapshot, assess_compatibility, assess_references,
+    Artifact, Field, Snapshot, assess_compatibility, assess_dependencies, assess_references,
 };
 use fixtures::{AS_OF, CONTRACT, PRODUCT, snapshot};
 use serde_json::{Value, json};
@@ -41,6 +44,7 @@ fn scenario(
 ) -> Result<Value, Box<dyn std::error::Error>> {
     let pins = BTreeMap::from([(FIELD.contract_id, required_version)]);
     let report = assess_references(catalog, &pins, AS_OF)?;
+    let declarations = assess_dependencies(catalog, &pins, AS_OF)?;
     let artifacts = extension(&report, "bitol:artifact")?;
     let references = extension(&report, "bitol:references")?;
     let mut result = json!({
@@ -48,7 +52,8 @@ fn scenario(
         "evidenceCoverage":report["status"],
         "structure":modeling::check(catalog, artifacts, references)?,
         "artifacts":artifacts,
-        "references":references
+        "references":references,
+        "dependencies":extension(&declarations, "bitol:dependencies")?
     });
     if let Some(base) = baseline {
         let comparison = assess_compatibility(base, catalog, &FIELD, AS_OF)?;
@@ -87,7 +92,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     match args.as_slice() {
         [] => print_summary(&orchard()?)?,
         [arg] if arg == "--json" => println!("{:#}", orchard()?),
-        _ => return Err("Usage: orchard [--json]".into()),
+        [arg, dir] if arg == "--packs" => published::print_summary(&published::run(dir.as_ref())?)?,
+        [arg, dir, flag] if arg == "--packs" && flag == "--json" => {
+            println!("{:#}", published::run(dir.as_ref())?)
+        }
+        _ => return Err("Usage: orchard [--packs DIR] [--json]".into()),
     }
     Ok(())
 }
@@ -124,7 +133,10 @@ fn print_summary(report: &Value) -> Result<(), &'static str> {
             field["outcome"].as_str().unwrap_or("-")
         );
     }
-    println!("Schema and Method Pack validation unsupported. Use --json for evidence.");
+    println!(
+        "Reference checks the host pin only. ODPS declares 1.0.0, which conflicts with the pins."
+    );
+    println!("Synthetic profile. Use --packs DIR for published Method Pack validation.");
     Ok(())
 }
 
@@ -136,6 +148,14 @@ fn distinguishes_structure_version_pins_and_consumer_compatibility() {
     assert_eq!(report["baseline"]["structure"]["valid"], true);
     assert_eq!(report["baseline"]["structure"]["elements"], 2);
     assert_eq!(reference("baseline")["code"], "resolved");
+    assert_eq!(
+        report["baseline"]["dependencies"]["results"][0]["code"],
+        "declaration-pin-mismatch"
+    );
+    assert_eq!(
+        report["dangling"]["dependencies"]["results"][0]["code"],
+        "dangling-contract"
+    );
     assert_eq!(report["dangling"]["structure"]["valid"], false);
     assert_eq!(report["dangling"]["structure"]["elements"], 1);
     assert_eq!(report["dangling"]["structure"]["relationships"], 1);

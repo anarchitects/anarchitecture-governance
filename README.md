@@ -27,8 +27,9 @@ with executable architecture governance. The optional
 [architecture integration](packages/governance/architecture/README.md) projects
 reviewed intent and maps it to independently observed inventories.
 In the [Orchard example](packages/governance/bitol/README.md#run-the-example),
-Modeling Core checks the links between Bitol artifacts. Governance checks
-declared teams, contract pins and field compatibility across revisions.
+Modeling checks graph structure and can validate and compare snapshots
+with the [published ODCS and ODPS Method Packs](packages/governance/bitol/README.md#run-with-the-published-method-packs).
+Governance checks teams, port dependencies, contract pins and field compatibility.
 [Nx Governance](docs/core-backlog.md#nx-governance)
 extends native Nx capabilities and stays in [Plugins](https://github.com/anarchitects/anarchitecture-plugins).
 The [delivery board](https://github.com/orgs/anarchitects/projects/31/views/1)

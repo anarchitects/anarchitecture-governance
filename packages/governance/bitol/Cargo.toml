@@ -18,6 +18,8 @@ sha2 = "0.10"
 
 [dev-dependencies]
 anarchitects-modeling-core = "=0.0.2"
+anarchitects-modeling-metamodel = "=0.1.1"
+zip = { version = "9", default-features = false }
 
 [[example]]
 name = "orchard"

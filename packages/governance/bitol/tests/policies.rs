@@ -273,3 +273,95 @@ fn refuse_unrelated_or_untrusted_comparisons() {
         "different-method-packs"
     );
 }
+
+#[test]
+fn declarations_require_independent_pins_and_observations() {
+    use anarchitects_governance_bitol::assess_dependencies;
+    let check = |id: Value, declared: Value, pin: Option<&str>, available: bool| {
+        let mut doc: Value = serde_json::from_slice(PRODUCT.bytes).unwrap();
+        doc["outputPorts"][0]["contractId"] = id;
+        doc["outputPorts"][0]["version"] = declared;
+        let bytes = serde_json::to_vec(&doc).unwrap();
+        let digest = format!("{:x}", Sha256::digest(&bytes));
+        let product = changed(PRODUCT, &bytes, &digest);
+        let mut items = vec![product];
+        if available {
+            items.push(CONTRACT);
+        }
+        let pins = pin.into_iter().map(|p| (FIELD.contract_id, p)).collect();
+        let report = assess_dependencies(&snapshot(&items), &pins, AS_OF).unwrap();
+        items.reverse();
+        assert_eq!(
+            report,
+            assess_dependencies(&snapshot(&items), &pins, AS_OF).unwrap()
+        );
+        data(&report, "bitol:dependencies")["results"][0].clone()
+    };
+    let id = json!(FIELD.contract_id);
+    let pin = Some("2.0.1");
+    let row = check(id.clone(), json!("1.0.0"), pin, true);
+    assert_eq!(row["declaredVersion"], "1.0.0");
+    assert_eq!(row["expectedVersion"], "2.0.1");
+    assert_eq!(row["actualVersion"], "2.0.1");
+    assert_eq!(row["code"], "declaration-pin-mismatch");
+    assert_eq!(
+        check(Value::Null, json!("1.0.0"), pin, true)["code"],
+        "missing-contract-id"
+    );
+    assert_eq!(
+        check(id.clone(), Value::Null, pin, true)["code"],
+        "missing-declared-version"
+    );
+    for (required, available, code) in [
+        (pin, true, "resolved"),
+        (pin, false, "dangling-contract"),
+        (None, true, "missing-version-pin"),
+        (None, false, "external-contract-unverified"),
+    ] {
+        let row = check(id.clone(), json!("2.0.1"), required, available);
+        assert_eq!(row["code"], code);
+        assert_eq!(row["outcome"] == "passed", code == "resolved");
+    }
+    assert_eq!(
+        check(id, json!("2.0.0"), Some("2.0.0"), true)["code"],
+        "version-mismatch"
+    );
+}
+
+#[test]
+fn output_dependencies_require_one_matching_input_on_that_product() {
+    use anarchitects_governance_bitol::assess_dependencies;
+    let mut doc: Value = serde_json::from_slice(PRODUCT.bytes).unwrap();
+    let dep = json!({"id":FIELD.contract_id,"version":"2.0.1"});
+    doc["outputPorts"][0]["inputContracts"] = json!([dep]);
+    let run = |value: &Value| {
+        let bytes = serde_json::to_vec(value).unwrap();
+        let digest = format!("{:x}", Sha256::digest(&bytes));
+        let items = [changed(PRODUCT, &bytes, &digest), CONTRACT];
+        let report = assess_dependencies(
+            &snapshot(&items),
+            &BTreeMap::from([(FIELD.contract_id, "2.0.1")]),
+            AS_OF,
+        )?;
+        Ok::<_, String>(
+            data(&report, "bitol:dependencies")["results"]
+                .as_array()
+                .unwrap()
+                .last()
+                .unwrap()
+                .clone(),
+        )
+    };
+    assert_eq!(run(&doc).unwrap()["code"], "missing-input-port");
+    doc["inputPorts"] =
+        json!([{"id":"in","name":"orders","contractId":FIELD.contract_id,"version":"2.0.1"}]);
+    let result = run(&doc).unwrap();
+    assert_eq!(result["inputPort"]["id"], "in");
+    assert_eq!(result["code"], "resolved");
+    doc["inputPorts"].as_array_mut().unwrap().push(
+        json!({"id":"other","name":"another","contractId":FIELD.contract_id,"version":"2.0.1"}),
+    );
+    assert_eq!(run(&doc).unwrap()["code"], "ambiguous-input-port");
+    doc["inputPorts"][1]["id"] = json!("in");
+    assert!(run(&doc).is_err());
+}
