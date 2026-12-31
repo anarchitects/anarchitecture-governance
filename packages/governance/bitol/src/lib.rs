@@ -9,7 +9,7 @@ use chrono::DateTime;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
-pub use extension::{Field, assess_compatibility, assess_references};
+pub use extension::{Field, assess_compatibility, assess_dependencies, assess_references};
 
 const EXTENSION: &str = "bitol:artifact";
 const VERSION: &str = "1";

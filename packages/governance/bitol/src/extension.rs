@@ -78,19 +78,24 @@ impl Inventory<'_> {
     }
 }
 
-/// Check every ODPS output against the selected catalog. Each host pin
-/// maps an ODCS ID to an exact contract version, independent of port version.
-pub fn assess_references(
-    snapshot: &Snapshot<'_>,
-    pins: &BTreeMap<&str, &str>,
-    as_of: &str,
-) -> Result<Value, String> {
+fn validate_pins(pins: &BTreeMap<&str, &str>) -> Result<(), String> {
     if pins
         .iter()
         .any(|(id, v)| id.trim().is_empty() || semver::Version::parse(v).is_err())
     {
         return Err("Expected contract IDs and exact SemVer pins".into());
     }
+    Ok(())
+}
+
+/// Check the host requirement only. Use assess_dependencies to also check
+/// the contract version declared by an ODPS v1.1.0 port.
+pub fn assess_references(
+    snapshot: &Snapshot<'_>,
+    pins: &BTreeMap<&str, &str>,
+    as_of: &str,
+) -> Result<Value, String> {
+    validate_pins(pins)?;
     let inventory = evaluate(snapshot, as_of)?;
     let mut results = Vec::new();
     for (key, bytes) in &inventory.documents {
@@ -186,4 +191,111 @@ pub fn assess_compatibility(
         "retain-scalar-field@1.0.0",
         vec![result],
     ))
+}
+
+fn resolution(
+    inventory: &Inventory<'_>,
+    pins: &BTreeMap<&str, &str>,
+    key: &str,
+    port: &adapter::odps::Port,
+    relation: &str,
+    id: Option<&str>,
+    declared: Option<&str>,
+) -> Value {
+    let id = id.filter(|s| !s.trim().is_empty());
+    let pin = id.and_then(|id| pins.get(id).copied());
+    let target = id.and_then(|id| inventory.node(&format!("odcs:{id}")));
+    let subject = target.map(|node| &node["extensions"][EXTENSION]["data"]);
+    let actual = subject.and_then(|s| s["version"].as_str());
+    let (outcome, code) = match (id, declared, pin, actual) {
+        (None, ..) => ("failed", "missing-contract-id"),
+        (_, _, Some(_), None) => ("failed", "dangling-contract"),
+        (_, None, ..) => ("unverified", "missing-declared-version"),
+        (_, Some(d), _, _) if d.trim().is_empty() => ("failed", "blank-declared-version"),
+        (_, Some(d), Some(p), _) if d != p => ("failed", "declaration-pin-mismatch"),
+        (_, Some(d), _, Some(a)) if d != a => ("failed", "version-mismatch"),
+        (_, _, None, None) => ("unverified", "external-contract-unverified"),
+        (_, _, None, _) => ("unverified", "missing-version-pin"),
+        _ => ("passed", "resolved"),
+    };
+    json!({
+        "nodeId": key, "relation": relation,
+        "port": {"id": port.id, "name": port.name, "version": port.version},
+        "contractId": id, "declaredVersion": declared, "expectedVersion": pin,
+        "actualVersion": actual, "contractNodeId": target.map(|n| &n["id"]),
+        "observed": subject, "outcome": outcome, "code": code
+    })
+}
+
+/// Check ODPS declarations against host-selected ODCS v3.2.0 requirements
+/// and observations. A pin means the host expects that artifact in this catalog.
+/// A local output declaration alone cannot establish external availability.
+pub fn assess_dependencies(
+    snapshot: &Snapshot<'_>,
+    pins: &BTreeMap<&str, &str>,
+    as_of: &str,
+) -> Result<Value, String> {
+    validate_pins(pins)?;
+    let inventory = evaluate(snapshot, as_of)?;
+    let mut results = Vec::new();
+    for (key, bytes) in &inventory.documents {
+        if !key.starts_with("odps:") {
+            continue;
+        }
+        let ports = adapter::odps::ports(bytes)?;
+        for (kind, list) in [
+            ("input", &ports.input_ports),
+            ("output", &ports.output_ports),
+        ] {
+            for port in list {
+                let check = |relation: &str, id: Option<&str>, declared: Option<&str>| {
+                    resolution(&inventory, pins, key, port, relation, id, declared)
+                };
+                results.push(check(
+                    kind,
+                    port.contract_id.as_deref(),
+                    port.version.as_deref(),
+                ));
+                if kind != "output" {
+                    continue;
+                }
+                for dep in &port.input_contracts {
+                    let mut row =
+                        check("inputContracts", dep.id.as_deref(), dep.version.as_deref());
+                    let mut matches = ports.input_ports.iter().filter(|input| {
+                        dep.id.is_some()
+                            && dep.version.is_some()
+                            && input.contract_id == dep.id
+                            && input.version == dep.version
+                    });
+                    match (matches.next(), matches.next()) {
+                        (Some(input), None) => {
+                            row["inputPort"] =
+                                json!({"id":input.id,"name":input.name,"version":input.version})
+                        }
+                        (first, _) => {
+                            row["outcome"] = json!("failed");
+                            row["code"] = json!(if dep.id.is_none() {
+                                "missing-contract-id"
+                            } else if dep.version.is_none() {
+                                "missing-declared-version"
+                            } else if first.is_none() {
+                                "missing-input-port"
+                            } else {
+                                "ambiguous-input-port"
+                            });
+                        }
+                    }
+                    results.push(row);
+                }
+            }
+        }
+        if ports.output_ports.is_empty() {
+            results.push(json!({"nodeId":key,"outcome":"unverified","code":"no-output-ports"}));
+        }
+    }
+    if results.is_empty() {
+        return Err("Expected at least one ODPS product".into());
+    }
+    Ok(inventory.with_results("bitol:dependencies", "declared-contracts@1.0.0", results))
 }

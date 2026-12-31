@@ -6,6 +6,10 @@ file discovery, network access, model editing or enforcement.
 
 ## Run the example
 
+Choose the [published Method Packs](#run-with-the-published-method-packs)
+to trace a Dispatch input to the Sales output and an independent contract.
+The original harvest scenarios below run without external files.
+
 Run [Orchard](examples/orchard/main.rs) from the workspace root with the
 [workspace prerequisites](../../../README.md#verify-the-workspace) and
 locked Cargo dependencies available. The first command prints a summary.
@@ -61,6 +65,79 @@ checks this graph with `validate_model_structure`. This development dependency
 stays outside the library's runtime. The example profile `example.orchard`
 version 1 describes only this projection.
 
+## Run with the published Method Packs
+
+The [Orchard host](examples/orchard/packs.rs) consumes the public Rust crates
+`anarchitects-modeling-core` 0.0.2 and `anarchitects-modeling-metamodel` 0.1.1.
+Both and the ZIP reader are development dependencies. Neither Core depends on
+the other. Use Rust 1.100.1 in this checkout. No Modeling checkout, npm
+package or Node runtime is needed for Cargo execution.
+
+Prepare once with network access. The following commands use an empty
+directory and leave both release archives intact.
+
+```sh
+cargo fetch --locked
+packs=$(mktemp -d)
+for method in odcs odps; do
+  file="method-pack-$method-0.0.1.zip"
+  curl -fsSL "https://github.com/anarchitects/anarchitecture-modeling/releases/download/method-pack-$method%400.0.1/$file" -o "$packs/$file"
+done
+```
+
+Keep the directory for subsequent runs. These checks run offline.
+
+```sh
+cargo run --frozen --quiet -p anarchitects-governance-bitol --example orchard -- --packs "$packs"
+cargo run --frozen --quiet -p anarchitects-governance-bitol --example orchard -- --packs "$packs" --json
+ORCHARD_PACKS="$packs" cargo test --frozen -p anarchitects-governance-bitol --all-targets -- --include-ignored
+```
+
+The regular Nx suite needs no downloads once Cargo is prepared. It skips
+the explicit ZIP test. A missing or changed ZIP stops the published run.
+
+| Reviewed release                                                                                            | Semantic pin            | ZIP SHA-256                                                        |
+| ----------------------------------------------------------------------------------------------------------- | ----------------------- | ------------------------------------------------------------------ |
+| [ODCS 0.0.1](https://github.com/anarchitects/anarchitecture-modeling/releases/tag/method-pack-odcs%400.0.1) | `foundation-odcs@1.0.0` | `22aaa84a1ecd6fc8b4ba8d496ad9a334cef07483dab0d988c0f1193f9961666b` |
+| [ODPS 0.0.1](https://github.com/anarchitects/anarchitecture-modeling/releases/tag/method-pack-odps%400.0.1) | `foundation-odps@1.0.0` | `6398525902bab42db1c0e47b9e0a3a907f6e1b194c4fbd2841d967a4c10c59f3` |
+
+The host verifies the archive digest before reading any entry. It calls
+`load_method_packs` separately for each method profile with manifest format 1,
+M3 contract 1 and the exact coordinates above. Only the host registers
+`odps:owned-members@1.0.0` with `foundation:member-group@1`.
+The public checkpoint codec assesses each format 2 snapshot. The host checks
+the profile and admits only valid models with complete semantic coverage.
+The `controls` section shows invalid values and partial coverage when the
+registration is withheld.
+
+### Trace the evidence
+
+1. Inspect `odcs.pack`, `odps.pack` and their sibling `assessment` objects.
+   The ZIP and example digests identify the originals. Model revisions,
+   structural integrity, method results and diagnostic paths describe the models.
+2. The [one-way projection](examples/orchard/interchange.rs) exports the
+   reviewed snapshot shapes to `interchange` JSON. ODCS covers one table,
+   typed fields, quality declarations, latency, team and owner. ODPS covers
+   two products, their teams and owners, input and output ports and local
+   contracts. IDs connect references. The `odps.links` records retain source
+   product and member IDs unavailable in the interchange fields.
+3. `artifacts.results` binds each Governance subject to the digest of its
+   compact projected bytes and its declared-team result. The fixed assessment
+   instant is synthetic. The artifact extension reports validation available
+   to the interchange reader alone. Method results live on the source models.
+4. In `dependencies.results`, Dispatch input `orders-in` uses Sales output
+   `orders-out`. Both and the `batches-out` input dependency resolve to
+   `orders-vendor-feed@1.0.0` from the independent ODCS v3.2.0 example.
+   `dispatch-batches@2.1.0` exists only as a local ODPS declaration.
+   Its external contract remains unverified.
+5. Each revision has a fresh assessment and a Modeling
+   `compare_document_snapshots` result for contract 1, scope `semantic-model`.
+   Governance assesses compatibility only after complete comparison. Tightening
+   latency from two hours to one retains the required `order_lines.line_id`
+   integer. Changing that field to string breaks this consumer. Renaming the
+   Sales port changes the model but preserves the stable input source under
+   `retain-input-source@1.0.0`. These synthetic revisions do not upgrade a pack.
+
 ## Supply a snapshot
 
 Call `assess(&snapshot, as_of)`. The host selects the workspace ID, source ID,
@@ -95,10 +172,12 @@ Read its `data.results` for policy outcomes. Core's `covered` status describes
 document evidence only.
 
 Call `assess_references(&snapshot, &pins, as_of)` with a trusted
-`BTreeMap::from([("orchard-harvest", "2.0.1")])`. ODPS identifies an output
-port by name and version and links it to a contract by `contractId`. The host
-supplies the required ODCS version separately. In the example, port `harvest`
-at **1.0.0** resolves to contract `orchard-harvest` at **2.0.1**.
+`BTreeMap::from([("orchard-harvest", "2.0.1")])`. The original rule checks
+the observed version against this host requirement only. The [ODPS v1.1.0
+port definitions](https://github.com/bitol-io/open-data-product-standard/blob/04995037fc003ead1da27f65a40a09eb0664b591/docs/product-information.md)
+make the input or output version the declared contract version too.
+The original harvest port declares **1.0.0**. Its host pin and observed
+**2.0.1** agree, but its declaration conflicts with the pin.
 
 `bitol:references` applies `exact-output-contract@1.0.0`. It requires an exact
 SemVer pin for each referenced contract. A missing ID, dangling ID in this
@@ -107,6 +186,17 @@ product without outputs is `unverified`. An invalid pin, duplicate port key
 or inventory without products returns an error. Results are ordered by product
 node ID, port name and port version. Follow `nodeId` and `contractNodeId` to
 the product and contract evidence in the assessed workspace.
+
+Call `assess_dependencies(&snapshot, &pins, as_of)` for that additional
+check. `bitol:dependencies` applies `declared-contracts@1.0.0` to inputs,
+outputs and output `inputContracts`. Compare `declaredVersion`,
+`expectedVersion` and `actualVersion` separately. No version normalization
+or range matching occurs. A pin requires the artifact in this inventory.
+An absent pinned target is dangling. An absent unpinned external target
+is unverified. Missing declarations or pins cannot pass. Each output
+dependency requires exactly one input on that product with matching
+contract ID and version. This is a Governance policy. Interchange alone
+cannot identify a supplier by product or port name.
 
 ## Check a contract revision
 
@@ -135,14 +225,22 @@ from version numbers. A compatible result covers only the selected declaration.
 
 ## Coverage and sources
 
-Coverage is partial. Schema and Method Pack validation remain `unsupported`.
-The original synthetic fixtures use [example pack pins](tests/common/mod.rs).
-Modeling tracks ODCS and ODPS semantics in
-[#277](https://github.com/anarchitects/anarchitecture-modeling/issues/277)
-and [#278](https://github.com/anarchitects/anarchitecture-modeling/issues/278).
-The checks omit input ports, external catalogs, nested field traversal,
-constraints, physical types and data quality. Modeling owns semantic comparison.
-Legacy team arrays are outside this projection.
+Coverage is partial. Complete Modeling coverage applies only to the selected
+definitions. The example does no general interchange import, lossless round
+trip, external discovery, identity authentication, operational measurement or
+business data enforcement. It does not evaluate arbitrary nested fields,
+legacy team arrays, management ports, SBOM, views or custom extensions.
+Official JSON Schema validation is a separate check. See the upstream
+[ODCS](https://github.com/anarchitects/anarchitecture-modeling/blob/method-pack-odcs%400.0.1/docs/proofs/odcs-pack-readiness.md)
+and [ODPS](https://github.com/anarchitects/anarchitecture-modeling/blob/method-pack-odps%400.0.1/docs/proofs/odps-pack-readiness.md)
+schema checks. A successful schema check cannot prove semantics or resolution.
+
+Harvest keeps [synthetic pins](tests/common/mod.rs). Its `number` field
+is outside the published pack's `integer` and `string` subset, and it omits
+physical types and requiredness. See [Modeling #344](https://github.com/anarchitects/anarchitecture-modeling/issues/344).
+The product lacks a team and owner. Orchard neither fabricates missing
+metadata nor converts weights to integers. A declared team alone does not
+satisfy the ODPS pack's owner requirement.
 
 The reference versions are released Bitol
 [ODCS v3.2.0](https://github.com/bitol-io/open-data-contract-standard/releases/tag/v3.2.0)
@@ -151,3 +249,6 @@ The upstream [contract schema](https://github.com/bitol-io/open-data-contract-st
 and [product schema](https://github.com/bitol-io/open-data-product-standard/blob/04995037fc003ead1da27f65a40a09eb0664b591/schema/odps-json-schema-v1.1.0.json)
 are distributed upstream under Apache-2.0. Neither schema is bundled.
 This example makes no claim of certification or endorsement.
+
+- Bitol (2025). [Open Data Contract Standard (ODCS)](https://github.com/bitol-io/open-data-contract-standard#citation). LF AI & Data Foundation. Implemented subset of v3.2.0.
+- Bitol (2025). [Open Data Product Standard (ODPS)](https://github.com/bitol-io/open-data-product-standard#citation). LF AI & Data Foundation. Implemented subset of v1.1.0.
