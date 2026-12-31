@@ -4,6 +4,7 @@ import contextlib
 import io
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -14,6 +15,7 @@ from unittest.mock import patch
 
 import baseline as rvb
 import pilot
+import planning
 import proofs
 import rvb as cli
 import watch
@@ -22,23 +24,23 @@ import watch
 class Selection(unittest.TestCase):
     def test_scoped_union_is_stable(self):
         for events in (["schema", "node-lts", "schema"], ["node-lts", "protocol"]):
-            self.assertEqual(rvb.select(events), ["blocker", "native", "node", "wheel"])
-        self.assertEqual(rvb.select(["registry", "security"], "npm"), ["node"])
-        self.assertEqual(rvb.select(["release"], "dbt"), ["native", "wheel"])
-        self.assertEqual(rvb.select(["native-first"]), ["blocker"])
-        self.assertEqual(rvb.select(["lock"], "python"), ["wheel"])
+            self.assertEqual(planning.select(events), ["blocker", "native", "node", "wheel"])
+        self.assertEqual(planning.select(["registry", "security"], "npm"), ["node"])
+        self.assertEqual(planning.select(["release"], "dbt"), ["native", "wheel"])
+        self.assertEqual(planning.select(["native-first"]), ["blocker"])
+        self.assertEqual(planning.select(["lock"], "python"), ["wheel"])
 
     def test_known_paths_and_unknown_impact(self):
-        self.assertEqual(rvb.select([], paths=["packages/governance/host-dbt/uv.lock"]), ["wheel"])
-        self.assertEqual(rvb.select([], paths=["yarn.lock", "nx.json"]), ["blocker", "node"])
+        self.assertEqual(planning.select([], paths=["packages/governance/host-dbt/uv.lock"]), ["wheel"])
+        self.assertEqual(planning.select([], paths=["yarn.lock", "nx.json"]), ["blocker", "node"])
         for request in [
-            rvb.select([]),
-            rvb.select(["unknown"], "npm"),
-            rvb.select(["protocol"], "nx"),
-            rvb.select([], paths=["new-sdk"]),
+            planning.select([]),
+            planning.select(["unknown"], "npm"),
+            planning.select(["protocol"], "nx"),
+            planning.select([], paths=["new-sdk"]),
         ]:
-            self.assertEqual(request, sorted(rvb.ALL))
-        self.assertEqual(set(rvb.matrix()), rvb.ALL)
+            self.assertEqual(request, sorted(planning.ALL))
+        self.assertEqual(set(planning.matrix()), planning.ALL)
 
     def test_plan_is_never_proof_and_does_not_replace_receipts(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -56,8 +58,8 @@ class Selection(unittest.TestCase):
 class DailyWatch(unittest.TestCase):
     def setUp(self):
         self.npm = dict(
-            name=rvb.BLOCKER["dependency"],
-            version=rvb.DEV["devDependencies"][rvb.BLOCKER["dependency"]],
+            name=planning.BLOCKER["dependency"],
+            version=rvb.DEV["devDependencies"][planning.BLOCKER["dependency"]],
             dist={"integrity": "sha512-" + "A" * 86 + "=="},
         )
         self.node = [dict(version="v" + rvb.PIN, lts="Pinned"), dict(version="v99.0.0", lts=False)]
@@ -126,6 +128,103 @@ class Pilot(unittest.TestCase):
         )
         self.node = dict(event="node-lts", upstream=[rvb.PIN, "26.15.1"], status="different")
         self.plan = dict(watch=dict(status="observed", observations=[self.node]))
+
+    def test_scope_tracks_execution_inputs_and_ignores_nx_and_manual_proofs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            packages = root / "packages/governance"
+            for name in (
+                *pilot.PILOT_FILES,
+                "packages/governance/core/package.json",
+                "packages/governance/cli-js/package.json",
+            ):
+                (root / name).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(rvb.ROOT / name, root / name)
+            with patch.object(pilot, "ROOT", root), patch.object(rvb, "PACKAGES", packages):
+                approved = self.env["RVB_NODE_PILOT"]
+                for filename in ("test_rvb.py", "proofs.py", "rvb.py", "planning.py"):
+                    (root / "tools/parity/rvb" / filename).write_text("# manual tooling")
+                for folder in ("core", "cli-js"):
+                    path = packages / folder / "package.json"
+                    data = rvb.read(path)
+                    data["nx"] = {"targets": {"example": {}}}
+                    path.write_text(json.dumps(data))
+                    self.assertEqual(pilot.scope(), approved)
+                    for key in ("name", "version"):
+                        path.write_text(json.dumps(data | {key: "changed"}))
+                        self.assertNotEqual(pilot.scope(), approved)
+                    path.write_text(json.dumps(data))
+                for filename in pilot.PILOT_FILES:
+                    path = root / filename
+                    original = path.read_bytes()
+                    path.write_bytes(original + b"\n")
+                    self.assertNotEqual(pilot.scope(), approved, filename)
+                    path.write_bytes(original)
+
+    def test_controller_imports_only_bound_local_modules(self):
+        code = """
+import sys, pathlib, pilot
+root = pathlib.Path(pilot.__file__).parent
+for module in tuple(sys.modules.values()):
+    path = getattr(module,'__file__', None)
+    if path and pathlib.Path(path).parent == root:
+        assert str(pathlib.Path(path).relative_to(pilot.ROOT)) in pilot.PILOT_FILES, path
+"""
+        subprocess.run([sys.executable, "-c", code], cwd=rvb.HERE, check=True)
+
+    def test_inactive_summary_never_selects_or_discloses_the_setting(self):
+        for changes, text in [
+            (dict(RVB_NODE_PILOT="old-value"), "Scope digest mismatch"),
+            (dict(RVB_NODE_PILOT=""), "unset"),
+            (dict(GITHUB_EVENT_NAME="workflow_dispatch"), "Manual watches"),
+            (dict(GITHUB_RUN_ATTEMPT="2"), "Reruns"),
+        ]:
+            with tempfile.TemporaryDirectory() as tmp:
+                summary = Path(tmp) / "summary"
+                output = Path(tmp) / "output"
+                with (
+                    patch.dict(
+                        os.environ,
+                        self.env | changes,
+                        GITHUB_STEP_SUMMARY=str(summary),
+                        GITHUB_OUTPUT=str(output),
+                    ),
+                    patch.object(pilot, "now", return_value=self.instant),
+                    patch.object(pilot, "attempts", side_effect=AssertionError("unexpected history request")),
+                    contextlib.redirect_stdout(io.StringIO()),
+                ):
+                    pilot.select()
+                message = summary.read_text()
+                self.assertIn("Node pilot — inactive", message)
+                self.assertIn(text, message)
+                self.assertNotIn("old-value", message)
+                self.assertFalse(output.exists())
+
+    def test_summary_separates_selection_from_completed_proof(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            summary = Path(tmp) / "summary"
+            output = Path(tmp) / "output"
+            with (
+                patch.dict(
+                    os.environ,
+                    self.env,
+                    GITHUB_STEP_SUMMARY=str(summary),
+                    GITHUB_OUTPUT=str(output),
+                    GITHUB_SHA="sha",
+                ),
+                patch.object(pilot, "now", return_value=self.instant),
+                patch.object(pilot, "read", return_value=self.plan | dict(source="sha", dirty=False)),
+                patch.object(pilot, "attempts", side_effect=[[], ["26.15.1"], ["26.15.1"] * pilot.LIMIT]),
+                patch.object(pilot, "released", return_value=True),
+                contextlib.redirect_stdout(io.StringIO()),
+            ):
+                pilot.select()
+                pilot.select()
+                pilot.select()
+            self.assertEqual(output.read_text(), "version=26.15.1\n")
+            self.assertIn("Node pilot — selected", summary.read_text())
+            self.assertIn("Node pilot — skipped", summary.read_text())
+            self.assertIn("budget", summary.read_text())
 
     def test_only_approved_scheduled_main_during_pilot(self):
         self.assertTrue(pilot.authorized(self.env, self.instant))
@@ -260,13 +359,13 @@ class Evidence(unittest.TestCase):
             status="failed",
             runtime="same",
             nx="24",
-            reason=rvb.BLOCKER["failure"],
+            reason=planning.BLOCKER["failure"],
             graphInput="abc",
-            plugin=rvb.BLOCKER["original"],
+            plugin=planning.BLOCKER["original"],
             singleBinding=True,
         )
-        candidate = dict(before, plugin=rvb.BLOCKER["candidate"])
-        compare = rvb.compare_blocker
+        candidate = dict(before, plugin=planning.BLOCKER["candidate"])
+        compare = planning.compare_blocker
         self.assertEqual(compare(before, candidate), "still failing")
         after = dict(candidate, status="passed", dualBinding=True)
         self.assertEqual(compare(before, after), "resolved in tested scope")
@@ -289,9 +388,9 @@ class Evidence(unittest.TestCase):
         def probe(row, work, node, archive):
             row.update(runtime=str(node), nx="24", graphInput="inputs", singleBinding=True)
             if row["baseline"] == "historical":
-                row["plugin"] = rvb.BLOCKER["original"]
-                raise ValueError(rvb.BLOCKER["failure"])
-            row.update(plugin=rvb.BLOCKER["candidate"], dualBinding=True)
+                row["plugin"] = planning.BLOCKER["original"]
+                raise ValueError(planning.BLOCKER["failure"])
+            row.update(plugin=planning.BLOCKER["candidate"], dualBinding=True)
             if fail_extra and not row["pinnedNode"]:
                 raise rvb.Unavailable("missing")
 

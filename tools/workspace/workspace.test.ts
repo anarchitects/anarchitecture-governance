@@ -555,7 +555,9 @@ test('daily RVB monitoring only reads metadata and retains the plan', () => {
   assert.equal(job.steps.length, 4);
   const [checkout, plan, select, upload] = job.steps;
   assert.equal(select.run, 'python3 tools/parity/rvb/pilot.py select');
-  assert.match(select.if, /github\.event_name == 'schedule'/);
+  assert.equal(select.if, undefined);
+  assert.match(select.env.GH_TOKEN, /github\.event_name == 'schedule' && github\.run_attempt == 1/);
+  assert.match(select.env.GH_TOKEN, /vars\.RVB_NODE_PILOT != '' && github\.token/);
   assert.match(checkout.uses, /^actions\/checkout@[a-f0-9]{40}$/);
   assert.equal(checkout.with['persist-credentials'], false);
   assert.equal(

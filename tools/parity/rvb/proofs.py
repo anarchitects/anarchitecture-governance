@@ -11,11 +11,10 @@ import tarfile
 import urllib.request
 from pathlib import Path
 
+from acquisition import isolated_env
 from baseline import (
-    BLOCKER,
     DEV,
     HERE,
-    NAPI,
     PIN,
     ROOT,
     RUST,
@@ -29,6 +28,7 @@ from baseline import (
     run,
     sha,
 )
+from planning import BLOCKER, NAPI
 
 
 def compiler(row, work, binary):
@@ -186,57 +186,6 @@ def blocker(row, work, node, archive):
     targets = json.loads(run(row, work, *cmd, env=env))["targets"]
     row["dualBinding"] = {"wasm-prepare", "node-prepare"} <= targets.keys()
     require(row["dualBinding"], "Both bindings required")
-
-
-def isolated_env(work):
-    env = {
-        k: v
-        for k, v in os.environ.items()
-        if k in ("PATH", "SystemRoot", "TMPDIR", "TMP", "TEMP", "LANG", "LC_ALL", "RUSTUP_HOME")
-    }
-    env.update(
-        HOME=str(work),
-        CARGO_HOME=str(work / "cargo"),
-        UV_NO_CACHE="1",
-        npm_config_cache=str(work / "npm"),
-        PYTHONNOUSERSITE="1",
-    )
-    env["RUSTUP_TOOLCHAIN"] = RUST
-    env["RUSTUP_HOME"] = os.environ.get("RUSTUP_HOME", str(Path.home() / ".rustup"))
-    return env
-
-
-def npm_install(row, work):
-    env = isolated_env(work)
-    (work / "package.json").write_text('{"private":true}')
-    packages = [package(f) for f in ("core", "cli-js")]
-    row["npm"] = run(row, work, "npm", "--version", env=env)
-    run(
-        row,
-        work,
-        "npm",
-        "install",
-        "--no-audit",
-        "--no-fund",
-        "--ignore-scripts",
-        "--registry=https://registry.npmjs.org",
-        "--save-exact",
-        *(p["name"] + "@" + p["version"] for p in packages),
-        env=env,
-    )
-    lock = read(work / "package-lock.json")["packages"]
-    for p in packages:
-        entry = lock["node_modules/" + p["name"]]
-        require(
-            entry["version"] == p["version"]
-            and entry["resolved"].startswith("https://registry.npmjs.org/")
-            and entry["integrity"].startswith("sha512-")
-            and not entry.get("link"),
-            "Expected exact registry tarball",
-        )
-    row["artifacts"] = {name: [entry["version"], entry["integrity"]] for name, entry in lock.items() if name}
-    row["lock"] = sha(work / "package-lock.json")
-    row["releases"] = [release_ref(p["name"].split("/")[1], p["version"]) for p in packages]
 
 
 def node_consumer(row, work, node):

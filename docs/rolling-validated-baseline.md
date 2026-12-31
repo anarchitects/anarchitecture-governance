@@ -151,7 +151,7 @@ with other toolchains, OS images or consumer runtimes. They carry no support cha
   [release workflows](release-readiness.md) and rerun the registry consumer
   after publication. An unavailable version never falls back to local source.
 
-The [selector and JSON writer](../tools/parity/rvb/baseline.py) connect technology
+The [selector](../tools/parity/rvb/planning.py) and [JSON writer](../tools/parity/rvb/baseline.py) connect technology
 versions and digests, implementation revision and locks, and dated test identity
 and observations. Link results and original CI runs to [Meta #37](https://github.com/anarchitects/anarchitecture-meta/issues/37)
 and [Governance #37](https://github.com/anarchitects/anarchitecture-governance/issues/37).
@@ -206,12 +206,18 @@ Under [Meta #72](https://github.com/anarchitects/anarchitecture-meta/issues/72),
 the owner authorizes a particular scope. Compute its SHA-256 on the reviewed
 checkout with `python3 tools/parity/rvb/pilot.py scope`. The repository variable
 `RVB_NODE_PILOT` must match that digest. The [pilot](../tools/parity/rvb/pilot.py)
-binds the workflow, Python code, npm manifests, Node pin, harness and fixtures.
-A missing or mismatched value leaves only the metadata watch active.
+binds its controller, acquisition and evidence helpers, watch workflow,
+Node pin, executable assertions, fixture and the published package names and
+versions. The controller pins the full npm closure and its integrity hashes.
+Changes to Nx targets, manual checks or their unit tests leave authorization
+intact. The broader evidence digest still records changes to the proof suite.
 The job rechecks the approved inputs and expiry before each runtime.
-The 0.0.5 integration changed the bound Core manifest and proof code. The
-0.0.6 comparison also changes proof code. Earlier digests cannot activate the
-pilot on this revision.
+
+Read **Node pilot** in the watch summary. **Inactive** explains a missing
+or mismatched setting, an ineligible event, expiry or exhausted budget.
+**Skipped** means there was no new eligible version or it was too recent.
+**Selected** identifies the pair. Check the separate job and its JSON for
+the outcome. A green metadata watch alone establishes no compatibility.
 
 To revoke, remove the variable **and cancel queued and active watch runs**.
 GitHub can retain variable values for runs already queued. Stop on security,

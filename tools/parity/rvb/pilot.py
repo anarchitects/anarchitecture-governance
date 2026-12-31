@@ -13,9 +13,19 @@ import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from baseline import HERE, PIN, ROOT, compare, identity, measure, read, require, sha
-from proofs import npm_install
-from watch import FEEDS, NoRedirect, fetch, version
+from acquisition import NODE_INDEX, NoRedirect, fetch, npm_install, version
+from baseline import (
+    PIN,
+    ROOT,
+    compare,
+    identity,
+    measure,
+    package,
+    read,
+    report,
+    require,
+    sha,
+)
 
 REPO = "anarchitects/anarchitecture-governance"
 START = "2026-12-30"
@@ -52,35 +62,63 @@ CLOSURE = {
 }
 
 
+# Bind the complete pilot and its local imports. Manual proofs and their tests
+# remain in the broader report digest, outside the scheduled execution grant.
+PILOT_FILES = (
+    *FIXTURES,
+    ".node-version",
+    ".github/workflows/rvb-watch.yml",
+    "tools/parity/rvb/pilot.py",
+    "tools/parity/rvb/acquisition.py",
+    "tools/parity/rvb/baseline.py",
+)
+
+
 def now():
     return datetime.now(timezone.utc)
 
 
 def scope():
-    files = [
-        ROOT / f
-        for f in (
-            *FIXTURES,
-            ".node-version",
-            ".github/workflows/rvb-watch.yml",
-            "packages/governance/core/package.json",
-            "packages/governance/cli-js/package.json",
-        )
-    ]
-    files += list(HERE.glob("*.py"))
-    return identity({str(f.relative_to(ROOT)): sha(f) for f in files})
+    return identity(
+        {
+            "files": {name: sha(ROOT / name) for name in PILOT_FILES},
+            # npm_install reads only these package identities. Exact closure and
+            # registry hashes are pinned in this controller, independently of Nx.
+            "packages": {folder: package(folder) for folder in ("core", "cli-js")},
+        }
+    )
+
+
+def inactive_reason(env, instant):
+    if env.get("GITHUB_REPOSITORY") != REPO or env.get("GITHUB_REF") != "refs/heads/main":
+        return "Only Governance main is eligible."
+    if env.get("GITHUB_EVENT_NAME") != "schedule":
+        return "Manual watches collect metadata only."
+    if env.get("GITHUB_RUN_ATTEMPT") != "1":
+        return "Reruns cannot start a candidate."
+    if instant.date().isoformat() < START:
+        return f"The pilot starts on {START} UTC."
+    if instant.date().isoformat() >= END:
+        return f"The pilot expired on {END} UTC."
+    if not env.get("RVB_NODE_PILOT"):
+        return "RVB_NODE_PILOT is unset."
+    if PIN != "24.24.0":
+        return "The pinned Node control changed."
+    if env["RVB_NODE_PILOT"] != scope():
+        return "Scope digest mismatch. Review the changed inputs before updating RVB_NODE_PILOT."
+    return None
 
 
 def authorized(env, instant):
-    return (
-        START <= instant.date().isoformat() < END
-        and env.get("GITHUB_REPOSITORY") == REPO
-        and env.get("GITHUB_REF") == "refs/heads/main"
-        and env.get("GITHUB_EVENT_NAME") == "schedule"
-        and env.get("GITHUB_RUN_ATTEMPT") == "1"
-        and env.get("RVB_NODE_PILOT") == scope()
-        and PIN == "24.24.0"
-    )
+    return inactive_reason(env, instant) is None
+
+
+def decision(status, reason):
+    message = f"### Node pilot — {status}\n\n{reason}\n"
+    print(message)
+    if os.getenv("GITHUB_STEP_SUMMARY"):
+        with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as out:
+            out.write(message)
 
 
 def api(resource):
@@ -126,7 +164,7 @@ def choose(plan, seen):
 
 
 def released(candidate, instant):
-    entries = json.loads(fetch(FEEDS["node-lts"]))
+    entries = json.loads(fetch(NODE_INDEX))
     latest = max((item["version"].removeprefix("v") for item in entries if item["lts"]), key=version)
     require(eligible(candidate) and latest == candidate, "Unexpected LTS candidate")
     entry = next(item for item in entries if item["version"] == "v" + candidate)
@@ -135,17 +173,22 @@ def released(candidate, instant):
 
 
 def select():
-    if not authorized(os.environ, now()):
-        print("Node pilot inactive for this event, date or proof digest.")
-        return
+    reason = inactive_reason(os.environ, now())
+    if reason:
+        return decision("inactive", reason)
     plan = read("reports/rvb/watch.json")
     require(plan["source"] == os.environ["GITHUB_SHA"] and not plan["dirty"], "Unexpected watch revision")
-    candidate = choose(plan, attempts())
-    if candidate and released(candidate, now()):
-        with open(os.environ["GITHUB_OUTPUT"], "a") as out:
-            print("version=" + candidate, file=out)
-    else:
-        print("No new eligible Node LTS within the pilot budget.")
+    seen = attempts()
+    if len(seen) >= LIMIT:
+        return decision("inactive", f"The budget of {LIMIT} comparisons is exhausted.")
+    candidate = choose(plan, seen)
+    if not candidate:
+        return decision("skipped", "No new eligible Node 26 LTS version.")
+    if not released(candidate, now()):
+        return decision("skipped", "The release has not met the minimum age.")
+    with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+        print("version=" + candidate, file=out)
+    decision("selected", f"Node {PIN} and {candidate}. See the separate job for the result.")
 
 
 def audit():
@@ -274,11 +317,8 @@ def execute(doc, work, candidate):
 
 
 def run():
-    from argparse import Namespace
-    from baseline import report
-
     candidate = os.environ["CANDIDATE"]
-    doc = report(Namespace(proof="node", watch=True, event=[], scope=None, changed=[]))
+    doc = report(["node"], metadata_only=True)
     doc.update(pilot=scope(), candidate=candidate, comparison="inconclusive")
     target = ROOT / "reports/rvb/node.json"
     target.parent.mkdir(parents=True, exist_ok=True)
