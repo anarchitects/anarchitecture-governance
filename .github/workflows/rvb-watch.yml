@@ -31,9 +31,9 @@ jobs:
       - name: Compare release metadata with repository pins
         run: python3 tools/parity/rvb/rvb.py plan --event daily --watch --output reports/rvb/watch.json
       - id: select
-        if: github.event_name == 'schedule' && github.run_attempt == 1 && vars.RVB_NODE_PILOT != ''
+        name: Explain Node pilot eligibility and select a candidate
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ github.event_name == 'schedule' && github.run_attempt == 1 && vars.RVB_NODE_PILOT != '' && github.token || '' }}
           RVB_NODE_PILOT: ${{ vars.RVB_NODE_PILOT }}
         run: python3 tools/parity/rvb/pilot.py select
       - if: always()

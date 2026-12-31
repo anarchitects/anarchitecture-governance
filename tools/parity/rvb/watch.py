@@ -2,37 +2,18 @@
 
 import json
 import re
-import tomllib
-import urllib.request
 from http.client import HTTPException
 
-from baseline import BLOCKER, DEV, PIN, RUST, identity, require, select
+import tomllib
+from acquisition import NODE_INDEX, fetch, version
+from baseline import DEV, PIN, RUST, identity, require
+from planning import BLOCKER, select
 
 FEEDS = {
     "nx-rust": "https://registry.npmjs.org/@anarchitects%2fnx-rust/latest",
-    "node-lts": "https://nodejs.org/dist/index.json",
+    "node-lts": NODE_INDEX,
     "compiler": "https://static.rust-lang.org/dist/channel-rust-stable.toml",
 }
-
-
-class NoRedirect(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, *args):
-        return None
-
-
-def fetch(url):
-    with urllib.request.build_opener(NoRedirect).open(url, timeout=12) as response:
-        body = response.read(2_000_001)
-    require(0 < len(body) <= 2_000_000, "Unexpected metadata size")
-    return body.decode("utf-8")
-
-
-def version(value):
-    require(
-        isinstance(value, str) and re.fullmatch(r"[0-9]{1,6}(\.[0-9]{1,6}){2}", value),
-        "Expected stable version",
-    )
-    return tuple(map(int, value.split(".")))
 
 
 def observe(event, body):

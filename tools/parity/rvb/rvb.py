@@ -8,28 +8,21 @@ import sys
 import tempfile
 from pathlib import Path
 
+from acquisition import isolated_env, npm_install
 from baseline import (
-    ALL,
-    BLOCKER,
-    BROAD,
     HERE,
-    ROUTES,
-    SCOPE,
     Unavailable,
     compare,
-    compare_blocker,
-    matrix,
     measure,
     report,
     run,
 )
+from planning import ALL, BLOCKER, BROAD, ROUTES, SCOPE, compare_blocker, matrix, select
 from proofs import (
     blocker,
     compiler,
     host,
-    isolated_env,
     node_consumer,
-    npm_install,
     rust_consumer,
     stage,
 )
@@ -99,9 +92,7 @@ def execute(doc, args, temp):
             outcome = compare_blocker(*doc["results"][-2:])
             doc["results"][-1]["comparison"] = outcome
             comparisons.append(outcome)
-        doc["comparison"] = next(
-            (v for v in comparisons if v != "resolved in tested scope"), comparisons[0]
-        )
+        doc["comparison"] = next((v for v in comparisons if v != "resolved in tested scope"), comparisons[0])
     else:
         control = Path(shutil.which("cargo") or "missing").parent
         for kind, path in (("operational", control), ("candidate", args.candidate_bin)):
@@ -152,7 +143,10 @@ def main():
         args.bundle = args.bundle.absolute()
     if args.output and args.output.exists():
         parser.error("Choose a fresh output path to preserve prior results")
-    doc = report(args)
+    selection = [args.proof]
+    if args.proof == "plan" or args.event or args.scope or args.changed:
+        selection = select(args.event or [], args.scope, args.changed)
+    doc = report(selection, metadata_only=args.watch)
     if args.proof == "plan":
         doc["matrix"] = matrix()
         if args.watch:
