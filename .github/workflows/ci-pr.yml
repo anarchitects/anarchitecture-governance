@@ -1,0 +1,36 @@
+name: Pull request CI
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited, ready_for_review]
+
+permissions:
+  contents: read
+
+jobs:
+  main:
+    runs-on: ubuntu-latest
+    env:
+      NX_COMMIT_SHA: ${{ github.sha }}
+      NX_NO_CLOUD: 'true'
+      NX_DISABLE_REMOTE_CACHE: 'true'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/ci-setup
+      # Always check the resolved graph. A missing project must fail the job.
+      - run: yarn nx run workspace-checks:test
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+      - name: Verify the affected projects or the full workspace
+        if: hashFiles('packages/governance/core/package.json') != ''
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [[ -n "$BASE" ]] && git merge-base --is-ancestor "$BASE" HEAD; then
+            yarn nx affected -t lint test build typecheck --base="$BASE" --head=HEAD --exclude=workspace-checks
+          else
+            yarn nx run-many -t lint test build typecheck --exclude=workspace-checks
+          fi
