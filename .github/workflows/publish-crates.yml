@@ -10,7 +10,7 @@ on:
         type: choice
         options: [core, runtime, dbt, bitol]
       publish:
-        description: Publish a signed candidate (Bitol is preparation only)
+        description: Use the signed tag to publish a previously prepared crate
         type: boolean
         default: false
 
@@ -49,17 +49,12 @@ jobs:
         name: Bind the selected package to its manifest and previous release
         env:
           GH_TOKEN: ${{ github.token }}
-          PUBLISH: ${{ inputs.publish }}
         run: |
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           repo="repos/$GITHUB_REPOSITORY"
           test "$(gh api "$repo/branches/main" --jq 'select(.protected) | .commit.sha')" = "$GITHUB_SHA"
           case "$CRATE" in
             anarchitects-governance-bitol)
-              if [[ "$PUBLISH" != false ]]; then
-                echo "::error::Trusted publishing cannot create a new crate. Prepare Bitol only."
-                exit 1
-              fi
               manifest=packages/governance/bitol/Cargo.toml
               previous=none
               checksum=none
@@ -96,11 +91,7 @@ jobs:
           print(version)
           PY
           )
-          if [[ "$previous" == none ]]; then
-            test "$(gh api "$repo/git/matching-refs/tags/$PROJECT@" --jq length)" = 0
-            test "$(curl -sS -A "$GITHUB_REPOSITORY" -o "$RUNNER_TEMP/crate.json" -w '%{http_code}' "https://crates.io/api/v1/crates/$CRATE")" = 404
-            jq -e --arg name "$CRATE" 'any(.errors[]; .detail == ("crate `" + $name + "` does not exist"))' "$RUNNER_TEMP/crate.json"
-          else
+          if [[ "$previous" != none ]]; then
             curl -fsS -A "$GITHUB_REPOSITORY" "https://crates.io/api/v1/crates/$CRATE" |
               jq -e --arg v "$previous" --arg hash "$checksum" '
                 .crate.max_version == $v and
@@ -110,6 +101,21 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "previous=$previous" >> "$GITHUB_OUTPUT"
           echo "checksum=$checksum" >> "$GITHUB_OUTPUT"
+      - &bitol-history
+        name: Require a vacant Bitol name and only the expected tag history
+        if: inputs.crate == 'bitol'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUBLISH: ${{ inputs.publish }}
+        run: |
+          test "$CRATE" = anarchitects-governance-bitol
+          gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$PROJECT@" |
+            jq -e --argjson publish "$PUBLISH" --arg tag "refs/tags/$PROJECT@0.0.1" '
+              if $publish then
+                length == 1 and .[0].ref == $tag and .[0].object.type == "tag"
+              else . == [] end'
+          test "$(curl -sS -A "$GITHUB_REPOSITORY" -o "$RUNNER_TEMP/crate.json" -w '%{http_code}' "https://crates.io/api/v1/crates/$CRATE")" = 404
+          jq -e --arg name "$CRATE" 'any(.errors[]; .detail == ("crate `" + $name + "` does not exist"))' "$RUNNER_TEMP/crate.json"
 
   prepare:
     needs: source
@@ -198,7 +204,7 @@ jobs:
       VERSION: ${{ needs.source.outputs.version }}
       PREVIOUS: ${{ needs.source.outputs.previous }}
       CHECKSUM: ${{ needs.source.outputs.checksum }}
-    if: inputs.publish && inputs.crate != 'bitol' && github.repository == 'anarchitects/anarchitecture-governance' && github.actor_id == '5003361' && github.ref == 'refs/heads/main' && github.ref_protected && github.run_attempt == 1
+    if: inputs.publish && github.repository == 'anarchitects/anarchitecture-governance' && github.actor_id == '5003361' && github.ref == 'refs/heads/main' && github.ref_protected && github.run_attempt == 1
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
@@ -258,7 +264,7 @@ jobs:
 
   publish:
     needs: [source, check-tag]
-    if: inputs.publish && inputs.crate != 'bitol' && github.run_attempt == 1 && github.ref == 'refs/heads/main' && github.ref_protected && github.actor_id == '5003361'
+    if: inputs.publish && github.run_attempt == 1 && github.ref == 'refs/heads/main' && github.ref_protected && github.actor_id == '5003361'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     environment: cargo-release
@@ -313,14 +319,29 @@ jobs:
               .head_sha == $sha and .run_attempt == $attempt and .conclusion == "success"'
           done
           read -r _ previous checksum < <(grep '^Previous ' "$RUNNER_TEMP/reviewed/release.txt")
-          curl -fsS -A "$GITHUB_REPOSITORY" "https://crates.io/api/v1/crates/$CRATE" |
-            jq -e --arg v "$previous" --arg hash "$checksum" '
-              .crate.max_version == $v and
-              any(.versions[]; .num == $v and .checksum == $hash and .yanked == false)'
+          if [[ "$CRATE" == anarchitects-governance-bitol ]]; then
+            test "$VERSION" = 0.0.1
+            test "$previous $checksum" = "none none"
+          else
+            curl -fsS -A "$GITHUB_REPOSITORY" "https://crates.io/api/v1/crates/$CRATE" |
+              jq -e --arg v "$previous" --arg hash "$checksum" '
+                .crate.max_version == $v and
+                any(.versions[]; .num == $v and .checksum == $hash and .yanked == false)'
+          fi
           test "$(curl -sS -A "$GITHUB_REPOSITORY" -o /dev/null -w '%{http_code}' "https://crates.io/api/v1/crates/$CRATE/$VERSION")" = 404
+      - *bitol-history
+      - name: Create the first Bitol release
+        if: inputs.crate == 'bitol' && needs.source.outputs.version == '0.0.1'
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+        run: |
+          test -n "$CARGO_REGISTRY_TOKEN"
+          cargo publish --locked --no-verify --registry crates-io -p "$CRATE"
       - id: auth
+        if: inputs.crate != 'bitol'
         uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
       - name: Upload the selected crate once
+        if: inputs.crate != 'bitol'
         env:
           CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
         run: cargo publish --locked --no-verify --registry crates-io -p "$CRATE"
@@ -356,6 +377,13 @@ jobs:
             map(select(.vers == $v)) | length == 1 and .[0].name == $name and .[0].cksum == $hash and .[0].yanked == false' "$RUNNER_TEMP/index"
           curl -fsS -A "$GITHUB_REPOSITORY" "https://static.crates.io/crates/$CRATE/$file" -o "$dist/$file"
           echo "$DIGEST  $dist/$file" | sha256sum -c -
+          if [[ "$CRATE" == anarchitects-governance-bitol ]]; then
+            # First publication uses Johan's crates.io account, without an OIDC receipt.
+            jq -e '.version | .num == "0.0.1" and .published_by.id == 453024 and .trustpub_data == null' "$RUNNER_TEMP/version.json"
+            python3 tools/governance-cargo/qualify-crate.py --bitol "$dist/$file" --registry
+            echo "Verified $file SHA-256 $DIGEST, first publisher and registry install" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           jq -e --arg repo "$GITHUB_REPOSITORY" --arg run "$GITHUB_RUN_ID" --arg sha "$GITHUB_SHA" '
             .version.trustpub_data | .provider == "github" and .repository == $repo and
             (.run_id | tostring) == $run and .sha == $sha' "$RUNNER_TEMP/version.json"

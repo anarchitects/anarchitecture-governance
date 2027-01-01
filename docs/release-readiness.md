@@ -78,47 +78,45 @@ The [manual workflow](../.github/workflows/publish-crates.yml) handles one indep
 | `core`    | [anarchitects-governance-core](https://crates.io/crates/anarchitects-governance-core)       | `governance-core-rust@`    | All three Rust README examples             |
 | `runtime` | [anarchitects-governance-runtime](https://crates.io/crates/anarchitects-governance-runtime) | `governance-runtime-rust@` | README inventory example                   |
 | `dbt`     | [anarchitects-governance-dbt](https://crates.io/crates/anarchitects-governance-dbt)         | `governance-dbt-rust@`     | README extraction and contract enforcement |
-| `bitol`   | [anarchitects-governance-bitol](../packages/governance/bitol/README.md)                     | `governance-bitol-rust@`   | Declared team example, preparation only    |
+| `bitol`   | [anarchitects-governance-bitol](../packages/governance/bitol/README.md)                     | `governance-bitol-rust@`   | Declared team example                      |
 
 ### First Bitol release
 
-For 0.0.1, [crates.io requires manual creation of a new crate](https://github.com/rust-lang/crates.io/blob/main/src/controllers/krate/publish.rs#L196).
-Select `bitol` with `publish` unchecked. Preparation checks for empty tag
-and registry histories, compares the locked archive with Cargo's dry run
-and runs its README outside the workspace. Download `bitol-candidate`.
-The workflow rejects Bitol uploads and requests no publishing credentials.
+For `anarchitects-governance-bitol` 0.0.1 only,
+[crates.io cannot create the crate through trusted publishing](https://github.com/rust-lang/crates.io/blob/main/src/controllers/krate/publish.rs#L196).
+Follow the [same two dispatches and signing procedure](#release-one-crate)
+with these first-release differences.
 
-Apply the [review and signing steps](#release-one-crate) to the first
-candidate with no predecessor. Protect `governance-bitol-rust@*` before
-signing. After exact tag and upload authorization, verify the protected
-signed tag, unchanged main and vacant crate name. Reproduce the signed
-archive byte for byte with the same locked Cargo dry run in a clean checkout.
-Only the authorized owner can perform the initial upload, using a short-lived
-creation credential confined to the upload. Stop on any mismatch.
+1. Protect `governance-bitol-rust@*`. Preparation requires empty tag and
+   registry histories and records `Previous none none`. Review the archive
+   and independent README result from `bitol-candidate`.
+2. For the authorized upload use Johan’s short-lived `publish-new` token
+   restricted to `anarchitects-governance-bitol`. Store it only as
+   `CARGO_REGISTRY_TOKEN` in the main-only `cargo-release` environment.
+   The publish dispatch expects only the exact signed first tag. After
+   review it reproduces the archive, checks the name is still vacant
+   and passes the secret only to the final Bitol upload command.
+   Existing crates keep their OIDC path with no token fallback.
+3. Revoke the creation token and remove the environment secret after use.
+   Verify the first publisher (Johan’s crates.io account 453024), digest,
+   index, download and clean registry install. The first upload has no OIDC
+   receipt. Keep the signed record and run link. If readback fails, check
+   the registry before any further action. Never retry a successful upload.
 
-Compare the registry download and index checksum with the signed digest.
-From the reviewed checkout run the following against the downloaded archive.
-
-```sh
-GITHUB_SHA=$(git rev-parse HEAD) python3 tools/governance-cargo/qualify-crate.py \
-  --bitol anarchitects-governance-bitol-0.0.1.crate --registry
-```
-
-Verify the rendered README and record the clean installation in
-[#37](https://github.com/anarchitects/anarchitecture-governance/issues/37).
-Before any later release, configure the crate's trusted publisher below
-and replace the first-release checks with the verified predecessor.
+Before a later release, configure the trusted publisher below, replace
+the first-release checks with the verified predecessor and switch Bitol
+to the existing OIDC upload and provenance verification.
 
 ### Publisher setup
 
-After merge, the registry owner configures the selected crate's trusted publisher with GitHub owner `anarchitects`, repository `anarchitecture-governance`, workflow **`publish-crates.yml`** and environment **`cargo-release`**. Confirm the saved values on that crate before signing. Keep recovery access and verify there is only one active publication path.
+For an existing crate, the registry owner configures its trusted publisher with GitHub owner `anarchitects`, repository `anarchitecture-governance`, workflow **`publish-crates.yml`** and environment **`cargo-release`**. Confirm the saved values on that crate before signing. Keep recovery access and verify there is only one active publication path.
 
 The filename is part of registry trust. Replace Core's `publish-core.yml` binding with `publish-crates.yml` before its next release and register dbt independently. A Git rename cannot change crates.io settings. Neither operation authorizes an upload. The [existing agov and Python publishers](host-releases.md) stay in place until their respective migrations. For the architecture release, publish Core 0.0.3 first. Verify its registry install before preparing Runtime 0.0.2. Verify Runtime on crates.io before preparing agov 0.0.3. Each consumer pins its dependencies exactly.
 
 ### Release one crate
 
 1. Confirm the signed previous tag, latest non-yanked registry version and checksum for the selected package. The workflow pins that previous release in its `source` job. Refresh only the selected entry when preparing a subsequent version. Check the reviewed manifest, lock, changelog, protected main SHA, successful CI and compatibility runs, owner review on `cargo-release`, and active tag creation, update and deletion rules.
-2. Johan dispatches **Publish to crates.io** on protected main, selects the crate and leaves `publish` unchecked. Download `core-candidate`, `runtime-candidate` or `dbt-candidate` from the successful run. This dispatch never opens environment review.
+2. Johan dispatches **Publish to crates.io** on protected main, selects the crate and leaves `publish` unchecked. Download the selected `<crate>-candidate` from the successful run. This dispatch never opens environment review.
 3. Inspect the archive, README, links, license, notices and clean consumer results. Verify the source, tree, previous release, checks, toolchain, workflow, lock and crate digests in `release.txt`. Retain the record, archive and approvals in restricted storage before the seven-day artifact expires and keep them through the support and recovery period.
 4. Obtain Johan's authorization for the exact tag and upload. Use the complete record as the signed annotated tag message with `git tag -s --cleanup=verbatim -F release.txt <tag-from-record> <reviewed-commit>`. Use an authorized creation exception for that tag only. Restore the freeze immediately and verify the tag and both protections. Keep update and deletion protection active throughout.
 5. On the same protected commit, select the same crate and dispatch again with `publish` checked. The read-only job verifies the signature and fetches the original artifact using the signed preparation run URL. Confirm the tag, run and digest in its summary before approving `cargo-release`. The upload job repeats the tag, file, Cargo transport, CI and registry checks before authentication.
