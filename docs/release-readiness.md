@@ -78,6 +78,36 @@ The [manual workflow](../.github/workflows/publish-crates.yml) handles one indep
 | `core`    | [anarchitects-governance-core](https://crates.io/crates/anarchitects-governance-core)       | `governance-core-rust@`    | All three Rust README examples             |
 | `runtime` | [anarchitects-governance-runtime](https://crates.io/crates/anarchitects-governance-runtime) | `governance-runtime-rust@` | README inventory example                   |
 | `dbt`     | [anarchitects-governance-dbt](https://crates.io/crates/anarchitects-governance-dbt)         | `governance-dbt-rust@`     | README extraction and contract enforcement |
+| `bitol`   | [anarchitects-governance-bitol](../packages/governance/bitol/README.md)                     | `governance-bitol-rust@`   | Declared team example, preparation only    |
+
+### First Bitol release
+
+For 0.0.1, [crates.io requires manual creation of a new crate](https://github.com/rust-lang/crates.io/blob/main/src/controllers/krate/publish.rs#L196).
+Select `bitol` with `publish` unchecked. Preparation checks for empty tag
+and registry histories, compares the locked archive with Cargo's dry run
+and runs its README outside the workspace. Download `bitol-candidate`.
+The workflow rejects Bitol uploads and requests no publishing credentials.
+
+Apply the [review and signing steps](#release-one-crate) to the first
+candidate with no predecessor. Protect `governance-bitol-rust@*` before
+signing. After exact tag and upload authorization, verify the protected
+signed tag, unchanged main and vacant crate name. Reproduce the signed
+archive byte for byte with the same locked Cargo dry run in a clean checkout.
+Only the authorized owner can perform the initial upload, using a short-lived
+creation credential confined to the upload. Stop on any mismatch.
+
+Compare the registry download and index checksum with the signed digest.
+From the reviewed checkout run the following against the downloaded archive.
+
+```sh
+GITHUB_SHA=$(git rev-parse HEAD) python3 tools/governance-cargo/qualify-crate.py \
+  --bitol anarchitects-governance-bitol-0.0.1.crate --registry
+```
+
+Verify the rendered README and record the clean installation in
+[#37](https://github.com/anarchitects/anarchitecture-governance/issues/37).
+Before any later release, configure the crate's trusted publisher below
+and replace the first-release checks with the verified predecessor.
 
 ### Publisher setup
 

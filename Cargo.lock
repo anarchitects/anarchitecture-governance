@@ -21,7 +21,7 @@ dependencies = [
 
 [[package]]
 name = "anarchitects-governance-bitol"
-version = "0.0.0"
+version = "0.0.1"
 dependencies = [
  "anarchitects-governance-core",
  "anarchitects-modeling-core",

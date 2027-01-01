@@ -26,9 +26,10 @@ The [Foundation roadmap](docs/core-backlog.md) connects native Rust delivery
 with executable architecture governance. The optional
 [architecture integration](packages/governance/architecture/README.md) projects
 reviewed intent and maps it to independently observed inventories.
-In the [Orchard example](packages/governance/bitol/README.md#run-the-example),
+The [Bitol Rust library](packages/governance/bitol/README.md) checks host-supplied JSON.
+In the [Orchard example](docs/bitol-orchard.md#run-the-example),
 Modeling checks graph structure and can validate and compare snapshots
-with the [published ODCS and ODPS Method Packs](packages/governance/bitol/README.md#run-with-the-published-method-packs).
+with the [published ODCS and ODPS Method Packs](docs/bitol-orchard.md#run-with-the-published-method-packs).
 Governance checks teams, port dependencies, contract pins and field compatibility.
 [Nx Governance](docs/core-backlog.md#nx-governance)
 extends native Nx capabilities and stays in [Plugins](https://github.com/anarchitects/anarchitecture-plugins).

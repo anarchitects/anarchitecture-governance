@@ -22,7 +22,7 @@ fn data<'a>(report: &'a Value, id: &str) -> &'a Value {
     assert_eq!(data["assessedAt"], AS_OF);
     assert_eq!(
         data["validator"],
-        json!({"id":"anarchitects-governance-bitol","version":"0.0.0"})
+        json!({"id":"anarchitects-governance-bitol","version":env!("CARGO_PKG_VERSION")})
     );
     data
 }

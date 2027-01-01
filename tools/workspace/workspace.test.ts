@@ -160,7 +160,7 @@ test('Cargo membership agrees with the Nx graph and the Core package contract', 
   ]);
   for (const [name, version] of [
     ['anarchitects-governance-architecture', '0.0.0'],
-    ['anarchitects-governance-bitol', '0.0.0'],
+    ['anarchitects-governance-bitol', '0.0.1'],
     ['anarchitects-governance-core', '0.0.3'],
     ['anarchitects-governance-cli', '0.0.4'],
     ['anarchitects-governance-dbt', '0.0.2'],
@@ -174,6 +174,7 @@ test('Cargo membership agrees with the Nx graph and the Core package contract', 
     assert.deepEqual(
       member.publish,
       [
+        'anarchitects-governance-bitol',
         'anarchitects-governance-cli',
         'anarchitects-governance-core',
         'anarchitects-governance-runtime',
@@ -493,7 +494,7 @@ test('crates.io review requires the signed tag and candidate for the selected pa
   assert.deepEqual(Object.keys(inputs), ['crate', 'publish']);
   assert.equal(inputs.crate.type, 'choice');
   assert.equal(inputs.crate.required, true);
-  assert.deepEqual(inputs.crate.options, ['core', 'runtime', 'dbt']);
+  assert.deepEqual(inputs.crate.options, ['core', 'runtime', 'dbt', 'bitol']);
   assert.equal(inputs.publish.type, 'boolean');
   assert.equal(inputs.publish.default, false);
   assert.deepEqual(workflow.permissions, { contents: 'read', actions: 'read' });
@@ -522,6 +523,23 @@ test('crates.io review requires the signed tag and candidate for the selected pa
   assert.equal(prepare.needs, 'source');
   assert.equal(checkTag.needs, 'source');
   assert.match(publish.if, /^inputs\.publish &&/);
+  for (const job of [checkTag, publish]) assert.ok(job.if.includes("inputs.crate != 'bitol'"));
+  assert.match(prepare.steps.at(-2).run, /qualify-crate\.py --bitol/);
+  const select = source.steps.at(-1);
+  assert.equal(select.env.PUBLISH, '${{ inputs.publish }}');
+  assert.throws(
+    () =>
+      execFileSync(
+        'bash',
+        ['-ec', 'git() { echo sha; }; gh() { echo sha; }; curl() { exit 1; }\n' + select.run],
+        {
+          env: { CRATE: 'anarchitects-governance-bitol', PUBLISH: 'true', GITHUB_SHA: 'sha' },
+          encoding: 'utf8',
+          stdio: 'pipe',
+        },
+      ),
+    { stdout: /Prepare Bitol only/ },
+  );
   assert.doesNotMatch(publish.if, /always\(|failure\(|cancelled\(/);
   assert.deepEqual(publish.needs, ['source', 'check-tag']);
   assert.equal(publish.environment, 'cargo-release');

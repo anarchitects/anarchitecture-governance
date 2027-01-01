@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tarfile
 import tempfile
 import tomllib
@@ -15,10 +16,17 @@ parser.add_argument("--registry", action="store_true")
 archives = parser.add_mutually_exclusive_group()
 archives.add_argument("--runtime", type=Path, metavar="ARCHIVE")
 archives.add_argument("--core", type=Path, metavar="ARCHIVE")
+archives.add_argument("--bitol", type=Path, metavar="ARCHIVE")
 args = parser.parse_args()
 registry = args.registry
 ROOT = Path(__file__).resolve().parents[2]
-RUST = ROOT / "packages/governance" / ("runtime" if args.runtime else "core/rust")
+if args.bitol:
+    project, expected = "bitol", "odcs:orders passed"
+elif args.runtime:
+    project, expected = "runtime", "/schemaVersion"
+else:
+    project, expected = "core/rust", "2 findings"
+RUST = ROOT / "packages/governance" / project
 PIN = tomllib.loads((ROOT / "rust-toolchain.toml").read_text())["toolchain"]["channel"]
 PACKAGE = tomllib.loads((RUST / "Cargo.toml").read_text())["package"]
 NAME = PACKAGE["name"]
@@ -26,7 +34,15 @@ VERSION = PACKAGE["version"]
 DIRECTORY = f"{NAME}-{VERSION}"
 with tempfile.TemporaryDirectory(prefix="governance-consumer-") as directory:
     consumer = Path(directory)
-    package = args.runtime or args.core or RUST / "dist/package" / f"{DIRECTORY}.crate"
+    package = args.bitol or args.runtime or args.core or RUST / "dist/package" / f"{DIRECTORY}.crate"
+    if args.bitol:
+        with package.open("rb") as stream:
+            subprocess.run([
+                sys.executable, "-I", ROOT / "tools/release/inspect-archive.py", "cargo",
+                NAME, VERSION, os.environ["GITHUB_SHA"],
+                "https://github.com/anarchitects/anarchitecture-governance",
+                (RUST / "Cargo.toml").read_text(),
+            ], stdin=stream, check=True)
     with tarfile.open(package) as archive:
         if args.runtime and os.environ.get("GITHUB_SHA"):
             vcs = json.load(archive.extractfile(f"{DIRECTORY}/.cargo_vcs_info.json"))
@@ -62,7 +78,7 @@ with tempfile.TemporaryDirectory(prefix="governance-consumer-") as directory:
     if registry:
         command.append("--locked")
     output = subprocess.check_output(command, cwd=consumer, env=env, text=True)
-    if output.strip() != ("/schemaVersion" if args.runtime else "2 findings"):
+    if output.strip() != expected:
         raise ValueError(output)
     print(f"{DIRECTORY} README passed with {output.strip()}")
     if args.runtime:
@@ -76,7 +92,7 @@ with tempfile.TemporaryDirectory(prefix="governance-consumer-") as directory:
         if output.strip() != "not-assessed":
             raise ValueError(output)
         print(f"{DIRECTORY} independent inventories passed")
-    else:
+    elif project == "core/rust":
         for index, fixture in enumerate(("composed-assessment.json", "generation.json"), start=1):
             (consumer / fixture).write_bytes((RUST / "tests/fixtures" / fixture).read_bytes())
             (consumer / "src/main.rs").write_text(examples[index])

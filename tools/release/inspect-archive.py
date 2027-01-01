@@ -74,6 +74,7 @@ def inspect(line, name, version, commit, repository, source):
         require(original["publish"] == package["publish"] == ["crates-io"]
                 and package["repository"] == repository, "Wrong Cargo destination")
         paths = {
+            "anarchitects-governance-bitol": "packages/governance/bitol",
             "anarchitects-governance-core": "packages/governance/core/rust",
             "anarchitects-governance-dbt": "packages/governance/dbt",
         }
