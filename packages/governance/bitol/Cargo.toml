@@ -1,12 +1,24 @@
 [package]
 name = "anarchitects-governance-bitol"
-version = "0.0.0"
+version = "0.0.1"
 description = "Governance workspace projection for Bitol artifacts"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-publish = false
+publish = ["crates-io"]
+readme = "README.md"
+include = [
+  "Cargo.toml",
+  "README.md",
+  "CHANGELOG.md",
+  "LICENSE",
+  "NOTICE",
+  "src/**",
+  "examples/orchard/**",
+  "tests/**/*.rs",
+  "tests/fixtures/*.json",
+]
 
 [dependencies]
 anarchitects-governance-core = { path = "../core/rust", version = "=0.0.3" }

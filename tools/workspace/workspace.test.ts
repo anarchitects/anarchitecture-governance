@@ -160,7 +160,7 @@ test('Cargo membership agrees with the Nx graph and the Core package contract', 
   ]);
   for (const [name, version] of [
     ['anarchitects-governance-architecture', '0.0.0'],
-    ['anarchitects-governance-bitol', '0.0.0'],
+    ['anarchitects-governance-bitol', '0.0.1'],
     ['anarchitects-governance-core', '0.0.3'],
     ['anarchitects-governance-cli', '0.0.4'],
     ['anarchitects-governance-dbt', '0.0.2'],
@@ -174,6 +174,7 @@ test('Cargo membership agrees with the Nx graph and the Core package contract', 
     assert.deepEqual(
       member.publish,
       [
+        'anarchitects-governance-bitol',
         'anarchitects-governance-cli',
         'anarchitects-governance-core',
         'anarchitects-governance-runtime',
@@ -493,7 +494,7 @@ test('crates.io review requires the signed tag and candidate for the selected pa
   assert.deepEqual(Object.keys(inputs), ['crate', 'publish']);
   assert.equal(inputs.crate.type, 'choice');
   assert.equal(inputs.crate.required, true);
-  assert.deepEqual(inputs.crate.options, ['core', 'runtime', 'dbt']);
+  assert.deepEqual(inputs.crate.options, ['core', 'runtime', 'dbt', 'bitol']);
   assert.equal(inputs.publish.type, 'boolean');
   assert.equal(inputs.publish.default, false);
   assert.deepEqual(workflow.permissions, { contents: 'read', actions: 'read' });
@@ -578,6 +579,40 @@ test('crates.io review requires the signed tag and candidate for the selected pa
   );
   assert.ok(verify.steps.at(-1).run.includes('check-dbt.py "$dist/$file" --registry'));
   assert.ok(verify.steps.at(-1).run.includes('.version.trustpub_data'));
+});
+
+test('only the protected first Bitol upload uses the creation token', () => {
+  const { parse } = createRequire(require.resolve('nx/package.json'))('yaml');
+  const workflow = parse(readFileSync('.github/workflows/publish-crates.yml', 'utf8'));
+  const { source, prepare, publish, verify } = workflow.jobs;
+  const [history, first, auth, update] = publish.steps.slice(-4);
+  assert.deepEqual(history, source.steps.at(-1));
+  assert.equal(history.if, "inputs.crate == 'bitol'");
+  assert.equal(history.env.PUBLISH, '${{ inputs.publish }}');
+  assert.match(source.steps[1].run, /if version != '0\.0\.1'/);
+  assert.match(prepare.steps.at(-2).run, /qualify-crate\.py --bitol/);
+  assert.equal(first.if, "inputs.crate == 'bitol' && needs.source.outputs.version == '0.0.1'");
+  assert.equal(first.env.CARGO_REGISTRY_TOKEN, '${{ secrets.CARGO_REGISTRY_TOKEN }}');
+  assert.equal(JSON.stringify(workflow).split('secrets.CARGO_REGISTRY_TOKEN').length, 2);
+  assert.equal(auth.if, "inputs.crate != 'bitol'");
+  assert.equal(update.if, auth.if);
+  assert.equal(update.env.CARGO_REGISTRY_TOKEN, '${{ steps.auth.outputs.token }}');
+  assert.ok(first.run.endsWith(update.run + '\n'));
+
+  // Exercise the real upload guard with a stub. Missing credentials must stop Cargo.
+  const upload = (token: string) =>
+    execFileSync('bash', ['-ec', 'cargo() { echo "$*"; }\n' + first.run], {
+      env: { CRATE: 'anarchitects-governance-bitol', CARGO_REGISTRY_TOKEN: token },
+      encoding: 'utf8',
+    });
+  assert.throws(() => upload(''));
+  assert.equal(
+    upload('synthetic').trim(),
+    'publish --locked --no-verify --registry crates-io -p anarchitects-governance-bitol',
+  );
+  const receipt = verify.steps.at(-1).run;
+  assert.match(receipt, /\.published_by\.id == 453024/);
+  assert.ok(receipt.includes('qualify-crate.py --bitol "$dist/$file" --registry'));
 });
 
 test('daily RVB monitoring only reads metadata and retains the plan', () => {

@@ -57,6 +57,11 @@ caching disabled. PRs, setup and release builds stay off Nx Cloud. Never
 publish PR build outputs. After a cache security notice, clear each persistent
 checkout with `NX_NO_CLOUD=true yarn nx reset`.
 
+On the next protected run, match the commit SHA and author in Nx Cloud
+to GitHub and confirm a cache write succeeded. Verify reuse on a later
+clean runner with a remote hit for the same task hash. A green check
+alone does not establish either result.
+
 Nx may cache deterministic compilation, typechecking, lint and tests with
 declared inputs. Graph and commit checks, live packaging and isolated qualification
 run fresh. Among inferred Cargo tasks, only the two [reviewed Core compile
@@ -84,9 +89,10 @@ each distribution at its next planned release.
 Automatic releases stay disabled. For portable Core and the JavaScript CLI,
 follow the [npm release procedure](docs/release-readiness.md#publish-to-npm).
 Use the [shared crates.io workflow](docs/release-readiness.md#publish-to-cratesio)
-for Rust Core, Runtime and the dbt adapter. The [manual host workflow](docs/host-releases.md)
+for Rust Core, Runtime, the dbt adapter and [Bitol's first release](docs/release-readiness.md#first-bitol-release).
+The [manual host workflow](docs/host-releases.md)
 continues to handle agov and Python until they migrate. Each run selects one
-package for upload. Workflows never create tags. Keep independent versions, existing
+package. Workflows never create tags. Keep independent versions, existing
 public identities and reachable tags.
 Verify the historical changes and a no-op against the current admitted baseline
 before enabling release selection. Nx Conventional Commits drive versions
